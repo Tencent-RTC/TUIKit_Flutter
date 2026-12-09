@@ -13,7 +13,6 @@ import 'package:tencent_calls_uikit/src/tui_call_kit.dart';
 import 'package:tencent_cloud_uikit_core/tencent_cloud_uikit_core.dart';
 import 'package:tencent_calls_uikit/src/manager/call_page_router.dart';
 import 'bridge/bootloader/bootloader.dart';
-import 'package:rtc_room_engine/rtc_room_engine.dart' hide CallEndReason;
 import 'bridge/voip/fcm_data_sync_handler.dart';
 import 'bridge/voip/voip_data_sync_handler.dart';
 import 'common/utils/error_parser.dart';
@@ -213,7 +212,9 @@ class TUICallKitImpl implements TUICallKit {
   }
 
   void handleLoginSuccess(int sdkAppID, String userId, String userSig) {
-    TUICallEngine.instance.init(sdkAppID, userId, userSig);
+    // Calls are handled by CallStore (AtomicXCore). Initializing the legacy
+    // TUICallEngine here creates a v12 CallRecord DB, which conflicts with the
+    // v1 DB owned by AtomicXCore and crashes on the first call.
     LoginStore.shared.login(
         sdkAppID: sdkAppID, userID: userId, userSig: userSig);
     CallStore.shared.addListener(callEventListener);
@@ -224,7 +225,6 @@ class TUICallKitImpl implements TUICallKit {
   }
 
   void handleLogoutSuccess() async {
-    TUICallEngine.instance.unInit();
     CallStore.shared.removeListener(callEventListener);
     CallingBellFeature.instance.dispose();
     LoginStore.shared.logout();

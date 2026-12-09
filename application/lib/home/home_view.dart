@@ -10,6 +10,7 @@ import '../live/home/live_home_view.dart';
 import 'home_tab_bar.dart';
 import '../mine/mine_view.dart';
 import '../chat/home_messages_view.dart';
+import '../call/call_home_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, required this.auth, required this.locale});
@@ -84,6 +85,8 @@ class _HomeViewState extends State<HomeView> {
             },
           ),
         );
+      case 2:
+        return const CallHomeView();
       case 3:
         return const HomeMessagesView();
       case 4:
