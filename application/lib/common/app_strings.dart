@@ -64,6 +64,13 @@ class AppStrings {
     'call': 'Call',
     'messages': 'Messages',
     'mine': 'Profile',
+    'calleeId': 'User ID',
+    'calleeHint': 'Enter a user ID, separate multiple IDs with commas',
+    'mediaType': 'Call type',
+    'audioCall': 'Voice call',
+    'videoCall': 'Video call',
+    'startCall': 'Start call',
+    'emptyCallee': 'Enter a user ID',
   };
   static const _zh = <String, String>{
     'loading': '加载中…',
@@ -123,5 +130,12 @@ class AppStrings {
     'call': '通话',
     'messages': '消息',
     'mine': '我的',
+    'calleeId': '用户 ID',
+    'calleeHint': '输入被叫用户 ID，多个用逗号分隔',
+    'mediaType': '通话类型',
+    'audioCall': '语音通话',
+    'videoCall': '视频通话',
+    'startCall': '发起通话',
+    'emptyCallee': '请输入被叫用户 ID',
   };
 }

@@ -22,10 +22,8 @@ dependencies:
   file: any
   tencent_cloud_chat_sdk: any
   tencent_rtc_sdk: any
-
-#  发布的时候需要打开下面的注释
-#  atomic_x_core: any
-#  rtc_room_engine: any
+  atomic_x_core: any
+  rtc_room_engine: any
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:tencent_calls_uikit/tencent_calls_uikit.dart' as call;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../debug/generate_test_user_sig.dart';
 
@@ -92,6 +93,19 @@ class AppLoginStore extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      try {
+        final callResult = await call.TUICallKit.instance.login(appId, user, sig);
+        if (!_disposed && token == _request && callResult.errorCode != 0) {
+          error = callResult.errorMessage;
+          notifyListeners();
+        }
+      } catch (failure) {
+        if (!_disposed && token == _request) {
+          error = '$failure';
+          notifyListeners();
+        }
+      }
+      if (_disposed || token != _request) return;
       final prefs = await SharedPreferences.getInstance();
       if (_disposed || token != _request) return;
       cachedUser = user;
@@ -143,6 +157,9 @@ class AppLoginStore extends ChangeNotifier {
         notifyListeners();
       }
     }
+    try {
+      await call.TUICallKit.instance.logout();
+    } catch (_) {}
   }
 
   @override

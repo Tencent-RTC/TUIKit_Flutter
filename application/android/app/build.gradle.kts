@@ -1,3 +1,11 @@
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -56,6 +64,61 @@ android {
 dependencies {
     // TEBeautyKit references OkHttp in Release builds, with or without a CI AtomicXCore AAR.
     implementation("com.squareup.okhttp3:okhttp:3.12.12")
+}
+
+// CallKit 5.0.0 needs rtc_room_engine 4.3.x AAR (libtuikitengineroom.so and the
+// TUIVideoView/SoLoader classes), while AtomicXCore 5.4.0 ships atomicx-core AAR
+// (libatomicengine.so). Both AARs contain the same
+// com.tencent.cloud.tuikit.engine.base.* utility classes, which D8 rejects.
+// Strip only those duplicates from the room-engine AAR at build time; the
+// atomicx-core copy is used instead.
+val roomEngineAar = configurations.detachedConfiguration(dependencies.create("io.trtc.uikit:rtc_room_engine:4.3.+")).apply {
+    isTransitive = false
+    attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+}
+val strippedRoomEngineAar = layout.buildDirectory.file("generated/room_engine_stripped.aar")
+val stripRoomEngineAar = tasks.register("stripRoomEngineAar") {
+    inputs.files(roomEngineAar)
+    outputs.file(strippedRoomEngineAar)
+    doLast {
+        val target = strippedRoomEngineAar.get().asFile
+        target.parentFile.mkdirs()
+        ZipOutputStream(target.outputStream().buffered()).use { out ->
+            ZipFile(roomEngineAar.singleFile).use { aar ->
+                for (entry in aar.entries()) {
+                    if (entry.name == "classes.jar") {
+                        val stripped = ByteArrayOutputStream()
+                        ZipInputStream(ByteArrayInputStream(aar.getInputStream(entry).use { it.readBytes() })).use { jar ->
+                            ZipOutputStream(stripped).use { jarOut ->
+                                var item = jar.nextEntry
+                                while (item != null) {
+                                    if (!item.name.startsWith("com/tencent/cloud/tuikit/engine/base/")) {
+                                        jarOut.putNextEntry(ZipEntry(item.name))
+                                        jar.copyTo(jarOut)
+                                        jarOut.closeEntry()
+                                    }
+                                    item = jar.nextEntry
+                                }
+                            }
+                        }
+                        out.putNextEntry(ZipEntry(entry.name))
+                        out.write(stripped.toByteArray())
+                        out.closeEntry()
+                    } else {
+                        out.putNextEntry(ZipEntry(entry.name))
+                        if (!entry.isDirectory) aar.getInputStream(entry).use { it.copyTo(out) }
+                        out.closeEntry()
+                    }
+                }
+            }
+        }
+    }
+}
+configurations.configureEach {
+    exclude(group = "io.trtc.uikit", module = "rtc_room_engine")
+}
+dependencies {
+    implementation(files(strippedRoomEngineAar).builtBy(stripRoomEngineAar))
 }
 
 // CI-only: the Flutter plugin uses the downloaded AAR to compile; only the app

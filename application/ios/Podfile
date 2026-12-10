@@ -37,3 +37,30 @@ post_install do |installer|
     end
   end
 end
+
+# Runs after CocoaPods has written the xcfilelists, so the changes are not
+# overwritten by user-project integration.
+post_integrate do |installer|
+  # SwiftPM plugins (Professional_SwiftPM / Chat_SDK_SwiftPM) already embed
+  # these vendored frameworks. CocoaPods pulls the same ones in through
+  # RTCRoomEngine/TUICore, which makes Xcode report "Multiple commands produce".
+  spm_frameworks = %w[TXLiteAVSDK_Professional TXSoundTouch TXFFmpeg ImSDK_Plus]
+  support = File.join(installer.sandbox.root, 'Target Support Files', 'Pods-Runner')
+  %w[Debug Profile Release].each do |configuration|
+    %w[input output].each do |kind|
+      path = File.join(support, "Pods-Runner-frameworks-#{configuration}-#{kind}-files.xcfilelist")
+      next unless File.exist?(path)
+      lines = File.readlines(path).reject do |line|
+        spm_frameworks.any? { |framework| line.include?("#{framework}.framework") }
+      end
+      File.write(path, lines.join)
+    end
+  end
+  script = File.join(support, 'Pods-Runner-frameworks.sh')
+  if File.exist?(script)
+    content = File.readlines(script).reject do |line|
+      line.include?('install_framework') && spm_frameworks.any? { |framework| line.include?("#{framework}.framework") }
+    end
+    File.write(script, content.join)
+  end
+end

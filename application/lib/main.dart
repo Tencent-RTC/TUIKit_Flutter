@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' as chat;
+import 'package:tencent_calls_uikit/tencent_calls_uikit.dart' as call;
 import 'login/login_store.dart';
 import 'login/login_view.dart';
 import 'register/register_view.dart';
@@ -44,6 +46,7 @@ class _AppUIKitState extends State<AppUIKit> {
   @override
   void initState() {
     super.initState();
+    call.TUICallKit.instance.enableIncomingBanner(true);
     auth.addListener(_authChanged);
   }
 
@@ -69,35 +72,40 @@ class _AppUIKitState extends State<AppUIKit> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: locale,
-    builder: (context, child) => chat.BaseThemeProvider(
-      themeState: theme,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        navigatorKey: navigator,
-        locale: locale.locale,
-        theme: ThemeData(colorSchemeSeed: const Color(0xff006EFF), brightness: Brightness.light, useMaterial3: true),
-        localizationsDelegates: const [
-          chat.ChatLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: chat.ChatLocalizations.supportedLocales,
-        home: AnimatedBuilder(
-          animation: auth,
-          builder: (context, _) {
-            final state = LoginStore.shared.loginState;
-            if (auth.pusherVisible) {
+  Widget build(BuildContext context) => ChangeNotifierProvider<chat.LocaleProvider>.value(
+    value: locale,
+    child: AnimatedBuilder(
+      animation: locale,
+      builder: (context, child) => chat.BaseThemeProvider(
+        themeState: theme,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          navigatorKey: navigator,
+          navigatorObservers: [call.TUICallKit.navigatorObserver],
+          locale: locale.locale,
+          theme: ThemeData(colorSchemeSeed: const Color(0xff006EFF), brightness: Brightness.light, useMaterial3: true),
+          localizationsDelegates: const [
+            chat.ChatLocalizations.delegate,
+            call.AtomicLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: chat.ChatLocalizations.supportedLocales,
+          home: AnimatedBuilder(
+            animation: auth,
+            builder: (context, _) {
+              final state = LoginStore.shared.loginState;
+              if (auth.pusherVisible) {
+                return HomeView(key: ValueKey(locale.locale?.languageCode), auth: auth, locale: locale);
+              }
+              if (!auth.sessionReady || state.loginStatus != LoginStatus.logined || state.loginUserInfo == null) {
+                return LoginView(store: auth);
+              }
+              if (state.loginUserInfo!.nickname?.isNotEmpty != true) return const RegisterView();
               return HomeView(key: ValueKey(locale.locale?.languageCode), auth: auth, locale: locale);
-            }
-            if (!auth.sessionReady || state.loginStatus != LoginStatus.logined || state.loginUserInfo == null) {
-              return LoginView(store: auth);
-            }
-            if (state.loginUserInfo!.nickname?.isNotEmpty != true) return const RegisterView();
-            return HomeView(key: ValueKey(locale.locale?.languageCode), auth: auth, locale: locale);
-          },
+            },
+          ),
         ),
       ),
     ),
