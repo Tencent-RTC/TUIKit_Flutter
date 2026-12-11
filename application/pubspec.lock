@@ -29,10 +29,10 @@ packages:
     dependency: "direct main"
     description:
       name: atomic_x_core
-      sha256: a6b85458c26c4831884ba6dcb6953e49a8f1f5bc11e69cdcb2f436729d1e45c7
+      sha256: c86e1cb584a4f5c0b91204ca64d98e6873f4508ffd2e688b79dec4c549e38330
       url: "https://pub.dev"
     source: hosted
-    version: "5.3.0"
+    version: "5.4.0+2"
   boolean_selector:
     dependency: transitive
     description:
@@ -105,6 +105,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.1"
+  cross_file:
+    dependency: transitive
+    description:
+      name: cross_file
+      sha256: f141ea4f277af142a0356955707f6556f37b03947d39d55585981a06ca437bd6
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.5+5"
   crypto:
     dependency: "direct main"
     description:
@@ -145,6 +153,70 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
+  file_selector:
+    dependency: transitive
+    description:
+      name: file_selector
+      sha256: bd15e43e9268db636b53eeaca9f56324d1622af30e5c34d6e267649758c84d9a
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
+  file_selector_android:
+    dependency: transitive
+    description:
+      name: file_selector_android
+      sha256: "89243030ea4b3463fb402b44d5eeacc4ccb1c46a88870cb2a5080d693200c1ed"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.2+6"
+  file_selector_ios:
+    dependency: transitive
+    description:
+      name: file_selector_ios
+      sha256: "97269e5307a0ab813b1fa2430bada0a96e0afb74848417f8676f64ba5de0051c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.3+6"
+  file_selector_linux:
+    dependency: transitive
+    description:
+      name: file_selector_linux
+      sha256: da76400e7872ce7637ffdce12749ec24169c25f6195c28372208e65a24bcd2ab
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.4+1"
+  file_selector_macos:
+    dependency: transitive
+    description:
+      name: file_selector_macos
+      sha256: d57c62362766b5e7ae739448650b66c6aab7a68ba7ecc65e04018652645ae0f4
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.5+1"
+  file_selector_platform_interface:
+    dependency: transitive
+    description:
+      name: file_selector_platform_interface
+      sha256: "35e0bd61ebcdb91a3505813b055b09b79dfdc7d0aee9c09a7ba59ae4bb13dc85"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.7.0"
+  file_selector_web:
+    dependency: transitive
+    description:
+      name: file_selector_web
+      sha256: "73181fbc5257776d8ecaa6a94ab3c8e920ad143b9132a6d984a9271dfc6928d3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.5"
+  file_selector_windows:
+    dependency: transitive
+    description:
+      name: file_selector_windows
+      sha256: fbefc5fb92c6d3cbe8d284a2cd971b593bb07d2cd6da8557b81a862250b4acec
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.3+6"
   fixnum:
     dependency: transitive
     description:
@@ -196,7 +268,7 @@ packages:
     source: hosted
     version: "1.0.7"
   flutter_svg:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: flutter_svg
       sha256: bce4a000275c0d0ac42f3fdcf0a6162fb95ac30983ba7ee6cffcf60f6ad33611
@@ -269,14 +341,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  js:
+  json_annotation:
     dependency: transitive
     description:
-      name: js
-      sha256: f2c445dce49627136094980615a031419f7f3eb393237e4ecd97ac15dea343f3
+      name: json_annotation
+      sha256: "2a743920d81b7910627f68ee2c9ac1fc0bfee32b9fc3403587d7c6791ca12f80"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.7"
+    version: "4.12.0"
   leak_tracker:
     dependency: transitive
     description:
@@ -329,10 +401,10 @@ packages:
     dependency: transitive
     description:
       name: matcher
-      sha256: dc0b7dc7651697ea4ff3e69ef44b0407ea32c487a39fff6a4004fa585e901861
+      sha256: "12956d0ad8390bbcc63ca2e1469c0619946ccb52809807067a7020d57e647aa6"
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.19"
+    version: "0.12.18"
   material_color_utilities:
     dependency: transitive
     description:
@@ -542,7 +614,7 @@ packages:
     source: hosted
     version: "2.1.0"
   provider:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: provider
       sha256: "4e82183fa20e5ca25703ead7e05de9e4cceed1fbd1eadc1ac3cb6f565a09f272"
@@ -565,6 +637,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  rtc_room_engine:
+    dependency: transitive
+    description:
+      name: rtc_room_engine
+      sha256: "4fd978f68ca5b0991ebfa460980b7251c7729349a9d6902ab97cc1a6cbc34b94"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.0"
+  rtc_room_engine_impl:
+    dependency: transitive
+    description:
+      name: rtc_room_engine_impl
+      sha256: "85bba1b60dee080072d4f9eefe70bdddaf83129d731181367ec49a08ef67d104"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.3.1+1"
   rxdart:
     dependency: transitive
     description:
@@ -706,6 +794,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  super_player:
+    dependency: transitive
+    description:
+      name: super_player
+      sha256: aa3183b479bf541f96f370c79950214066452efcf3af358315ad130b70c48476
+      url: "https://pub.dev"
+    source: hosted
+    version: "13.6.1"
   svgaplayer_flutter:
     dependency: transitive
     description:
@@ -722,6 +818,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.4.0+1"
+  tencent_calls_uikit:
+    dependency: "direct main"
+    description:
+      path: "../call"
+      relative: true
+    source: path
+    version: "5.0.0"
   tencent_chat_uikit:
     dependency: "direct main"
     description:
@@ -733,10 +836,25 @@ packages:
     dependency: "direct overridden"
     description:
       name: tencent_cloud_chat_sdk
-      sha256: "7d91e8a1e0d995cb335ba2551a61ff9335d08d5106e3a57b4a5abdd4ded5a6c8"
+      sha256: "3359f0ec25ac7270d8092bea5bb472ad27f28420ab0d38f1990bee39efb9149d"
       url: "https://pub.dev"
     source: hosted
-    version: "9.1.7822"
+    version: "9.1.7834+3"
+  tencent_cloud_uikit_core:
+    dependency: transitive
+    description:
+      name: tencent_cloud_uikit_core
+      sha256: "91acb3e67c050aa735d1dc21b35a75e638f372c32f97c538ab5ae5a848bab77f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
+  tencent_conference_uikit:
+    dependency: "direct main"
+    description:
+      path: "../room"
+      relative: true
+    source: path
+    version: "5.4.0+1"
   tencent_live_uikit:
     dependency: "direct main"
     description:
@@ -744,6 +862,14 @@ packages:
       relative: true
     source: path
     version: "5.3.0"
+  tencent_rtc_sdk:
+    dependency: transitive
+    description:
+      name: tencent_rtc_sdk
+      sha256: "5976a13625aaef856f4b7b18c22b483c2ddcdb73aa1f707fe24b5561a9efabae"
+      url: "https://pub.dev"
+    source: hosted
+    version: "13.6.0"
   term_glyph:
     dependency: transitive
     description:
@@ -756,10 +882,10 @@ packages:
     dependency: transitive
     description:
       name: test_api
-      sha256: "8161c84903fd860b26bfdefb7963b3f0b68fee7adea0f59ef805ecca346f0c7a"
+      sha256: "19a78f63e83d3a61f00826d09bc2f60e191bf3504183c001262be6ac75589fb8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.10"
+    version: "0.7.8"
   tuikit_atomic_x:
     dependency: transitive
     description:

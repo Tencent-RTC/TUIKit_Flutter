@@ -1,8 +1,8 @@
 # Flutter application Code Map
 
-五 Tab 综合 App，以用户指定的 iOS application 75d8550e 为模版。产品范围为直播、消息、我的；会议、通话、语聊为占位。接入与构建见 [README](README.md)。
+五 Tab 综合 App，以用户指定的 iOS application 75d8550e 为模版。产品范围为直播、会议、消息、我的；通话、语聊为占位。接入与构建见 [README](README.md)。
 
-复用 [Live](../live/CODE_MAP.md) 的公开 PlayerView/PusherView 与 Chat 现有页面。App 拥有根 Navigator、独立分支导航、登录接入、列表请求投影和 Feed 播放会话编排；SDK Store 为业务事实来源。
+复用 [Live](../live/CODE_MAP.md) 的公开 PlayerView/PusherView、Room 组件库的 `ConferenceView` 与 Chat 现有页面。App 拥有根 Navigator、独立分支导航、登录接入、列表请求投影和 Feed 播放会话编排；SDK Store 为业务事实来源。
 
 SDK 使用 pub.dev 托管包，不绑定仓库外本地 Atomic Engine。其他 Flutter 接入 App 不是本工程 UI 实现来源。
 
@@ -17,6 +17,17 @@ SDK 使用 pub.dev 托管包，不绑定仓库外本地 Atomic Engine。其他 F
 - `lib/mine/log/log_upload_view.dart` 选择真实日志，`lib/common/platform/log_share.dart` 封装原生通道。Android 私有日志经 FileProvider 限定缓存子目录分享，iOS 仅枚举 SDK log / IM cache 并使用系统分享；不上传文件、不包含媒体或凭证文件。
 
 品牌/个人页素材按用户授权取自指定 iOS 模版；Live 新图标仍取 Ardot。系统 inset 使用 MediaQuery，Android 主 Activity 以 `adjustResize` 提供 IME inset，页面 Scaffold 不自动压缩，评论输入自行消费键盘高度；页面字号与控件尺寸不按整屏缩放。
+
+## 会议
+
+| 位置 | 职责 |
+|---|---|
+| `lib/room/room_home_view.dart` | RoomHomeView：会议分支根页。未进房时渲染会议首页（快速会议、加入会议、预约与日程空态），进房后直接渲染组件库 `ConferenceView`；房间与设备状态归 `RoomStore`，页面只管进房防重与交互弹窗。 |
+| `ios/RoomKitScreenShare/` | iOS ReplayKit 屏幕共享扩展，通过 `Podfile` 依赖 `TXLiteAVSDK_Professional/ReplayKitExt`；不启用独立 App Group，与组件库默认配置对齐。 |
+
+快速会议负责空号探测、房名长度兜底与建会后房主校验；加入会议支持密码校验重试。离会统一由房间状态变空驱动回首页，并清理房内残留路由与展示退出提示。
+
+进房过程与房内期间禁用切 Tab 并拦截系统返回，房内隐藏底栏并扩大分支视口。预约与日程列表保留占位。
 
 ## 正式直播首页
 

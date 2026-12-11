@@ -1,5 +1,6 @@
-arb-dir: lib/base/language/i10n
-template-arb-file: roomkit_en.arb
-output-localization-file: room_localizations.dart
-output-dir: lib/base/language/gen
-output-class: RoomLocalizations
+arb-dir: lib/src/i18n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-dir: lib/src/i18n
+output-class: AppLocalizations
+nullable-getter: false

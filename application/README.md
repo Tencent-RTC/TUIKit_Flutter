@@ -3,11 +3,12 @@
 以 iOS application `75d8550e` 为模版的五 Tab 综合 App。
 
 - 直播：双列列表、预览、真实进房及上下翻房、视频开播。
+- 会议：快速会议、加入会议（含密码房间）、真实进房/离会与屏幕共享；预约入口保留占位。
 - 消息：复用仓库 Chat 的会话、聊天、搜索、联系人和群资料流程，关闭音视频通话入口。
 - 我的：资料展示、头像/昵称修改、语言、实际 SDK 日志分享与退出登录。
-- 会议、通话保留占位；开播类型栏中的语音、游戏保留占位。
+- 通话保留占位；开播类型栏中的语音、游戏保留占位。
 
-代码职责见 [CODE_MAP](CODE_MAP.md)。本工程引用相邻 Live/Chat 组件，AtomicXCore 使用 pub.dev 5.3.0；没有仓库外 SDK path 依赖。
+代码职责见 [CODE_MAP](CODE_MAP.md)。本工程引用相邻 Live / Room / Chat 组件，AtomicXCore 使用 pub.dev 5.4.0；没有仓库外 SDK path 依赖。
 
 ## 环境
 
@@ -38,7 +39,7 @@ flutter run
 
 当前 Android applicationId 为 `com.trtc.uikit.livekit.example`，iOS bundle ID 为 `com.tencent.mrtc`，便于使用同一组匹配授权。它们与现有原生/Flutter接入 App 身份相同，设备安装会覆盖同身份 App（签名不同时会拒绝安装）；如需共存，修改身份并配置匹配的 License。
 
-首次 iOS 构建如果提示没有 AtomicXCore 5.3 的 podspec，进入 `ios` 执行 `pod install --repo-update` 后重试。Podfile 使用腾讯官方远程 podspec，不要求本地引擎源码。
+iOS 原生依赖走双轨：`pubspec.yaml` 的 `flutter.config.enable-swift-package-manager: true` 让带 `Package.swift` 的插件（含 `tencent_live_uikit`、`atomic_x_core`、`tencent_cloud_chat_sdk`）由 Flutter 生成的 `Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage` 解析，`Runner.xcodeproj` 已挂本地包引用；`ios/Podfile` 负责未支持 SwiftPM 的插件（`tencent_chat_uikit`、`tencent_conference_uikit`、`tencent_calls_uikit`、`flutter_effect_player`）、腾讯官方远程 podspec（TencentEffect、TCMediaX、TCEffectPlayer）以及屏幕共享扩展 `RoomKitScreenShare` 依赖的 `TXLiteAVSDK_Professional/ReplayKitExt`。`flutter pub get` 后执行 `pod install`；`Podfile` 的 `post_install` 打开权限宏，`post_integrate` 剔除 CocoaPods 侧重复的 `TXLiteAVSDK_Professional`、`TXSoundTouch`、`TXFFmpeg`、`ImSDK_Plus` 框架（SwiftPM 侧已嵌入），避免 Xcode 报 `Multiple commands produce`。
 
 ## 检查与构建
 
@@ -85,6 +86,8 @@ Android Debug、Release 和 `application mobile` 中的 Android 构建默认都�
 `home_live_start.png`（54×54→18×18）与 `home_live_close.png`（45×45→15×15）从 Ardot 文件709144137533935的5074:2435、83:598直接导出。品牌Logo、个人页装饰/图标与原生启动图标按用户授权复用指定 iOS 模版素材；组件自己的 Live/Chat 素材由对应 package 提供。
 
 模版引用的 `mine_profilepop_close`、`icon_avatar_selected` 在 Assets 中缺失，本端保留图形缺口；昵称抽屉可点外部/返回关闭，头像仍有选中描边。
+
+会议模块通过 `tencent_conference_uikit` 引入；iOS 已配置后台音频与 ReplayKit 屏幕共享扩展 `ios/RoomKitScreenShare`，真机签名需为 `Runner` 与 `RoomKitScreenShare` 配置同一 Team，且扩展 Bundle ID 必须以主 App 为前缀。
 
 App 固定 AtomicXCore5.3.0 和 IM9.1.7822，覆盖 Chat 旧本地 SDK 路径；SVGA 与 Chat 的 http 依赖统一到1.x，已检查使用的 get/Client API兼容并参与双端编译。其他接入工程的依赖配置未更改。
 

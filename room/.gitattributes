@@ -1,0 +1,6 @@
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+example/windows/flutter/generated_plugin_registrant.* text eol=lf
+example/windows/flutter/generated_plugins.cmake text eol=lf
+example/macos/Flutter/GeneratedPluginRegistrant.swift text eol=lf

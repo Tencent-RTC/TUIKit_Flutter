@@ -1,246 +1,349 @@
-_English | [简体中文](README.zh-CN.md)_
-# Tencent Cloud UIKit for Video Conference
+# TUIRoomKit (`tencent_conference_uikit`)
 
-<img src="https://qcloudimg.tencent-cloud.cn/raw/1539bcd27bb2f03a019d55bf65f6c1f5.png" align="left" width=120 height=120>  TUIRoomKit (tencent_conference_uikit) is Tencent Cloud launched a positioning enterprise meeting, online class, network salon and other scenes of the UI component, through the integration of the component, you only need to write a few lines of code can add similar video conference functions for your App, and support screen sharing, member management, ban the ban painting, chat and other functions. TUIRoomKit supports Windows, Mac, Android, iOS, Flutter, Web, Electron and other development platforms.
-
-<a href="https://apps.apple.com/cn/app/%E8%85%BE%E8%AE%AF%E4%BA%91%E9%9F%B3%E8%A7%86%E9%A2%91/id1400663224"><img src="https://qcloudimg.tencent-cloud.cn/raw/348148fb6fd16423c03b7c6de2929c2e.svg" height=40></a> <a href="https://dldir1.qq.com/hudongzhibo/liteav/TRTCDemo.apk"><img src="https://qcloudimg.tencent-cloud.cn/raw/83597d40f8aded40a65b801392fdc724.svg" height=40></a> <a href="https://trtc.io/demo/homepage/#/detail?scene=roomkit"><img src="https://qcloudimg.tencent-cloud.cn/raw/623bd0e0c83a4762155f8363e845b052.svg" height=40></a>
-
-
+Tencent Cloud TUIRoomKit is a multi-platform video conference UI component library for Flutter. It is built on
+[`atomic_x_core`](https://pub.dev/packages/atomic_x_core) and supports **macOS**, **Windows**, **Android**, and
+**iOS**.
 
 ## Features
 
-<p align="center">
-  <img src="https://cloudcache.intl.tencent-cloud.com/cms/backend-cms/9d93360651fc11ee974d5254005f490f.png"/>
-</p>
+- Adaptive in-room UI for desktop and mobile (`ConferenceView`)
+- Audio and video device controls, speaker and gallery layouts, and network quality status
+- Screen sharing across Android, iOS (ReplayKit), macOS, and Windows
+- In-room chat, participant management, and cloud recording controls
+- Built-in light and dark appearance
+- Built-in English and Simplified Chinese interface
 
-- Easy access: Provide open source components with UI, save 90% development time, fast online video conference function.
-- Platform connectivity: TUIRoomKit components of all platforms are interconnected and accessible.
-- Screen sharing: Based on the screen acquisition capability of each platform jointly polished by 3000+ market applications, with exclusive AI coding algorithm, lower bit rate and clearer picture.
-- Member management: It supports multiple standard room management functions such as all mute, single member gag, drawing, inviting to speak, kicking out of the room, etc.
-- Other features: Support room members chat screen, sound Settings and other features, welcome to use.
+## Before You Start
 
-## Make a first video Conference 
+Install Flutter and the development tools required by your target platform:
 
-### Environment preparation
+| Platform | Requirements |
+| --- | --- |
+| **Flutter / Dart** | Flutter `>=3.35.0`, Dart SDK `^3.9.0` |
+| **macOS** | Xcode 15.0+, CocoaPods, macOS 11.0+ |
+| **Windows** | Visual Studio 2022 (C++ desktop workload, C++17), CMake 3.14+ |
+| **Android** | Android Studio, JDK 17, Android 7.0+ (API 24+) |
+| **iOS** | Xcode 15.0+, CocoaPods, iOS 14.0+ |
 
-<table>
-<tr>
-<td rowspan="1" colSpan="1" >Platform</td>
+Run the following command and resolve any issues reported for the platform you want to use:
 
-<td rowspan="1" colSpan="1" >Version</td>
-</tr>
+```bash
+flutter doctor
+```
 
-<tr>
-<td rowspan="1" colSpan="1" >Flutter</td>
+To run the Example, you also need an `SDKAppID` and `SDKSecretKey`. Create or select an application in the
+[Tencent RTC Console](https://console.trtc.io/) to obtain them.
 
-<td rowspan="1" colSpan="1" >3.29.3 and above versions.</td>
-</tr>
+## Quick Start
 
-<tr>
-<td rowspan="1" colSpan="1" >Android</td>
+Choose either of the following ways to run the same Example.
 
-<td rowspan="1" colSpan="1" >Android 5.0 (SDK API level 21) or later. </td>
-</tr>
+### Option 1: Run the Packaged Example
 
-<tr>
-<td rowspan="1" colSpan="1" >iOS</td>
+Download the published package and enter its ready-to-run Example project:
 
-<td rowspan="1" colSpan="1" >iOS 14.0 and higher.</td>
-</tr>
-</table>
+```bash
+dart pub unpack tencent_conference_uikit@5.4.0+1
+cd tencent_conference_uikit-5.4.0+1/example
+```
 
-## Active the service
+Open `lib/main.dart` and set the two test credentials:
 
-You can follow the steps below to activate the TRTC Conference product service and receive a free 14-day trial version.
+```dart
+const int _sdkAppId = 0;
+const String _secretKey = '';
+```
 
-> **Note：**
-> 
-> If you wish to purchase the paid version, please refer to [TRTC Conference Monthly Packages](https://trtc.io/document/59409), follow the [Purchasing Guide](https://trtc.io/document/54634) to complete the purchase.
-> 
+Then fetch the dependencies and list the available devices:
 
-1. Visit [TRTC Console > Applications](https://console.trtc.io/), select **Create application**.
+```bash
+flutter pub get
+flutter devices
+```
 
-   ![](https://qcloudimg.tencent-cloud.cn/raw/b3210cf77e12641226cb1bccc78df1d3.png)
+Running on a physical iPhone requires the one-time [iOS signing setup](#run-on-a-physical-iphone). Run the Example
+in Release mode for the intended UI performance:
 
-2. In the Create application pop-up, select **Conference** and enter the application name, click **Create**.
+```bash
+flutter run -d <device-id> --release
+```
 
-   ![](https://qcloudimg.tencent-cloud.cn/raw/a0b8f00ed1c7b03d84a2ba3120dd73ab.png)
+To use hot reload, debugging tools, or an iOS Simulator, omit `--release`. Debug mode can be noticeably less
+responsive on iOS and should not be used to evaluate UI performance.
 
-3. After completing the application creation, you will default entry to the application details page, select the **Free Trail** in the floating window, and click to** Get started for free**.
+The packaged Example already contains the macOS, Windows, Android, and iOS projects and their required platform
+configuration, except for the developer-specific signing required by a physical iPhone.
 
-   ![](https://qcloudimg.tencent-cloud.cn/raw/9e5c3ec74c3e77e8057f7850504a622c.png)
+### Option 2: Run the Example in a New Flutter Project
 
-4. After the activation is completed, you can view the edition information on the current page. The `SDKAppID` and `SDKSecretKey` here will be used in the integration guide.
+Create a project for the target platform.
 
-    ![](https://qcloudimg.tencent-cloud.cn/raw/0f6c1af2be80b2a6afebc4ac3e960ea6.png)
+#### macOS
 
-### Access and use
+Run on macOS:
 
-- Step 1: Add the dependency
+```bash
+flutter create --platforms=macos conference_demo
+```
 
-  Add the [tencent_conference_uikit](https://pub.dev/packages/tencent_conference_uikit) plugin dependency in `pubspec.yaml` file in your project.
-  ```
-  dependencies:  
-   tencent_conference_uikit: latest release version
-  ```
-  Execute the following command to install the plugin.
-  ```
-  flutter pub get
-  ```
+#### Windows
 
-- Step 2: Complete Project Configuration
+Run on Windows:
 
-  - Use `Xcode` to open your project, select [Project] -> [Building Settings] -> [Deployment], and set the [Strip Style] to **Non-Global Symbols** to retain all global symbol information.
+```bash
+flutter create --platforms=windows conference_demo
+```
 
-  - To use the audio and video functions on **iOS**, you need to authorize the use of the mic and camera (For Android, the relevant permissions have been declared in the SDK, so you do not need to manually configure them). 
-    
-    Add the following two items to the `Info.plist` of the App, which correspond to the prompt messages of the mic and camera when the system pops up the authorization dialog box. 
-    ```
-    <key>NSCameraUsageDescription</key>
-    <string>TUIRoom needs access to your Camera permission</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>TUIRoom needs access to your Mic permission</string>
-    ```
-    After completing the above additions, add the following preprocessor definitions in your `ios/Podfile` to enable camera and microphone permissions.
-    ```ruby
-    post_install do |installer|
-      installer.pods_project.targets.each do |target|
-        flutter_additional_ios_build_settings(target)
-          target.build_configurations.each do |config|
-            config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
-          '$(inherited)',
-          'PERMISSION_MICROPHONE=1',
-          'PERMISSION_CAMERA=1',
-          ]
-        end
-      end
-    end
-    ```
+#### Android
 
-- Step 3: Login `tencent_conference_uikit` plugin
+Run on macOS, Windows, or Linux with the Android toolchain installed:
 
-  Add the following code to your project, which serves to log in to the component by calling the relevant APIs in TUIRoomKit. This step is extremely critical, as only after logging in can you use the various functions of TUIRoomKit, so please be patient and check if the relevant parameters are configured correctly:
-  ```dart
-  import 'package:rtc_room_engine/rtc_room_engine.dart';
+```bash
+flutter create --platforms=android conference_demo
+```
 
+#### iOS
 
-  var loginResult = await LoginStore.shared.login(
-    SDKAPPID, // Please replace with your SDKAPPID
-    'userId', // Please replace with your user ID
-    'userSig',// Please replace with your userSig
-  );
+Run on macOS:
 
-  if (loginResult.isSuccess) {
-    // login success
-  } else {
-    // login error
-  }
-  ```
+```bash
+flutter create --platforms=ios conference_demo
+```
 
-  **Parameter Description**
+Enter the new project and add the dependencies used directly by the Example:
 
-  Here is a detailed introduction to the key parameters used in the login function:
-  - **SDKAppID**：Obtained it in [Active the service](#active-the-service).
+```bash
+cd conference_demo
+flutter pub add tencent_conference_uikit atomic_x_core crypto
+```
 
-  - **UserID**：The ID of the current user, which is a string that can only contain English letters (a-z and A-Z), numbers (0-9), hyphens (-), and underscores (_).
+Replace the generated `lib/main.dart` with the code from the
+[pub.dev Example page](https://pub.dev/packages/tencent_conference_uikit/example), then set `_sdkAppId` and
+`_secretKey` at the top of the file.
 
-  - **UserSig**：The authentication credential used by Tencent Cloud to verify whether the current user is allowed to use the TRTC service. You can get it by using the SDKSecretKey to encrypt information such as SDKAppID and UserID. You can generate a temporary UserSig on the [UserSig Tools](https://console.trtc.io/usersig) page in the TRTC console.
-  ![](https://qcloudimg.tencent-cloud.cn/raw/1a7924c7e94b4f32b3d4d99053850a56.png)
+Complete the [platform configuration](#platform-configuration) for the target platform, then select a device and
+run:
 
-  - For more information, please refer to the [UserSig](https://trtc.io/document/35166).
-    
+```bash
+flutter devices
+flutter run -d <device-id> --release
+```
 
-  > **Note:**
-  > 
-  >   - **Many developers have contacted us with questions regarding this step. Below are some of the frequently encountered problems:**
-  >     - The `SDKAppID` is set incorrectly.
-  >     - `UserSig` is set to the value of `SDKSecretKey` mistakenly. The `UserSig` is generated by using the `SDKSecretKey` for the purpose of encrypting information such as `SDKAppID`, `UserID`, and the expiration time. But the value of the `UserSig` cannot be directly substituted with the value of the `SDKSecretKey`.
-  >     - The `UserID` is set to a simple string such as 1, 123, or 111, and your colleague may be using the same UserID while working on a project simultaneously. In this case, login will fail as TUIRoomKit doesn't support login on multiple terminals with the same UserID. Therefore, we recommend you use some distinguishable UserID values during debugging.
-  >   - The [sample code](https://github.com/Tencent-RTC/TUIRoomKit/blob/main/Flutter/tencent_conference_uikit/example/lib/debug/generate_test_user_sig.dart) on GitHub uses the `genTestUserSig` function to calculate `UserSig` locally, so as to help you complete the current integration process more quickly. However, this scheme exposes your `SDKSecretKey` in the application code, which makes it difficult for you to upgrade and protect your `SDKSecretKey` subsequently. Therefore, we strongly recommend you run the `UserSig` calculation logic on the server and make the application request the `UserSig` calculated in real time every time the application uses the TUIRoomKit component from the server.
+### Verify the Example
 
-- Step 4: User `tencent_conference_uikit` plugin
+When the **TUIRoomKit Login** page appears, the Example has started successfully. Enter a valid user ID and select
+**Login**; reaching the page with **Fast Join** and **Join Room** confirms that the SDK login also succeeded.
 
-    - Configure Routing and Internationalization
-    Wrap your app with `ComponentTheme` and set up routing and internationalization. Refer to the following code:
-    ```dart
-    import 'package:tuikit_atomic_x/atomicx.dart';
-    import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
+The client-side `secretKey` is only intended for local development and testing. Generate `UserSig` on a trusted
+server before releasing your application.
 
-    class MyApp extends StatelessWidget {
-      const MyApp({super.key});
+## Platform Configuration
 
-      @override
-      Widget build(BuildContext context) {
-        return ComponentTheme(
-          child: MaterialApp(
-            navigatorObservers: [RoomNavigatorObserver.instance],
-            localizationsDelegates: const [
-              ...RoomLocalizations.localizationsDelegates,
-            ],
-            supportedLocales: const [Locale('en'), Locale('zh')],
-            // ...
-          ),
-        );
-      }
+The packaged Example already contains this configuration. Apply the relevant steps when creating a new project or
+integrating TUIRoomKit into an existing application.
+
+### macOS
+
+1. Add camera and microphone usage descriptions to `macos/Runner/Info.plist`:
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Camera access is required for video conferencing.</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>Microphone access is required for audio conferencing.</string>
+```
+
+2. Add the required sandbox entitlements to both `macos/Runner/DebugProfile.entitlements` and
+   `macos/Runner/Release.entitlements`:
+
+```xml
+<key>com.apple.security.device.camera</key>
+<true/>
+<key>com.apple.security.device.audio-input</key>
+<true/>
+<key>com.apple.security.network.client</key>
+<true/>
+<key>com.apple.security.network.server</key>
+<true/>
+<key>com.apple.security.files.user-selected.read-only</key>
+<true/>
+```
+
+3. Set the minimum deployment target in `macos/Podfile`:
+
+```ruby
+platform :osx, '11.0'
+```
+
+### Windows
+
+- Install Visual Studio 2022 with the **Desktop development with C++** workload (C++17) and CMake 3.14 or later.
+- Allow camera and microphone access for desktop applications in Windows Privacy Settings.
+
+### Android
+
+1. Add the required permissions to `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+```
+
+The plugin automatically declares the foreground service and its permissions.
+
+2. Configure Java 17 in `android/app/build.gradle.kts` (or `build.gradle`):
+
+```kotlin
+android {
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    ```
+}
 
-  - Set self username and profile photo (optional)
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+```
 
-    ```dart
-    import 'package:atomic_x_core/atomicxcore.dart';
+### iOS
 
-    LoginStore.shared.setSelfInfo(
-        userInfo: UserProfile(userID: 'userID', nickname: 'userName', avatarURL: 'avatarURL'),
-    );
-    ```
+1. Add privacy usage descriptions and background audio mode to `ios/Runner/Info.plist`:
 
-  - Create a Room
-    ```dart
-    import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
-    import 'package:atomic_x_core/atomicxcore.dart';
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Camera access is required for video conferencing.</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>Microphone access is required for audio conferencing.</string>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Photo library access is required to share images in chat.</string>
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+</array>
+```
 
-    final options = CreateRoomOptions(
-      roomName: 'Your Room Name',  // Room name
-    );
-    final behavior = RoomBehavior.create(options);
-    final config = ConnectConfig(
-      autoEnableCamera: true,       // Whether to automatically enable the camera
-      autoEnableMicrophone: true,   // Whether to automatically enable the microphone
-      autoEnableSpeaker: true,      // Whether to automatically use the speaker
-    );
+2. Enable `use_frameworks!` in `ios/Podfile` and set the deployment target to iOS 14.0 or later.
+3. To support screen sharing, add a ReplayKit Broadcast Upload Extension linked with
+   `TXLiteAVSDK_Professional/ReplayKitExt`. Use `example/ios/RoomKitScreenShare` and the corresponding target in
+   `example/ios/Podfile` as the reference implementation.
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => RoomMainWidget(
-          roomID: 'roomId',  // Your room id
-          behavior: behavior,
-          config: config,
-        ),
-      ),
-    );
-    ```
+#### Run on a Physical iPhone
 
-  - Enter a Room
-    ```dart
-    import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
+A physical iPhone requires local signing. A free Apple ID is sufficient for testing.
 
-    final behavior = RoomBehavior.enter();
-    final config = ConnectConfig(
-      autoEnableCamera: true,       // Whether to automatically enable the camera
-      autoEnableMicrophone: true,   // Whether to automatically enable the microphone
-      autoEnableSpeaker: true,      // Whether to automatically use the speaker
-    );
+```bash
+open ios/Runner.xcworkspace
+```
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => RoomMainWidget(
-          roomID: 'roomId',  // Your room id
-          behavior: behavior,
-          config: config,
-        ),
-      ),
-    );
-    ```
+In Xcode:
+
+1. Sign in under **Xcode > Settings > Accounts**.
+2. Open the **Runner** target's **Signing & Capabilities**, enable automatic signing, and select your team.
+3. Set a unique Runner **Bundle Identifier**.
+4. Select **RoomKitScreenShare**, use the same team, and set its Bundle Identifier to
+   `<runner-bundle-id>.RoomKitScreenShare`.
+5. Connect and trust the iPhone, and enable Developer Mode when prompted.
+
+If the same Bundle Identifier is already installed with another signature, uninstall the old App. For an
+**Untrusted Developer** warning, trust the account under
+**Settings > General > VPN & Device Management**.
+
+#### iOS Troubleshooting
+
+If CocoaPods cannot resolve `TXLiteAVSDK_Professional/ReplayKitExt`, refresh its specifications:
+
+```bash
+cd ios
+pod install --repo-update
+cd ..
+```
+
+For Debug launch failures involving `osascript`, allow the terminal to control Xcode under
+**System Settings > Privacy & Security > Automation**, or start the App from Xcode and run:
+
+```bash
+flutter attach -d <device-id>
+```
+
+The current Flutter version may warn that `tencent_conference_uikit` does not support Swift Package Manager. This
+warning does not fail the CocoaPods build.
+
+## Integrate into Your Existing App
+
+This section describes the current minimal integration flow. If you do not have an application and only want to
+run the demo, use [Quick Start](#quick-start) instead.
+
+### 1. Add Dependencies
+
+Run from the root directory of your existing Flutter application:
+
+```bash
+flutter pub add tencent_conference_uikit atomic_x_core
+```
+
+### 2. Configure the Target Platforms
+
+Complete the relevant [platform configuration](#platform-configuration) before building the application.
+
+### 3. Log In
+
+Obtain a `UserSig` from your server, and then log in through `LoginStore`:
+
+```dart
+import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:flutter/foundation.dart';
+
+final result = await LoginStore.shared.login(
+  sdkAppID: sdkAppId,
+  userID: userId,
+  userSig: userSig,
+);
+if (!result.isSuccess) {
+  debugPrint('Login failed: ${result.errorCode} ${result.errorMessage}');
+}
+```
+
+### 4. Create or Join a Conference Room
+
+```dart
+import 'package:atomic_x_core/atomicxcore.dart';
+
+final createResult = await RoomStore.shared.createAndJoinRoom(
+  roomID: roomId,
+  roomType: RoomType.standard,
+  options: CreateRoomOptions(roomName: 'Team Sync'),
+);
+
+final joinResult = await RoomStore.shared.joinRoom(
+  roomID: roomId,
+  roomType: RoomType.standard,
+  password: '',
+);
+```
+
+### 5. Render the Conference View
+
+After `RoomStore.shared.state.currentRoom.value` becomes non-null, render `ConferenceView`:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
+
+Widget buildConferenceView(ValueChanged<RoomExitKind> onExited) {
+  return ConferenceView(
+    microphoneOn: true,
+    cameraOn: true,
+    onExited: onExited,
+  );
+}
+```
+
+## Feedback and Support
+
+- Website and Documentation: [https://trtc.io](https://trtc.io)
+- Contact: <info_rtc@tencent.com>
