@@ -1,0 +1,1187 @@
+{
+  "@@locale": "zh",
+  "roomCommonConfirm": "确定",
+  "roomCommonCancel": "取消",
+  "roomCommonGotIt": "我知道了",
+  "roomCommonNotification": "通知",
+  "roomCommonClose": "关闭",
+  "roomCommonPleaseSelect": "请选择",
+  "roomCommonCopy": "复制",
+  "roomCommonCopied": "已复制",
+  "roomCommonFailureCopy": "复制失败",
+
+  "roomInfoHost": "主持人",
+  "roomInfoInvitation": "复制邀请信息",
+  "roomInfoInvitationRoomId": "会议号：{id}",
+  "@roomInfoInvitationRoomId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoInvitationPassword": "密码：{password}",
+  "@roomInfoInvitationPassword": {
+    "placeholders": {
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoInvitationLink": "链接：{link}",
+  "@roomInfoInvitationLink": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoNameYou": "{name}（我）",
+  "@roomInfoNameYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "networkGood": "良好",
+  "networkFair": "一般",
+  "networkWeak": "较弱",
+  "networkDisconnected": "已断开",
+  "networkLatency": "延迟",
+  "networkPacketLoss": "丢包率",
+
+  "roomChatTitle": "聊天",
+  "roomChatInputPlaceholder": "说点什么...",
+  "roomChatRecall": "撤回",
+  "roomChatDelete": "删除",
+  "roomChatRecallSuccess": "已撤回",
+  "roomChatDeleteSuccess": "已删除",
+  "roomChatFailureSend": "发送失败",
+  "roomChatRecalled": "{name} 撤回了一条消息",
+  "@roomChatRecalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomChatYouRecalled": "你撤回了一条消息",
+  "roomChatReedit": "重新编辑",
+  "roomChatEmpty": "暂无消息",
+  "roomChatEmptyHint": "可以在这里和参会成员聊天",
+  "roomChatUnmutedToast": "您已解除禁言",
+  "roomChatMutedPlaceholder": "你已被禁言",
+  "roomChatMutedAllPlaceholder": "全员禁言中",
+  "roomChatDownloadSuccess": "已下载",
+  "roomChatRetry": "重发",
+  "roomChatDownload": "下载",
+  "roomChatFileFallback": "文件",
+  "roomChatImageAlt": "图片",
+  "roomChatEmoji": "表情",
+  "roomChatFile": "文件",
+  "roomChatImage": "图片",
+  "roomChatVideo": "视频",
+  "roomChatResendConfirmMessage": "确定重新发送这条消息?",
+  "roomChatAttachment": "附件",
+  "roomChatResent": "消息已重新发送",
+  "roomChatSending": "发送中…",
+
+  "participantsSearchPlaceholder": "搜索",
+  "participantsPanel": "参会者",
+  "participantsContactInvited": "已邀请",
+  "participantsContactEmpty": "暂无数据",
+  "participantsNameSeparator": "、",
+  "participantsCallStarted": "正在呼叫 {name}",
+  "@participantsCallStarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsAudioDisable": "关闭麦克风",
+  "participantsAudioAllow": "请求打开麦克风",
+  "participantsUnmuteRequested": "已请求 {name} 打开麦克风",
+  "@participantsUnmuteRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsVideoAllow": "请求打开摄像头",
+  "participantsCamRequested": "已请求 {name} 打开摄像头",
+  "@participantsCamRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRenamePlaceholder": "请输入用户名",
+  "participantsConfirm": "确定",
+  "participantsInvite": "邀请",
+  "participantsOwner": "主持人",
+  "participantsAdmin": "管理员",
+  "participantsMe": "我",
+  "participantsMuteAll": "全体静音",
+  "participantsUnmuteAll": "解除全体静音",
+  "participantsCamOffAll": "全体禁画",
+  "participantsCamOnAll": "解除全体禁画",
+  "participantsMuteAllDone": "已开启全体静音",
+  "participantsUnmuteAllDone": "已解除全体静音",
+  "participantsCamOffAllDone": "已开启全体禁画",
+  "participantsCamOnAllDone": "已解除全体禁画",
+  "participantsChatMute": "禁言",
+  "participantsChatUnmute": "解除禁言",
+  "participantsKick": "踢出房间",
+  "participantsTransferOwner": "转交主持人",
+  "participantsSetAdmin": "设为管理员",
+  "participantsRevokeAdmin": "撤销管理员",
+  "participantsRename": "修改名称",
+  "participantsTransferOwnerConfirm": "转交",
+  "participantsJoined": "已进入",
+  "participantsCall": "呼叫",
+  "participantsCalling": "呼叫中",
+  "participantsCallAll": "呼叫全部",
+  "participantsShareEveryone": "全体成员可共享屏幕",
+  "participantsShareOwnerOnly": "仅主持人/管理员可共享屏幕",
+  "participantsMuteDone": "已关闭 {name} 的麦克风",
+  "@participantsMuteDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsCamStopDone": "已关闭 {name} 的摄像头",
+  "@participantsCamStopDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsSetAdminDone": "已将 {name} 设为管理员",
+  "@participantsSetAdminDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRevokeAdminDone": "已将{name}的管理员身份撤回",
+  "@participantsRevokeAdminDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsFailureAdminLimit": "设为管理员失败，管理员人数已达上限",
+  "participantsChatMuted": "已禁言 {name}",
+  "@participantsChatMuted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsChatUnmuted": "已解除 {name} 禁言",
+  "@participantsChatUnmuted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsShareRequested": "已请求 {name} 开启屏幕共享",
+  "@participantsShareRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsShareStopped": "已停止 {name} 的共享",
+  "@participantsShareStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsTransferOwnerMessage": "确定将主持人转交给 {name}？转交后你将变为普通成员。",
+  "@participantsTransferOwnerMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsKickMessage": "确定将 {name} 踢出房间？",
+  "@participantsKickMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsTransferOwnerDone": "已将主持人转交给 {name}",
+  "@participantsTransferOwnerDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsKickDone": "已将 {name} 踢出房间",
+  "@participantsKickDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRenameDone": "名称修改成功",
+  "participantsSharing": "共享中",
+  "participantsPending": "待进入",
+  "participantsCallAllTip": "呼叫全部待进入成员",
+  "participantsNoAnswer": "对方未接通/暂不入会",
+  "participantsMuteAllChat": "全体禁言",
+  "participantsUnmuteAllChat": "解除全体禁言",
+  "participantsAllChatMuted": "已开启全体禁言",
+  "participantsAllChatUnmuted": "已解除全体禁言",
+  "participantsShareOwnerOnlyDone": "已设为仅主持人/管理员可共享屏幕",
+  "participantsShareEveryoneDone": "已允许全体成员共享屏幕",
+  "participantsSearchEmpty": "未找到相关成员",
+  "participantsClearSearch": "清空搜索",
+  "participantsMicClosed": "麦克风已关闭",
+  "participantsMicOpened": "麦克风已打开",
+  "participantsCamOpened": "摄像头已打开",
+  "participantsCamClosed": "摄像头已关闭",
+  "participantsRenameDesc": "其他参会者将看到这个显示名称",
+  "participantsJoinedCount": "已入会 ({count})",
+  "@participantsJoinedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsNotJoinedCount": "未入会 ({count})",
+  "@participantsNotJoinedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsSearchEmptyDesc": "没有与“{query}”匹配的成员",
+  "@participantsSearchEmptyDesc": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsWaitingEmpty": "没有待进入的成员",
+  "participantsEmpty": "暂无成员",
+  "participantsInviteNoContacts": "请先选择联系人",
+  "participantsPanelCount": "参会者（{count}）",
+  "@participantsPanelCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsMicOpen": "打开麦克风",
+  "participantsMicClose": "关闭麦克风",
+  "participantsCamOpen": "打开摄像头",
+  "participantsCamClose": "关闭摄像头",
+  "participantsVideoDisable": "关闭摄像头",
+  "participantsKickConfirm": "踢出",
+
+  "roomMiniSharing": "屏幕共享中",
+  "roomMiniRestore": "返回主界面",
+  "roomMore": "更多",
+  "roomPip": "悬浮小窗",
+  "roomFullscreen": "全屏",
+  "roomChatPanel": "会议聊天",
+  "roomLeave": "离开会议",
+  "roomEnd": "结束会议",
+  "roomEndHint": "所有人将退出",
+  "roomLeaveHint": "仅自己退出",
+  "roomEndedDone": "已结束会议",
+  "roomRoomEnded": "主持人已结束会议",
+  "roomLeft": "已离开会议",
+  "roomMeetingInProgress": "会议进行中",
+  "roomPipOff": "已关闭悬浮小窗",
+  "roomPipOn": "已开启悬浮小窗",
+  "roomRejoin": "重新入会",
+
+  "roomViewSharingScreen": "正在屏幕共享",
+  "roomViewPrevPage": "上一页",
+  "roomViewNextPage": "下一页",
+  "roomViewSharePaused": "已暂停",
+  "roomViewAutoplayCta": "点击任意位置继续",
+  "roomViewAutoplayDesc": "浏览器需要一次点击才能播放视频流",
+  "roomViewAutoplayHint": "点击后所有参会者画面将自动恢复",
+  "roomViewAutoplayTitle": "点击页面继续播放",
+
+  "roomNotificationsBecomeOwner": "您已成为主持人",
+  "roomNotificationsBecomeAdmin": "您已成为管理员",
+  "roomNotificationsAdminRevoked": "您的管理员身份被收回",
+  "roomNotificationsKickedByAdmin": "您已被主持人移出房间",
+  "roomNotificationsReplacedByAnotherDevice": "您的账号已在其他设备登录",
+  "roomNotificationsKickedByServer": "您已被服务器移出房间",
+  "roomNotificationsConnectionTimeout": "网络连接超时，已退出会议",
+  "roomNotificationsInvalidStatusOnReconnect": "房间已解散或您在离线期间已被移出",
+  "roomNotificationsRoomLimitExceeded": "房间人数已达上限，无法加入",
+  "roomNotificationsDefaultKickedOut": "您已被移出房间",
+  "roomNotificationsMicrophoneClosed": "{operatorName}已关闭您的麦克风",
+  "@roomNotificationsMicrophoneClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsCameraClosed": "{operatorName}已关闭您的摄像头",
+  "@roomNotificationsCameraClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsScreenShareClosed": "{operatorName}已停止您的屏幕共享",
+  "@roomNotificationsScreenShareClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsMessageMuted": "您已被禁止文字聊天",
+  "roomNotificationsMessageUnmuted": "您已被允许文字聊天",
+  "roomNotificationsAllMicrophonesDisabled": "已静音所有成员，麦克风已禁用",
+  "roomNotificationsAllMicrophonesEnabled": "已允许成员开启麦克风",
+  "roomNotificationsAllCamerasDisabled": "已关闭所有成员视频，摄像头已禁用",
+  "roomNotificationsAllCamerasEnabled": "已允许成员开启视频",
+  "roomNotificationsAllScreenSharesDisabled": "已禁止成员屏幕共享",
+  "roomNotificationsAllScreenSharesEnabled": "已允许成员开启屏幕共享",
+  "roomNotificationsAllMessagesDisabled": "已禁止成员文字聊天",
+  "roomNotificationsAllMessagesEnabled": "已允许成员文字聊天",
+  "roomNotificationsMicrophoneInvitationReceived": "{senderName}邀请您开启麦克风",
+  "@roomNotificationsMicrophoneInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsCameraInvitationReceived": "{senderName}邀请您打开摄像头",
+  "@roomNotificationsCameraInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsScreenShareInvitationReceived": "{senderName}邀请您开启屏幕共享",
+  "@roomNotificationsScreenShareInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsOpenMicrophone": "开启麦克风",
+  "roomNotificationsOpenCamera": "打开摄像头",
+  "roomNotificationsOpenScreenShare": "开启屏幕共享",
+  "roomNotificationsKeepMute": "保持关闭",
+  "roomNotificationsKeepOff": "保持关闭",
+  "roomNotificationsMicrophone": "麦克风",
+  "roomNotificationsCamera": "摄像头",
+  "roomNotificationsScreenShare": "屏幕共享",
+  "roomNotificationsDeviceRequestRejected": "您的{deviceType}请求已被拒绝",
+  "@roomNotificationsDeviceRequestRejected": {
+    "placeholders": {
+      "deviceType": {
+        "type": "String"
+      }
+    }
+  },
+
+  "roomErrorFailureDefault": "操作失败，请稍后重试",
+  "roomErrorFailureInvalidParameter": "请求参数错误，请稍后重试",
+  "roomErrorFailureServer": "服务器异常，请稍后重试",
+  "roomErrorFailureTooFrequent": "操作频繁，请稍后重试",
+  "roomErrorFailureNotLoggedIn": "未登录，请先登录",
+  "roomErrorFailurePackage": "功能未开通",
+
+  "layoutGrid": "一屏九等分",
+  "layoutGalleryRight": "右侧成员列表",
+  "layoutGalleryTop": "顶部成员列表",
+  "layoutTitle": "视图布局",
+
+  "screenShareShare": "共享",
+  "screenShareStop": "停止共享",
+  "screenShareSafetyTitle": "安全提醒",
+  "screenShareSafetyMessage": "共享屏幕时可能会泄露短信验证码、密码等隐私信息，造成财产损失，请警惕各种诈骗行为。",
+  "screenShareContinue": "继续共享",
+  "screenShareSharingPhone": "正在共享手机屏幕",
+  "screenShareLive": "共享中",
+  "screenShareSharingPhoneHint": "你已切换至应用外共享模式，手机上的所有画面将实时共享给参会者。",
+  "screenShareStartTitle": "开始共享",
+  "screenShareStartMessage": "确定开始共享屏幕？其他参会者将看到你的屏幕内容。",
+  "screenShareStartConfirm": "开始共享",
+  "screenShareStopTitle": "结束共享",
+  "screenShareStopMessage": "确定结束共享？其他参会者将无法继续看到你的共享内容。",
+  "screenShareStopConfirm": "结束共享",
+  "screenShareStarted": "已开始共享",
+  "screenShareStopped": "你已停止共享",
+  "screenShareSharing": "正在共享屏幕",
+  "screenShareFailureRemoteSharing": "其他参会者正在共享屏幕",
+  "screenShareFailureOwnerAdminOnly": "当前仅主持人/管理员可以共享屏幕",
+  "screenShareFailureFailed": "屏幕共享失败，请稍后重试",
+  "screenShareFailureUnsupported": "屏幕共享失败，当前版本暂不支持",
+  "screenSharePickTitle": "选择共享内容",
+  "screenShareScreen1": "桌面1",
+  "screenShareScreen2": "桌面2",
+  "screenShareAll": "全部",
+  "screenShareTabWhiteboard": "白板",
+  "screenShareScreen": "屏幕",
+  "screenSharePaused": "已暂停共享",
+  "screenShareResumed": "已恢复共享",
+  "screenShareNew": "新的共享",
+  "screenShareGoShare": "返回屏幕共享",
+  "screenSharePauseShare": "暂停共享",
+  "screenShareResumeShare": "继续共享",
+  "screenShareVideoWindowCollapse": "收起",
+  "screenShareVideoWindowExpand": "展开",
+
+  "cloudRecordingRecordLabel": "录制",
+  "cloudRecordingRecordingLabel": "录制中",
+  "cloudRecordingStartTitle": "是否开启云端录制？",
+  "cloudRecordingStartContent": "开启后，将录制房间中的音视频画面、共享屏幕内容到云端，并告知所有参会成员",
+  "cloudRecordingStartConfirm": "开启录制",
+  "cloudRecordingNotifyTitle": "云端录制中",
+  "cloudRecordingNotifyContent": "{name}开启了云端录制，房间中的音视频画面、共享屏幕内容将会被录制。如果留在房间中，表示您同意录制。",
+  "@cloudRecordingNotifyContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudRecordingNotifyConfirm": "我知道了",
+  "cloudRecordingNotifyCancel": "离开房间",
+  "cloudRecordingStopTitle": "结束云端录制？",
+  "cloudRecordingStopContent": "结束录制后，将停止录制房间中的音视频画面、共享屏幕内容到云端，并告知所有参会成员",
+  "cloudRecordingStopConfirm": "结束录制",
+  "cloudRecordingFailureNotEnabled": "开始录制失败，录制功能未开通",
+  "cloudRecordingEndTitle": "云端录制已结束",
+  "cloudRecordingStartedToast": "录制已开始 · 云端保存",
+  "cloudRecordingStoppedToast": "录制已停止",
+
+  "deviceMicrophone": "麦克风",
+  "deviceSpeaker": "扬声器",
+  "deviceMute": "静音",
+  "deviceSpeakerTest": "扬声器测试",
+  "deviceSpeakerTestHint": "播放一段提示音",
+  "deviceCamera": "摄像头",
+  "deviceResolution": "分辨率",
+  "deviceMirror": "画面镜像",
+  "deviceCamOpen": "打开摄像头",
+  "deviceCamClose": "关闭摄像头",
+  "deviceAllCamDisabled": "全员禁画中，无法打开摄像头",
+  "deviceMicOpen": "打开麦克风",
+  "deviceMicClose": "关闭麦克风",
+  "deviceAllMicDisabled": "全员静音中，无法打开麦克风",
+  "deviceFaultOpenSystemSettings": "前往系统设置",
+  "deviceFaultGotIt": "我知道了",
+  "deviceFaultOpenSettingsToast": "请在系统设置中开启权限后返回",
+  "deviceFaultNameCam": "摄像头",
+  "deviceFaultNameMic": "麦克风",
+  "deviceFaultNoDeviceTitle": "未检测到{device}",
+  "@deviceFaultNoDeviceTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultStartFailedTitle": "{device}启动失败",
+  "@deviceFaultStartFailedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceAINoiseReduction": "AI 降噪",
+  "deviceAINoiseReductionHint": "默认关闭，开启后抑制背景噪音",
+  "deviceEarpiece": "听筒",
+  "deviceFlipCamera": "翻转摄像头",
+  "deviceCameraFront": "已切换为前置摄像头",
+  "deviceCameraBack": "已切换为后置摄像头",
+  "devicePermissionHint": "浏览器会向你请求设备权限。",
+  "devicePermissionJoinWithAudio": "加入后声音直接接入",
+  "devicePermissionJoinWithVideo": "加入后画面直接开启",
+  "devicePermissionNotNow": "先不打开，稍后再说",
+  "devicePermissionPrivacy": "音视频数据仅本次会议使用，不做任何存储。",
+  "devicePermissionTitle": "授权摄像头和麦克风",
+  "devicePermissionUseCamMic": "使用摄像头和麦克风",
+  "devicePermissionUseCamera": "使用摄像头",
+  "devicePermissionUseMic": "使用麦克风",
+  "deviceFaultMobileSystemTitle": "无法使用{device}",
+  "@deviceFaultMobileSystemTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileSystemBody": "需要在系统设置中允许本 App 访问{device}，开启后返回即可使用",
+  "@deviceFaultMobileSystemBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileBusyTitle": "{device}正被占用",
+  "@deviceFaultMobileBusyTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileBusyBody": "结束通话或关闭正在使用{device}的应用后重试",
+  "@deviceFaultMobileBusyBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileFailBody": "请稍后重试",
+  "deviceFaultMobileFailRestartBody": "请重启 App 后再试",
+  "deviceFaultRetry": "重试",
+  "deviceFaultNotNow": "暂不开启",
+  "deviceFaultEnabled": "{device}已开启",
+  "@deviceFaultEnabled": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultInterrupted": "通话中，{device}已暂停",
+  "@deviceFaultInterrupted": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultInterruptedBlocked": "通话中，暂无法开启{device}",
+  "@deviceFaultInterruptedBlocked": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultResumed": "{device}已恢复",
+  "@deviceFaultResumed": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPaused": "已暂停",
+  "deviceFaultPreHint": "未开启{device}权限",
+  "@deviceFaultPreHint": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPreHintNone": "未检测到{device}",
+  "@deviceFaultPreHintNone": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPreHintAction": "去开启",
+  "deviceFaultHostMutedAll": "主持人已开启全体静音",
+  "deviceFaultHostUnmutedAll": "主持人已解除全体静音",
+  "deviceFaultHostCamOffAll": "主持人已开启全体禁画",
+  "deviceFaultHostCamOnAll": "主持人已解除全体禁画",
+  "deviceFaultHostChatMutedAll": "主持人已开启全体禁言",
+  "deviceFaultHostChatUnmutedAll": "主持人已解除全体禁言",
+  "deviceFaultHostShareOwnerOnly": "主持人已设置仅主持人/管理员可共享屏幕",
+  "deviceFaultHostShareEveryone": "主持人已允许全员共享屏幕",
+  "deviceFaultOccupiedTitle": "{device}被其他应用占用",
+  "@deviceFaultOccupiedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopSystemBody": "需要在系统设置中允许本应用访问{device}，开启后返回即可使用",
+  "@deviceFaultDesktopSystemBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopBusyBody": "关闭占用{device}的应用后重试",
+  "@deviceFaultDesktopBusyBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopNoDeviceBody": "请检查{device}是否已连接，插入设备后自动关闭",
+  "@deviceFaultDesktopNoDeviceBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopFailRestartBody": "请重启应用后再试",
+  "deviceFaultDesktopScreenTitle": "无法共享屏幕",
+  "deviceFaultDesktopScreenBody": "需要在系统设置中允许本应用录制屏幕，开启后需重启应用",
+
+  "settingsTitle": "设置",
+  "settingsOpen": "打开设置",
+  "settingsTabAudio": "音频",
+  "settingsTabVideo": "视频",
+  "settingsTabVideoEffect": "背景与美颜",
+  "settingsTabShare": "共享",
+  "settingsTabGeneral": "通用",
+  "settingsAudioTitle": "音频设置",
+  "settingsVideoTitle": "视频设置",
+  "settingsVideoEffectTitle": "背景与美颜",
+  "settingsShareTitle": "共享设置",
+  "settingsGeneralTitle": "通用",
+  "settingsAudioInput": "输入",
+  "settingsAudioOutput": "输出",
+  "settingsMicrophone": "麦克风",
+  "settingsMicLevel": "音浪检测",
+  "settingsSpeaker": "扬声器",
+  "settingsSpeakerTest": "扬声器测试",
+  "settingsSpeakerTestStart": "测试",
+  "settingsSpeakerTestStop": "停止",
+  "settingsCamera": "摄像头",
+  "settingsResolution": "分辨率",
+  "settingsResolutionDesc": "发送分辨率",
+  "settingsQuality1080P": "超清",
+  "settingsQuality720P": "高清",
+  "settingsQuality540P": "标清",
+  "settingsQuality360P": "流畅",
+  "settingsMirror": "画面镜像",
+  "settingsMirrorDesc": "开启后，你和其他人看到的画面都会镜像",
+  "settingsShareSystemAudio": "同时共享电脑声音",
+  "settingsShareSystemAudioDesc": "共享时把电脑正在播放的声音一起发送给参会者",
+  "settingsTheme": "主题",
+  "settingsThemeLight": "浅色",
+  "settingsThemeDark": "深色",
+  "settingsLanguage": "语言",
+  "settingsLanguageZhCN": "简体中文",
+  "settingsLanguageEnUS": "English",
+  "settingsCameraPreviewUnavailable": "摄像头预览未开启",
+  "settingsThemeToLight": "切换到浅色",
+  "settingsThemeToDark": "切换到深色",
+
+  "virtualBackgroundTitle": "虚拟背景",
+  "virtualBackgroundClose": "无",
+  "virtualBackgroundBlurred": "模糊",
+  "virtualBackgroundCustom": "自定义",
+
+  "beautyTitle": "美颜",
+  "beautySmooth": "磨皮",
+  "beautyWhitening": "美白",
+  "beautyRuddy": "红润",
+  "beautyReset": "重置",
+
+  "roomEntryJoining": "正在进入会议",
+  "roomEntryFailureJoin": "加入会议失败",
+  "roomEntryPasswordTitle": "请输入会议密码",
+  "roomEntryJoin": "加入",
+  "roomEntryFailureWrongPassword": "密码错误，请重新输入",
+  "roomEntryFailureInvalidRoomId": "会议号无效，请检查后重试",
+  "roomEntryFailureRoomNotFound": "会议不存在或已结束",
+  "roomEntryFailureRoomFull": "会议人数已满，暂时无法加入",
+  "roomEntryFailureIllegalRoomId": "会议号格式不正确，请检查后重试",
+  "roomEntryFailureIllegalRoomName": "会议名称不合法，请修改后重试",
+  "roomEntryFailureRoomExists": "房间已存在，请重新创建",
+  "roomEntryFailureSensitiveWord": "内容包含敏感词，请修改后重试",
+
+  "preRoomPreviewRegion": "本地预览",
+  "preRoomCameraOff": "摄像头未开启",
+  "preRoomCreateTitle": "发起会议",
+  "preRoomCreateSub": "立即开始",
+  "preRoomScheduleTitle": "预约会议",
+  "preRoomScheduleSub": "安排到日历",
+  "preRoomScheduleUnsupported": "暂未支持该功能",
+  "preRoomOrJoin": "或者加入",
+  "preRoomRoomIdLabel": "会议号码",
+  "preRoomRoomIdPlaceholder": "输入会议号码",
+  "preRoomJoin": "加入会议",
+  "preRoomQuickMeeting": "快速会议",
+  "preRoomEditMeetingInfo": "修改会议信息",
+  "preRoomEditMeetingSuccess": "修改会议信息成功",
+  "preRoomSaveMeeting": "保存",
+  "preRoomCancelMeeting": "取消会议",
+  "preRoomAgenda": "日程",
+  "preRoomMeetingName": "会议名称",
+  "preRoomEnableSpeaker": "开启扬声器",
+  "preRoomEnableVideo": "开启视频",
+  "preRoomQuickMeetingName": "{name}的快速会议",
+  "@preRoomQuickMeetingName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "preRoomBack": "返回",
+  "preRoomEntryPassword": "入会密码",
+  "preRoomAddMember": "添加",
+  "preRoomJoinSub": "输入会议号",
+  "preRoomLogout": "退出登录",
+  "preRoomDeviceCheck": "设备检测",
+  "preRoomLoggedIn": "已登录",
+  "preRoomLoggedOut": "已退出登录",
+  "preRoomLogin": "登录",
+  "preRoomLoginSignUp": "登录 / 注册",
+  "preRoomLogoutConfirm": "确定退出当前账号吗？",
+  "preRoomMyMeeting": "我的会议",
+  "preRoomRecentMeetings": "近期会议",
+  "preRoomEmptyRoomId": "请输入有效的会议号码",
+
+  "calendarTitle": "本周日程",
+  "calendarToday": "今天",
+  "calendarTomorrow": "明天",
+  "calendarSun": "周日",
+  "calendarMon": "周一",
+  "calendarTue": "周二",
+  "calendarWed": "周三",
+  "calendarThu": "周四",
+  "calendarFri": "周五",
+  "calendarSat": "周六",
+  "calendarDateWk": "{m}月{d}日 {wk}",
+  "@calendarDateWk": {
+    "placeholders": {
+      "m": {
+        "type": "String"
+      },
+      "d": {
+        "type": "String"
+      },
+      "wk": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarOwner": "主持人",
+  "calendarJoin": "加入",
+  "calendarEnter": "进入",
+  "calendarStatusLive": "进行中",
+  "calendarStatusUpcoming": "待加入",
+  "calendarEmptyDay": "当天暂无会议安排",
+  "calendarLoading": "加载中…",
+  "calendarStatusSoon": "待开始",
+  "calendarEmptyRecent": "暂无近期会议",
+  "calendarMore": "更多",
+  "calendarShare": "分享",
+  "calendarDateFull": "{y}年{m}月{d}日",
+  "@calendarDateFull": {
+    "placeholders": {
+      "y": {
+        "type": "String"
+      },
+      "m": {
+        "type": "String"
+      },
+      "d": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarLoginToView": "登录后查看",
+  "calendarMonthFull": "{y}年{m}月",
+  "@calendarMonthFull": {
+    "placeholders": {
+      "y": {
+        "type": "String"
+      },
+      "m": {
+        "type": "String"
+      }
+    }
+  },
+
+  "scheduleTitle": "预约会议",
+  "scheduleEditTitle": "修改房间",
+  "scheduleTopic": "主题",
+  "scheduleTopicPlaceholder": "给会议起个名字…",
+  "scheduleDefaultTopic": "{name}的临时房间",
+  "@scheduleDefaultTopic": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleStart": "开始",
+  "scheduleStartTime": "开始时间",
+  "scheduleHourUnit": "时",
+  "scheduleMinuteUnit": "分",
+  "scheduleDuration": "时长",
+  "scheduleDurationMinutes": "{count} 分钟",
+  "@scheduleDurationMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleDurationHour": "{count} 小时",
+  "@scheduleDurationHour": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleDurationHours": "{count} 小时",
+  "@scheduleDurationHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleTimezone": "时区",
+  "scheduleParticipants": "参与成员",
+  "scheduleMembersCount": "{count} 人",
+  "@scheduleMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleMembersMore": "等 {count} 人",
+  "@scheduleMembersMore": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleParticipantsPlaceholder": "请输入成员名称",
+  "schedulePickContacts": "选择联系人",
+  "scheduleClearInput": "清空",
+  "scheduleAttendeeSearch": "正在搜索中…",
+  "scheduleAttendeeEmpty": "未找到相关联系人",
+  "scheduleAttendeeCount": "{count}人",
+  "@scheduleAttendeeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleSecurity": "安全设置",
+  "scheduleMembers": "成员管理",
+  "scheduleRoomPassword": "房间密码",
+  "schedulePasswordHint": "请输入6位数字密码",
+  "scheduleShowPassword": "显示/隐藏密码",
+  "schedulePassword": "会议密码",
+  "scheduleOptionMuteAll": "全体静音",
+  "scheduleMuteVideo": "全体禁画",
+  "scheduleCancel": "取消",
+  "scheduleConfirm": "预约",
+  "scheduleSave": "保存",
+  "scheduleCalSun": "日",
+  "scheduleCalMon": "一",
+  "scheduleCalTue": "二",
+  "scheduleCalWed": "三",
+  "scheduleCalThu": "四",
+  "scheduleCalFri": "五",
+  "scheduleCalSat": "六",
+  "scheduleShareTitleInvite": "{name}邀请您加入会议",
+  "@scheduleShareTitleInvite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleShareTitleSuccess": "预定成功",
+  "scheduleShareTitleDetail": "会议详情",
+  "scheduleShareRoomName": "房间名称",
+  "scheduleShareRoomId": "房间号",
+  "scheduleShareAttendees": "参会人",
+  "scheduleShareCopyAll": "复制邀请信息",
+  "scheduleCopyRoomId": "复制房间号",
+  "scheduleCopyPassword": "复制房间密码",
+  "scheduleCopyLink": "复制房间链接",
+  "scheduleViewDetail": "查看详情",
+  "scheduleEditRoom": "修改房间",
+  "scheduleCancelRoom": "取消房间",
+  "scheduleCancelRoomDesc": "取消后该预约会从日程里删掉，参会人也不能再加入。",
+  "scheduleCancelThink": "再想想",
+  "scheduleCancelConfirm": "确定取消",
+  "scheduleCancelled": "取消房间成功",
+  "scheduleUpdated": "房间更新成功",
+  "scheduleNameSep": "、",
+  "scheduleTZUTCMinus1200": "UTC-12:00 (贝克岛)",
+  "scheduleTZUTCMinus1100": "UTC-11:00 (萨摩亚)",
+  "scheduleTZUTCMinus1000": "UTC-10:00 (夏威夷)",
+  "scheduleTZUTCMinus0900": "UTC-09:00 (阿拉斯加)",
+  "scheduleTZUTCMinus0800": "UTC-08:00 (洛杉矶)",
+  "scheduleTZUTCMinus0700": "UTC-07:00 (丹佛)",
+  "scheduleTZUTCMinus0600": "UTC-06:00 (芝加哥)",
+  "scheduleTZUTCMinus0500": "UTC-05:00 (纽约)",
+  "scheduleTZUTCMinus0400": "UTC-04:00 (哈利法克斯)",
+  "scheduleTZUTCMinus0300": "UTC-03:00 (布宜诺斯艾利斯)",
+  "scheduleTZUTCMinus0200": "UTC-02:00 (中大西洋)",
+  "scheduleTZUTCMinus0100": "UTC-01:00 (亚速尔群岛)",
+  "scheduleTZUTCPlus0000": "UTC+00:00 (伦敦)",
+  "scheduleTZUTCPlus0100": "UTC+01:00 (柏林)",
+  "scheduleTZUTCPlus0200": "UTC+02:00 (开罗)",
+  "scheduleTZUTCPlus0300": "UTC+03:00 (莫斯科)",
+  "scheduleTZUTCPlus0400": "UTC+04:00 (迪拜)",
+  "scheduleTZUTCPlus0500": "UTC+05:00 (卡拉奇)",
+  "scheduleTZUTCPlus0530": "UTC+05:30 (孟买)",
+  "scheduleTZUTCPlus0600": "UTC+06:00 (达卡)",
+  "scheduleTZUTCPlus0700": "UTC+07:00 (曼谷)",
+  "scheduleTZUTCPlus0800": "UTC+08:00 (北京)",
+  "scheduleTZUTCPlus0900": "UTC+09:00 (东京)",
+  "scheduleTZUTCPlus1000": "UTC+10:00 (悉尼)",
+  "scheduleTZUTCPlus1100": "UTC+11:00 (所罗门群岛)",
+  "scheduleTZUTCPlus1200": "UTC+12:00 (奥克兰)",
+  "scheduleErrorTopic": "会议主题须为 {min}–{max} 个字符",
+  "@scheduleErrorTopic": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleErrorPassword": "会议密码须为 {length} 位数字",
+  "@scheduleErrorPassword": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleShareTitleInvitePlain": "邀请您加入会议",
+
+  "whiteboardAnnotation": "批注",
+  "whiteboardCollapse": "收起",
+  "whiteboardOpen": "白板",
+  "whiteboardClose": "关闭白板",
+  "whiteboardCloseScreenShareFirst": "请先关闭屏幕共享",
+  "whiteboardToolSelect": "选择",
+  "whiteboardToolPen": "画笔",
+  "whiteboardToolLaser": "激光笔",
+  "whiteboardToolShape": "形状",
+  "whiteboardToolArrow": "箭头",
+  "whiteboardToolEraser": "橡皮擦",
+  "whiteboardToolText": "文字",
+  "whiteboardShapeRect": "矩形",
+  "whiteboardShapeEllipse": "椭圆",
+  "whiteboardShapeLine": "直线",
+  "whiteboardShapeTriangle": "三角形",
+  "whiteboardUndo": "撤销",
+  "whiteboardRedo": "重做",
+  "whiteboardClear": "清除",
+  "whiteboardClearAllConfirmTitle": "确认清除所有批注",
+  "whiteboardClearAllConfirmContent": "所有参与者的批注清除后将无法恢复，是否继续？",
+  "whiteboardCloseConfirmTitle": "确认结束白板",
+  "whiteboardCloseConfirmContent": "结束后白板内容将无法恢复，是否继续？",
+  "whiteboardSave": "保存",
+  "whiteboardOpened": "已打开白板",
+  "whiteboardPenSettings": "画笔设置",
+  "whiteboardStrokeWidth": "线条粗细",
+  "whiteboardLineType": "线条类型",
+  "whiteboardColor": "颜色",
+  "whiteboardObjectEraser": "对象橡皮擦",
+  "whiteboardPixelEraser": "像素橡皮擦",
+  "whiteboardSolid": "实线",
+  "whiteboardDashed": "虚线",
+  "whiteboardEnterText": "输入文字",
+
+  "userPickerPeopleUnit": "人",
+  "userPickerTitle": "选择联系人",
+  "userPickerInvite": "邀请",
+  "userPickerInviteCount": "邀请 ({count})",
+  "@userPickerInviteCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "userPickerSelectedCount": "已选 {count} 人",
+  "@userPickerSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "userPickerClear": "清空",
+  "userPickerRemove": "移除",
+  "userPickerBack": "返回",
+  "userPickerPickedEmpty": "从左侧选择联系人",
+
+  "invitationRoomName": "会议主题",
+  "invitationTime": "会议时间",
+  "invitationRoomId": "会议号",
+  "invitationLink": "会议链接",
+
+  "captionLanguageAuto": "自动识别 (中英)",
+  "captionLanguageZhHans": "简体中文(简体中文)",
+  "captionLanguageEn": "English(英语)",
+  "captionLanguageYue": "粵語(粤语)",
+  "captionLanguageVi": "Tiếng Việt(越南语)",
+  "captionLanguageJa": "日本語(日语)",
+  "captionLanguageKo": "한국어(韩语)",
+  "captionLanguageId": "Bahasa Indonesia(印尼语)",
+  "captionLanguageTh": "ภาษาไทย(泰语)",
+  "captionLanguagePt": "Português(葡萄牙语)",
+  "captionLanguageTr": "Türkçe(土耳其语)",
+  "captionLanguageAr": "العربية(阿拉伯语)",
+  "captionLanguageEs": "Español(西班牙语)",
+  "captionLanguageHi": "हिन्दी(印地语)",
+  "captionLanguageFr": "Français(法语)",
+  "captionLanguageMs": "Bahasa Melayu(马来语)",
+  "captionLanguageFil": "Filipino(菲律宾语)",
+  "captionLanguageDe": "Deutsch(德语)",
+  "captionLanguageIt": "Italiano(意大利语)",
+  "captionLanguageRu": "Русский(俄语)",
+  "captionGroupTranscription": "转录设置",
+  "captionGroupTranslation": "翻译设置",
+  "captionGroupCaption": "字幕设置",
+  "captionClose": "关闭实时字幕",
+  "captionDragHint": "按住拖动 · 双击回到默认位置",
+  "captionFontLarge": "大",
+  "captionFontMedium": "中",
+  "captionFontSize": "字幕字号",
+  "captionFontSmall": "小",
+  "captionSettings": "字幕与翻译设置",
+  "captionShowBilingual": "字幕显示双语",
+  "captionShowFloating": "显示实时字幕",
+  "captionSourceLanguage": "识别语言",
+  "captionTargetLanguage": "翻译语言",
+  "captionTitle": "字幕",
+  "captionLive": "实时字幕",
+  "captionLiveDesc": "仅对自己生效",
+
+  "loginAgreementPrefix": "我已阅读并同意",
+  "loginAgreementRequired": "请勾选隐私协议和用户协议",
+  "loginAnd": "和",
+  "loginBrandLine": "随时发起，或加入一场会议",
+  "loginFailed": "登录失败，请稍后重试",
+  "loginExpiredDescription": "您的登录状态已过期，为了保障账号安全，请重新登录。",
+  "loginExpiredTitle": "登录已失效",
+  "loginKickedOfflineDescription": "您的账号刚刚在其他设备登录，当前设备已下线。若非本人操作，请尽快检查账号安全。",
+  "loginKickedOfflineTitle": "被踢下线",
+  "loginLead": "使用手机号或 UserID 继续",
+  "loginCodePlaceholder": "请输入验证码",
+  "loginPhoneNumber": "手机号",
+  "loginPhoneNumberPlaceholder": "请输入手机号",
+  "loginPhoneVerification": "手机验证码",
+  "loginPrivacyPolicy": "隐私协议",
+  "loginSendCode": "发送验证码",
+  "loginTermsOfService": "用户协议",
+  "loginUserIdInvalid": "UserID 只能包含字母、数字、下划线和连字符，且不能超过 32 个字节",
+  "loginUserIdLead": "使用 UserID 继续",
+  "loginUserIdPlaceholder": "请输入 UserID",
+  "loginVerificationCode": "验证码",
+
+  "roomInviteAcceptJoin": "接受并加入",
+  "roomInviteDecline": "暂不加入",
+  "roomInviteInvitesYou": "邀请你加入会议",
+  "roomInviteTimedOut": "邀请已超时",
+
+  "transcriptionClose": "关闭文字转写",
+  "transcriptionCopiedAll": "已复制 {count} 条转写",
+  "@transcriptionCopiedAll": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "transcriptionCopiedResults": "已复制 {count} 条搜索结果",
+  "@transcriptionCopiedResults": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "transcriptionCopyAll": "复制全文",
+  "transcriptionCopyResults": "复制搜索结果",
+  "transcriptionEmptyHint": "发言后将自动显示在这里",
+  "transcriptionNoMatch": "没有找到匹配的转写",
+  "transcriptionOff": "房间已关闭转录",
+  "transcriptionOnForRoom": "房间已开启转录",
+  "transcriptionOpen": "显示文字转写",
+  "transcriptionSearch": "搜索",
+  "transcriptionSearchPlaceholder": "搜索转写内容",
+  "transcriptionStart": "开启转录",
+  "transcriptionStartConfirm": "开启",
+  "transcriptionStartContent": "开启后全房间生效，发言会转成文字，所有成员都可以查看实时字幕和文字转写。",
+  "transcriptionStartShowMine": "同时显示我的字幕",
+  "transcriptionStartTitle": "开启转录？",
+  "transcriptionStop": "关闭转录",
+  "transcriptionStopConfirm": "关闭",
+  "transcriptionStopContent": "关闭后全房间生效，所有成员都将无法查看实时字幕，文字转写也不再更新，已有转写仍可查看。",
+  "transcriptionStopTitle": "关闭转录？",
+  "transcriptionWaitHost": "主持人开启转录后可用",
+  "transcriptionTitle": "文字转写",
+  "transcriptionRoomTitle": "房间转录",
+  "transcriptionRoomDesc": "开启后全房间生效",
+  "transcriptionViewDesc": "查看完整转写记录",
+
+  "micSettings": "麦克风设置",
+  "cameraSettings": "视频设置",
+  "switchLanguage": "切换语言",
+  "appTitle": "RoomKit",
+  "notAvailableYet": "功能暂未开放",
+  "roomChatImagePreview": "图片预览",
+  "roomChatMediaUnavailable": "媒体尚未就绪",
+  "roomChatUnsupported": "暂时不支持查看的消息类型",
+  "roomChatMutedSendFailed": "您已被禁言，无法发送消息",
+  "roomChatSensitiveWord": "消息包含敏感词，无法发送",
+  "roomChatNotInGroup": "您已不在会议聊天中",
+  "roomChatVideoSizeExceeded": "视频过大，无法发送"
+}

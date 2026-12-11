@@ -62,11 +62,15 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is used for live broadcasting and video messages.</string>
+	<string>Camera access is used for live broadcasting, video meetings and video messages.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Microphone access is used for live broadcasting and voice messages.</string>
+	<string>Microphone access is used for live broadcasting, audio meetings and voice messages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo access is used for avatars and chat messages.</string>
+	<string>Photo access is used for avatars, chat messages and images shared in meetings.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIRequiresFullScreen</key>
 	<true/>
 </dict>

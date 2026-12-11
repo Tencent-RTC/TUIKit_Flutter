@@ -11,6 +11,7 @@ import 'home_tab_bar.dart';
 import '../mine/mine_view.dart';
 import '../chat/home_messages_view.dart';
 import '../call/call_home_view.dart';
+import '../room/room_home_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, required this.auth, required this.locale});
@@ -36,7 +37,12 @@ class _HomeViewState extends State<HomeView> {
   Future<void> _back() async {
     if (_selected == 1 && !_liveEnabled) return;
     final handled = await _keys[_selected].currentState?.maybePop() ?? false;
-    if (!handled && mounted && !_liveRoom && Theme.of(context).platform == TargetPlatform.android) {
+    if (!handled &&
+        mounted &&
+        !_liveRoom &&
+        !_roomRoom &&
+        !_roomEntering &&
+        Theme.of(context).platform == TargetPlatform.android) {
       await SystemNavigator.pop();
     }
   }
@@ -46,6 +52,8 @@ class _HomeViewState extends State<HomeView> {
   final _liveActive = ValueNotifier(true);
   int _selected = 1;
   bool _liveRoom = false;
+  bool _roomRoom = false;
+  bool _roomEntering = false;
   bool _liveEnabled = true;
   @override
   void initState() {
@@ -60,7 +68,7 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _select(int value) {
-    if (_selected == value || _liveRoom || _selected == 1 && !_liveEnabled) return;
+    if (_selected == value || _liveRoom || _roomRoom || _roomEntering || _selected == 1 && !_liveEnabled) return;
     FocusManager.instance.primaryFocus?.unfocus();
     _liveActive.value = value == 1;
     setState(() {
@@ -71,6 +79,15 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _root(int index) {
     switch (index) {
+      case 0:
+        return RoomHomeView(
+          onRoomChanged: (value) {
+            if (mounted && _roomRoom != value) setState(() => _roomRoom = value);
+          },
+          onEnteringChanged: (value) {
+            if (mounted && _roomEntering != value) setState(() => _roomEntering = value);
+          },
+        );
       case 1:
         return ValueListenableBuilder<bool>(
           valueListenable: _liveActive,
@@ -108,9 +125,12 @@ class _HomeViewState extends State<HomeView> {
   @override
   Widget build(BuildContext context) {
     final dark = _selected == 1;
-    final hideBar = dark && _liveRoom || _selected == 3 && _depth[3] > 1;
+    final meeting = _selected == 0;
+    final hideBar = dark && _liveRoom || meeting && _roomRoom || _selected == 3 && _depth[3] > 1;
     final background = dark
         ? const Color(0xff101116)
+        : meeting
+        ? const Color(0xfff5f4f5)
         : _selected == 3
         ? chat.BaseThemeProvider.colorsOf(context).bgColorOperate
         : _selected == 4 && _depth[4] > 1
@@ -132,7 +152,7 @@ class _HomeViewState extends State<HomeView> {
               for (final index in _visited)
                 Positioned.fill(
                   key: ValueKey(index),
-                  bottom: index == 1 || index == 3 && _depth[3] > 1 ? 0 : barHeight,
+                  bottom: index == 1 || index == 0 && _roomRoom || index == 3 && _depth[3] > 1 ? 0 : barHeight,
                   child: Offstage(
                     offstage: index != _selected,
                     child: TickerMode(
@@ -160,7 +180,7 @@ class _HomeViewState extends State<HomeView> {
                           selected: _selected,
                           onSelect: _select,
                           unread: count,
-                          enabled: !dark || _liveEnabled,
+                          enabled: (!dark || _liveEnabled) && !_roomRoom && !_roomEntering,
                         ),
                       ),
                     ),

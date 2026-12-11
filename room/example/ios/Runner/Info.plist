@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Room Flutter Example</string>
+	<string>Tencent Conference Uikit Example</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>room_flutter_example</string>
+	<string>tencent_conference_uikit_example</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,11 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>TUIRoomKit需要访问您的相机权限</string>
+	<string>Camera access is required for video conferencing.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>TUIRoomKit需要访问您的麦克风权限</string>
+	<string>Microphone access is required for audio conferencing.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TUIRoomKit需要访问您的相册</string>
+	<string>Photo library access is required to share images in chat.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
@@ -55,7 +55,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false/>
 </dict>
 </plist>

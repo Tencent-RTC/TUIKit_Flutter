@@ -1,0 +1,1187 @@
+{
+  "@@locale": "en",
+  "roomCommonConfirm": "Confirm",
+  "roomCommonCancel": "Cancel",
+  "roomCommonGotIt": "Got it",
+  "roomCommonNotification": "Notification",
+  "roomCommonClose": "Close",
+  "roomCommonPleaseSelect": "Please select",
+  "roomCommonCopy": "Copy",
+  "roomCommonCopied": "Copied",
+  "roomCommonFailureCopy": "Copy failed",
+
+  "roomInfoHost": "Host",
+  "roomInfoInvitation": "Copy invitation",
+  "roomInfoInvitationRoomId": "Room ID: {id}",
+  "@roomInfoInvitationRoomId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoInvitationPassword": "Password: {password}",
+  "@roomInfoInvitationPassword": {
+    "placeholders": {
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoInvitationLink": "Link: {link}",
+  "@roomInfoInvitationLink": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "roomInfoNameYou": "{name} (Me)",
+  "@roomInfoNameYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "networkGood": "Good",
+  "networkFair": "Fair",
+  "networkWeak": "Weak",
+  "networkDisconnected": "Disconnected",
+  "networkLatency": "Latency",
+  "networkPacketLoss": "Packet loss",
+
+  "roomChatTitle": "Chat",
+  "roomChatInputPlaceholder": "Say something...",
+  "roomChatRecall": "Recall",
+  "roomChatDelete": "Delete",
+  "roomChatRecallSuccess": "Recalled",
+  "roomChatDeleteSuccess": "Deleted",
+  "roomChatFailureSend": "Failed to send",
+  "roomChatRecalled": "{name} recalled a message",
+  "@roomChatRecalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomChatYouRecalled": "You recalled a message",
+  "roomChatReedit": "Re-edit",
+  "roomChatEmpty": "No messages yet",
+  "roomChatEmptyHint": "Chat with participants here",
+  "roomChatUnmutedToast": "You can send messages now",
+  "roomChatMutedPlaceholder": "You have been muted",
+  "roomChatMutedAllPlaceholder": "Everyone is muted",
+  "roomChatDownloadSuccess": "Downloaded",
+  "roomChatRetry": "Resend",
+  "roomChatDownload": "Download",
+  "roomChatFileFallback": "File",
+  "roomChatImageAlt": "Image",
+  "roomChatEmoji": "Emoji",
+  "roomChatFile": "File",
+  "roomChatImage": "Image",
+  "roomChatVideo": "Video",
+  "roomChatResendConfirmMessage": "Resend this message?",
+  "roomChatAttachment": "Attachment",
+  "roomChatResent": "Message resent",
+  "roomChatSending": "Sending…",
+
+  "participantsSearchPlaceholder": "Search",
+  "participantsPanel": "Participants",
+  "participantsContactInvited": "Invited",
+  "participantsContactEmpty": "No data",
+  "participantsNameSeparator": ", ",
+  "participantsCallStarted": "Calling {name}",
+  "@participantsCallStarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsAudioDisable": "Turn off microphone",
+  "participantsAudioAllow": "Ask to turn on microphone",
+  "participantsUnmuteRequested": "Asked {name} to turn on the microphone",
+  "@participantsUnmuteRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsVideoAllow": "Ask to turn on camera",
+  "participantsCamRequested": "Asked {name} to turn on the camera",
+  "@participantsCamRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRenamePlaceholder": "Enter a user name",
+  "participantsConfirm": "Confirm",
+  "participantsInvite": "Invite",
+  "participantsOwner": "Host",
+  "participantsAdmin": "Admin",
+  "participantsMe": "Me",
+  "participantsMuteAll": "Mute All",
+  "participantsUnmuteAll": "Unmute All",
+  "participantsCamOffAll": "Disable Videos",
+  "participantsCamOnAll": "Enable Videos",
+  "participantsMuteAllDone": "Everyone is muted",
+  "participantsUnmuteAllDone": "Mute all is turned off",
+  "participantsCamOffAllDone": "Video is stopped for everyone",
+  "participantsCamOnAllDone": "Stop all video is turned off",
+  "participantsChatMute": "Mute chat",
+  "participantsChatUnmute": "Unmute chat",
+  "participantsKick": "Remove from room",
+  "participantsTransferOwner": "Transfer host",
+  "participantsSetAdmin": "Make admin",
+  "participantsRevokeAdmin": "Remove admin",
+  "participantsRename": "Rename",
+  "participantsTransferOwnerConfirm": "Transfer",
+  "participantsJoined": "In meeting",
+  "participantsCall": "Call",
+  "participantsCalling": "Calling",
+  "participantsCallAll": "Call all",
+  "participantsShareEveryone": "All members can share screen",
+  "participantsShareOwnerOnly": "Only host/admins can share screen",
+  "participantsMuteDone": "Turned off the microphone of {name}",
+  "@participantsMuteDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsCamStopDone": "Turned off the camera of {name}",
+  "@participantsCamStopDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsSetAdminDone": "Made {name} an admin",
+  "@participantsSetAdminDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRevokeAdminDone": "The administrator status of {name} has been withdrawn",
+  "@participantsRevokeAdminDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsFailureAdminLimit": "Couldn't set as admin. The admin limit has been reached.",
+  "participantsChatMuted": "Muted the chat of {name}",
+  "@participantsChatMuted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsChatUnmuted": "Unmuted the chat of {name}",
+  "@participantsChatUnmuted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsShareRequested": "Asked {name} to share the screen",
+  "@participantsShareRequested": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsShareStopped": "Stopped the screen sharing of {name}",
+  "@participantsShareStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsTransferOwnerMessage": "Transfer the host role to {name}? You become a regular member afterwards.",
+  "@participantsTransferOwnerMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsKickMessage": "Remove {name} from the room?",
+  "@participantsKickMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsTransferOwnerDone": "Transferred the host role to {name}",
+  "@participantsTransferOwnerDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsKickDone": "Removed {name} from the room",
+  "@participantsKickDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsRenameDone": "Name updated",
+  "participantsSharing": "Sharing",
+  "participantsPending": "Not joined",
+  "participantsCallAllTip": "Call every member that has not joined",
+  "participantsNoAnswer": "No answer / declined",
+  "participantsMuteAllChat": "Mute all chat",
+  "participantsUnmuteAllChat": "Unmute all chat",
+  "participantsAllChatMuted": "Chat is muted for everyone",
+  "participantsAllChatUnmuted": "Chat is unmuted for everyone",
+  "participantsShareOwnerOnlyDone": "Only the host and admins can share the screen now",
+  "participantsShareEveryoneDone": "Everyone can share the screen now",
+  "participantsSearchEmpty": "No matching participants",
+  "participantsClearSearch": "Clear search",
+  "participantsMicClosed": "Microphone off",
+  "participantsMicOpened": "Microphone on",
+  "participantsCamOpened": "Camera on",
+  "participantsCamClosed": "Camera off",
+  "participantsRenameDesc": "Other participants will see this display name",
+  "participantsJoinedCount": "In meeting ({count})",
+  "@participantsJoinedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsNotJoinedCount": "Not joined ({count})",
+  "@participantsNotJoinedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsSearchEmptyDesc": "No one matches “{query}”",
+  "@participantsSearchEmptyDesc": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsWaitingEmpty": "No one is waiting to join",
+  "participantsEmpty": "No members",
+  "participantsInviteNoContacts": "Select contacts to invite",
+  "participantsPanelCount": "Participants ({count})",
+  "@participantsPanelCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "participantsMicOpen": "Turn on microphone",
+  "participantsMicClose": "Turn off microphone",
+  "participantsCamOpen": "Turn on camera",
+  "participantsCamClose": "Turn off camera",
+  "participantsVideoDisable": "Turn off camera",
+  "participantsKickConfirm": "Remove",
+
+  "roomMiniSharing": "Sharing screen",
+  "roomMiniRestore": "Back to meeting",
+  "roomMore": "More",
+  "roomPip": "Pop-out window",
+  "roomFullscreen": "Full screen",
+  "roomChatPanel": "Meeting chat",
+  "roomLeave": "Leave meeting",
+  "roomEnd": "End meeting",
+  "roomEndHint": "Everyone will leave",
+  "roomLeaveHint": "Only you will leave",
+  "roomEndedDone": "Meeting ended",
+  "roomRoomEnded": "The host has ended the meeting",
+  "roomLeft": "Left the meeting",
+  "roomMeetingInProgress": "Meeting in progress",
+  "roomPipOff": "Floating window off",
+  "roomPipOn": "Floating window on",
+  "roomRejoin": "Rejoin",
+
+  "roomViewSharingScreen": "Sharing screen",
+  "roomViewPrevPage": "Previous page",
+  "roomViewNextPage": "Next page",
+  "roomViewSharePaused": "Paused",
+  "roomViewAutoplayCta": "Click anywhere to continue",
+  "roomViewAutoplayDesc": "The browser needs a click before it can play video.",
+  "roomViewAutoplayHint": "After you click, all participant videos will resume.",
+  "roomViewAutoplayTitle": "Click to continue playback",
+
+  "roomNotificationsBecomeOwner": "You have become the host",
+  "roomNotificationsBecomeAdmin": "You have become administrator",
+  "roomNotificationsAdminRevoked": "Your administrator status has been revoked",
+  "roomNotificationsKickedByAdmin": "You have been removed from the room by the host",
+  "roomNotificationsReplacedByAnotherDevice": "Your account has been logged in on another device",
+  "roomNotificationsKickedByServer": "You have been removed from the room by the server",
+  "roomNotificationsConnectionTimeout": "Connection timed out. You have left the meeting.",
+  "roomNotificationsInvalidStatusOnReconnect": "The room has been disbanded or you have been removed while offline",
+  "roomNotificationsRoomLimitExceeded": "Room limit exceeded. Unable to join",
+  "roomNotificationsDefaultKickedOut": "You have been removed from the room",
+  "roomNotificationsMicrophoneClosed": "Your microphone has been disabled by {operatorName}",
+  "@roomNotificationsMicrophoneClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsCameraClosed": "Your camera has been disabled by {operatorName}",
+  "@roomNotificationsCameraClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsScreenShareClosed": "Your screen sharing has been stopped by {operatorName}",
+  "@roomNotificationsScreenShareClosed": {
+    "placeholders": {
+      "operatorName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsMessageMuted": "You have been disabled from text chatting",
+  "roomNotificationsMessageUnmuted": "You have been allowed to text chat",
+  "roomNotificationsAllMicrophonesDisabled": "Participants muted. Mic access disabled.",
+  "roomNotificationsAllMicrophonesEnabled": "Participants can now unmute themselves.",
+  "roomNotificationsAllCamerasDisabled": "Participants' video off. Camera access disabled.",
+  "roomNotificationsAllCamerasEnabled": "Participants can now start video.",
+  "roomNotificationsAllScreenSharesDisabled": "Screen sharing disabled for participants.",
+  "roomNotificationsAllScreenSharesEnabled": "Screen sharing enabled for participants.",
+  "roomNotificationsAllMessagesDisabled": "Chat disabled for participants.",
+  "roomNotificationsAllMessagesEnabled": "Chat enabled for participants.",
+  "roomNotificationsMicrophoneInvitationReceived": "{senderName} is inviting you to unmute your microphone",
+  "@roomNotificationsMicrophoneInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsCameraInvitationReceived": "{senderName} is inviting you to enable your camera",
+  "@roomNotificationsCameraInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsScreenShareInvitationReceived": "{senderName} is inviting you to enable your screen sharing",
+  "@roomNotificationsScreenShareInvitationReceived": {
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNotificationsOpenMicrophone": "Unmute",
+  "roomNotificationsOpenCamera": "Open Camera",
+  "roomNotificationsOpenScreenShare": "Open Screen Share",
+  "roomNotificationsKeepMute": "Keep Mute",
+  "roomNotificationsKeepOff": "Keep Off",
+  "roomNotificationsMicrophone": "Microphone",
+  "roomNotificationsCamera": "Camera",
+  "roomNotificationsScreenShare": "Screen Share",
+  "roomNotificationsDeviceRequestRejected": "Your {deviceType} request has been rejected",
+  "@roomNotificationsDeviceRequestRejected": {
+    "placeholders": {
+      "deviceType": {
+        "type": "String"
+      }
+    }
+  },
+
+  "roomErrorFailureDefault": "Something went wrong. Please try again later.",
+  "roomErrorFailureInvalidParameter": "Invalid request. Please try again later.",
+  "roomErrorFailureServer": "Server error. Please try again later.",
+  "roomErrorFailureTooFrequent": "Too many requests. Please try again later.",
+  "roomErrorFailureNotLoggedIn": "You are not logged in. Please log in first.",
+  "roomErrorFailurePackage": "This feature isn't available.",
+
+  "layoutGrid": "Grid",
+  "layoutGalleryRight": "Gallery on right",
+  "layoutGalleryTop": "Gallery at top",
+  "layoutTitle": "Layout",
+
+  "screenShareShare": "Share",
+  "screenShareStop": "Stop sharing",
+  "screenShareSafetyTitle": "Security reminder",
+  "screenShareSafetyMessage": "Sharing your screen can expose verification codes, passwords, and other private information. Watch out for scams.",
+  "screenShareContinue": "Continue sharing",
+  "screenShareSharingPhone": "Sharing your phone screen",
+  "screenShareLive": "Live",
+  "screenShareSharingPhoneHint": "Everything on your phone is being shared with the other participants.",
+  "screenShareStartTitle": "Start sharing",
+  "screenShareStartMessage": "Start sharing your screen? Other participants will see your screen.",
+  "screenShareStartConfirm": "Start sharing",
+  "screenShareStopTitle": "Stop sharing",
+  "screenShareStopMessage": "Stop sharing? Other participants will no longer see your screen.",
+  "screenShareStopConfirm": "Stop sharing",
+  "screenShareStarted": "Screen sharing started",
+  "screenShareStopped": "You stopped sharing",
+  "screenShareSharing": "Screen is being shared",
+  "screenShareFailureRemoteSharing": "Someone else is already sharing the screen",
+  "screenShareFailureOwnerAdminOnly": "Only the host and admins can share the screen",
+  "screenShareFailureFailed": "Couldn't share the screen. Please try again later.",
+  "screenShareFailureUnsupported": "Couldn't share the screen. This version doesn't support it.",
+  "screenSharePickTitle": "Select content to share",
+  "screenShareScreen1": "Screen 1",
+  "screenShareScreen2": "Screen 2",
+  "screenShareAll": "All",
+  "screenShareTabWhiteboard": "Whiteboard",
+  "screenShareScreen": "Screen",
+  "screenSharePaused": "Share paused",
+  "screenShareResumed": "Share resumed",
+  "screenShareNew": "New share",
+  "screenShareGoShare": "Return to screen share",
+  "screenSharePauseShare": "Pause share",
+  "screenShareResumeShare": "Resume share",
+  "screenShareVideoWindowCollapse": "Collapse",
+  "screenShareVideoWindowExpand": "Expand",
+
+  "cloudRecordingRecordLabel": "Record",
+  "cloudRecordingRecordingLabel": "Recording",
+  "cloudRecordingStartTitle": "Start cloud recording?",
+  "cloudRecordingStartContent": "Once enabled, the room's audio/video and shared screen content will be recorded to the cloud, and all participants will be notified.",
+  "cloudRecordingStartConfirm": "Start Recording",
+  "cloudRecordingNotifyTitle": "Cloud recording in progress",
+  "cloudRecordingNotifyContent": "{name} started cloud recording. Audio, video, and shared screen content in the room will be recorded. By staying in the room, you consent to being recorded.",
+  "@cloudRecordingNotifyContent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudRecordingNotifyConfirm": "Got it",
+  "cloudRecordingNotifyCancel": "Leave Room",
+  "cloudRecordingStopTitle": "Stop cloud recording?",
+  "cloudRecordingStopContent": "Once stopped, audio/video and shared screen content will no longer be recorded. All participants will be notified.",
+  "cloudRecordingStopConfirm": "Stop recording",
+  "cloudRecordingFailureNotEnabled": "Couldn't start recording. Recording isn't enabled.",
+  "cloudRecordingEndTitle": "Cloud recording ended",
+  "cloudRecordingStartedToast": "Recording started and saved to the cloud",
+  "cloudRecordingStoppedToast": "Recording stopped",
+
+  "deviceMicrophone": "Microphone",
+  "deviceSpeaker": "Speaker",
+  "deviceMute": "Mute speaker",
+  "deviceSpeakerTest": "Speaker test",
+  "deviceSpeakerTestHint": "Play a test sound",
+  "deviceCamera": "Camera",
+  "deviceResolution": "Resolution",
+  "deviceMirror": "Mirror video",
+  "deviceCamOpen": "Turn on camera",
+  "deviceCamClose": "Turn off camera",
+  "deviceAllCamDisabled": "Video is disabled for everyone, so the camera cannot be turned on",
+  "deviceMicOpen": "Turn on microphone",
+  "deviceMicClose": "Turn off microphone",
+  "deviceAllMicDisabled": "Everyone is muted, so the microphone cannot be turned on",
+  "deviceFaultOpenSystemSettings": "Open system settings",
+  "deviceFaultGotIt": "Got it",
+  "deviceFaultOpenSettingsToast": "Allow access in system settings, then return.",
+  "deviceFaultNameCam": "camera",
+  "deviceFaultNameMic": "microphone",
+  "deviceFaultNoDeviceTitle": "No {device} found",
+  "@deviceFaultNoDeviceTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultStartFailedTitle": "The {device} failed to start",
+  "@deviceFaultStartFailedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceAINoiseReduction": "AI noise reduction",
+  "deviceAINoiseReductionHint": "Off by default. Turn it on to reduce background noise",
+  "deviceEarpiece": "Earpiece",
+  "deviceFlipCamera": "Flip camera",
+  "deviceCameraFront": "Switched to the front camera",
+  "deviceCameraBack": "Switched to the back camera",
+  "devicePermissionHint": "The browser will ask for device access.",
+  "devicePermissionJoinWithAudio": "Turn on audio when joining",
+  "devicePermissionJoinWithVideo": "Turn on video when joining",
+  "devicePermissionNotNow": "Not now",
+  "devicePermissionPrivacy": "Audio and video are only used in this meeting and are not stored.",
+  "devicePermissionTitle": "Authorize camera and microphone",
+  "devicePermissionUseCamMic": "Use camera and microphone",
+  "devicePermissionUseCamera": "Use camera",
+  "devicePermissionUseMic": "Use microphone",
+  "deviceFaultMobileSystemTitle": "Can't use the {device}",
+  "@deviceFaultMobileSystemTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileSystemBody": "Allow this app to access the {device} in system settings, then come back",
+  "@deviceFaultMobileSystemBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileBusyTitle": "The {device} is in use",
+  "@deviceFaultMobileBusyTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileBusyBody": "End the call or close the app using the {device}, then try again",
+  "@deviceFaultMobileBusyBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultMobileFailBody": "Try again in a moment",
+  "deviceFaultMobileFailRestartBody": "Restart the app and try again",
+  "deviceFaultRetry": "Try again",
+  "deviceFaultNotNow": "Not now",
+  "deviceFaultEnabled": "The {device} is on",
+  "@deviceFaultEnabled": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultInterrupted": "On a call. The {device} is paused",
+  "@deviceFaultInterrupted": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultInterruptedBlocked": "On a call. Can't turn on the {device}",
+  "@deviceFaultInterruptedBlocked": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultResumed": "The {device} is back on",
+  "@deviceFaultResumed": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPaused": "Paused",
+  "deviceFaultPreHint": "No access to the {device}",
+  "@deviceFaultPreHint": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPreHintNone": "No {device} found",
+  "@deviceFaultPreHintNone": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultPreHintAction": "Allow",
+  "deviceFaultHostMutedAll": "The host muted everyone",
+  "deviceFaultHostUnmutedAll": "The host allowed everyone to unmute",
+  "deviceFaultHostCamOffAll": "The host turned off video for everyone",
+  "deviceFaultHostCamOnAll": "The host allowed everyone to start video",
+  "deviceFaultHostChatMutedAll": "The host disabled chat for everyone",
+  "deviceFaultHostChatUnmutedAll": "The host enabled chat for everyone",
+  "deviceFaultHostShareOwnerOnly": "The host allowed only the host and admins to share the screen",
+  "deviceFaultHostShareEveryone": "The host allowed everyone to share the screen",
+  "deviceFaultOccupiedTitle": "Another app is using the {device}",
+  "@deviceFaultOccupiedTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopSystemBody": "Allow this app to access the {device} in system settings, then come back",
+  "@deviceFaultDesktopSystemBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopBusyBody": "Close the app using the {device}, then try again",
+  "@deviceFaultDesktopBusyBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopNoDeviceBody": "Check that the {device} is connected. This closes once it's plugged in",
+  "@deviceFaultDesktopNoDeviceBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceFaultDesktopFailRestartBody": "Restart the app and try again",
+  "deviceFaultDesktopScreenTitle": "Cannot share the screen",
+  "deviceFaultDesktopScreenBody": "Allow this app to record the screen in system settings, then restart the app",
+
+  "settingsTitle": "Settings",
+  "settingsOpen": "Open settings",
+  "settingsTabAudio": "Audio",
+  "settingsTabVideo": "Video",
+  "settingsTabVideoEffect": "Background & beauty",
+  "settingsTabShare": "Sharing",
+  "settingsTabGeneral": "General",
+  "settingsAudioTitle": "Audio settings",
+  "settingsVideoTitle": "Video settings",
+  "settingsVideoEffectTitle": "Background & beauty",
+  "settingsShareTitle": "Sharing settings",
+  "settingsGeneralTitle": "General",
+  "settingsAudioInput": "Input",
+  "settingsAudioOutput": "Output",
+  "settingsMicrophone": "Microphone",
+  "settingsMicLevel": "Input level",
+  "settingsSpeaker": "Speaker",
+  "settingsSpeakerTest": "Speaker test",
+  "settingsSpeakerTestStart": "Test",
+  "settingsSpeakerTestStop": "Stop",
+  "settingsCamera": "Camera",
+  "settingsResolution": "Resolution",
+  "settingsResolutionDesc": "Resolution you send",
+  "settingsQuality1080P": "Super Definition",
+  "settingsQuality720P": "High Definition",
+  "settingsQuality540P": "Standard Definition",
+  "settingsQuality360P": "Low Definition",
+  "settingsMirror": "Mirror my video",
+  "settingsMirrorDesc": "When on, both you and everyone else see a mirrored image",
+  "settingsShareSystemAudio": "Share computer audio",
+  "settingsShareSystemAudioDesc": "Send the sound your computer plays along with the shared screen",
+  "settingsTheme": "Theme",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsLanguage": "Language",
+  "settingsLanguageZhCN": "简体中文",
+  "settingsLanguageEnUS": "English",
+  "settingsCameraPreviewUnavailable": "Camera preview unavailable",
+  "settingsThemeToLight": "Switch to light theme",
+  "settingsThemeToDark": "Switch to dark theme",
+
+  "virtualBackgroundTitle": "Virtual background",
+  "virtualBackgroundClose": "None",
+  "virtualBackgroundBlurred": "Blur",
+  "virtualBackgroundCustom": "Custom",
+
+  "beautyTitle": "Beauty",
+  "beautySmooth": "Smooth",
+  "beautyWhitening": "Whitening",
+  "beautyRuddy": "Rosy",
+  "beautyReset": "Reset",
+
+  "roomEntryJoining": "Joining the meeting",
+  "roomEntryFailureJoin": "Unable to join the meeting",
+  "roomEntryPasswordTitle": "Enter the meeting password",
+  "roomEntryJoin": "Join",
+  "roomEntryFailureWrongPassword": "Incorrect password. Please try again.",
+  "roomEntryFailureInvalidRoomId": "Invalid meeting ID. Check it and try again.",
+  "roomEntryFailureRoomNotFound": "The meeting does not exist or has ended.",
+  "roomEntryFailureRoomFull": "The meeting is full. Please try again later.",
+  "roomEntryFailureIllegalRoomId": "Invalid meeting ID format. Check it and try again.",
+  "roomEntryFailureIllegalRoomName": "Invalid meeting name. Change it and try again.",
+  "roomEntryFailureRoomExists": "This room already exists. Please create a new one.",
+  "roomEntryFailureSensitiveWord": "The content contains sensitive words. Change it and try again.",
+
+  "preRoomPreviewRegion": "Local preview",
+  "preRoomCameraOff": "Camera is off",
+  "preRoomCreateTitle": "New meeting",
+  "preRoomCreateSub": "Start now",
+  "preRoomScheduleTitle": "Schedule",
+  "preRoomScheduleSub": "Add to calendar",
+  "preRoomScheduleUnsupported": "This feature is not supported yet.",
+  "preRoomOrJoin": "Or join",
+  "preRoomRoomIdLabel": "Meeting number",
+  "preRoomRoomIdPlaceholder": "Enter a meeting number",
+  "preRoomJoin": "Join the meeting",
+  "preRoomQuickMeeting": "Quick meeting",
+  "preRoomEditMeetingInfo": "Edit meeting",
+  "preRoomEditMeetingSuccess": "Meeting updated",
+  "preRoomSaveMeeting": "Save",
+  "preRoomCancelMeeting": "Cancel meeting",
+  "preRoomAgenda": "Schedule",
+  "preRoomMeetingName": "Meeting name",
+  "preRoomEnableSpeaker": "Turn on speaker",
+  "preRoomEnableVideo": "Turn on video",
+  "preRoomQuickMeetingName": "{name}'s quick meeting",
+  "@preRoomQuickMeetingName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "preRoomBack": "Back",
+  "preRoomEntryPassword": "Join password",
+  "preRoomAddMember": "Add",
+  "preRoomJoinSub": "Enter meeting ID",
+  "preRoomLogout": "Log out",
+  "preRoomDeviceCheck": "Device check",
+  "preRoomLoggedIn": "Logged in",
+  "preRoomLoggedOut": "Logged out",
+  "preRoomLogin": "Log in",
+  "preRoomLoginSignUp": "Log in / Sign up",
+  "preRoomLogoutConfirm": "Are you sure you want to log out of the current account?",
+  "preRoomMyMeeting": "My meeting",
+  "preRoomRecentMeetings": "Recent meetings",
+  "preRoomEmptyRoomId": "Enter a valid meeting number",
+
+  "calendarTitle": "This week",
+  "calendarToday": "Today",
+  "calendarTomorrow": "Tomorrow",
+  "calendarSun": "Sun",
+  "calendarMon": "Mon",
+  "calendarTue": "Tue",
+  "calendarWed": "Wed",
+  "calendarThu": "Thu",
+  "calendarFri": "Fri",
+  "calendarSat": "Sat",
+  "calendarDateWk": "{m}/{d} {wk}",
+  "@calendarDateWk": {
+    "placeholders": {
+      "m": {
+        "type": "String"
+      },
+      "d": {
+        "type": "String"
+      },
+      "wk": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarOwner": "Host",
+  "calendarJoin": "Join",
+  "calendarEnter": "Enter",
+  "calendarStatusLive": "Live",
+  "calendarStatusUpcoming": "To join",
+  "calendarEmptyDay": "No meetings on this day",
+  "calendarLoading": "Loading…",
+  "calendarStatusSoon": "Upcoming",
+  "calendarEmptyRecent": "No upcoming meetings",
+  "calendarMore": "More",
+  "calendarShare": "Share",
+  "calendarDateFull": "{m, select, 1{Jan} 2{Feb} 3{Mar} 4{Apr} 5{May} 6{Jun} 7{Jul} 8{Aug} 9{Sep} 10{Oct} 11{Nov} 12{Dec} other{{m}}} {d}, {y}",
+  "@calendarDateFull": {
+    "placeholders": {
+      "y": {
+        "type": "String"
+      },
+      "m": {
+        "type": "String"
+      },
+      "d": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarLoginToView": "Sign in to view",
+  "calendarMonthFull": "{m, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} 12{December} other{{m}}} {y}",
+  "@calendarMonthFull": {
+    "placeholders": {
+      "y": {
+        "type": "String"
+      },
+      "m": {
+        "type": "String"
+      }
+    }
+  },
+
+  "scheduleTitle": "Schedule meeting",
+  "scheduleEditTitle": "Edit room",
+  "scheduleTopic": "Topic",
+  "scheduleTopicPlaceholder": "Give the meeting a name…",
+  "scheduleDefaultTopic": "{name}'s temporary room",
+  "@scheduleDefaultTopic": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleStart": "Start",
+  "scheduleStartTime": "Start time",
+  "scheduleHourUnit": "",
+  "scheduleMinuteUnit": "",
+  "scheduleDuration": "Duration",
+  "scheduleDurationMinutes": "{count} min",
+  "@scheduleDurationMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleDurationHour": "{count} hour",
+  "@scheduleDurationHour": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleDurationHours": "{count} hours",
+  "@scheduleDurationHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleTimezone": "Time zone",
+  "scheduleParticipants": "Participants",
+  "scheduleMembersCount": "{count} people",
+  "@scheduleMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleMembersMore": "{count} people",
+  "@scheduleMembersMore": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleParticipantsPlaceholder": "Enter a member name",
+  "schedulePickContacts": "Choose contacts",
+  "scheduleClearInput": "Clear",
+  "scheduleAttendeeSearch": "Searching…",
+  "scheduleAttendeeEmpty": "No matching contacts",
+  "scheduleAttendeeCount": "{count}",
+  "@scheduleAttendeeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleSecurity": "Security",
+  "scheduleMembers": "Member management",
+  "scheduleRoomPassword": "Room password",
+  "schedulePasswordHint": "Enter a 6-digit password",
+  "scheduleShowPassword": "Show or hide password",
+  "schedulePassword": "Meeting password",
+  "scheduleOptionMuteAll": "Mute all",
+  "scheduleMuteVideo": "Stop all video",
+  "scheduleCancel": "Cancel",
+  "scheduleConfirm": "Schedule",
+  "scheduleSave": "Save",
+  "scheduleCalSun": "Su",
+  "scheduleCalMon": "Mo",
+  "scheduleCalTue": "Tu",
+  "scheduleCalWed": "We",
+  "scheduleCalThu": "Th",
+  "scheduleCalFri": "Fr",
+  "scheduleCalSat": "Sa",
+  "scheduleShareTitleInvite": "{name} invites you to a meeting",
+  "@scheduleShareTitleInvite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleShareTitleSuccess": "Scheduled",
+  "scheduleShareTitleDetail": "Meeting details",
+  "scheduleShareRoomName": "Room name",
+  "scheduleShareRoomId": "Room ID",
+  "scheduleShareAttendees": "Participants",
+  "scheduleShareCopyAll": "Copy invitation",
+  "scheduleCopyRoomId": "Copy room ID",
+  "scheduleCopyPassword": "Copy password",
+  "scheduleCopyLink": "Copy link",
+  "scheduleViewDetail": "View details",
+  "scheduleEditRoom": "Edit room",
+  "scheduleCancelRoom": "Cancel room",
+  "scheduleCancelRoomDesc": "This reservation will be removed from the calendar, and participants will no longer be able to join.",
+  "scheduleCancelThink": "Keep it",
+  "scheduleCancelConfirm": "Cancel room",
+  "scheduleCancelled": "Cancel room successfully",
+  "scheduleUpdated": "Room updated successfully",
+  "scheduleNameSep": ", ",
+  "scheduleTZUTCMinus1200": "UTC-12:00 (Baker Island)",
+  "scheduleTZUTCMinus1100": "UTC-11:00 (Samoa)",
+  "scheduleTZUTCMinus1000": "UTC-10:00 (Hawaii)",
+  "scheduleTZUTCMinus0900": "UTC-09:00 (Alaska)",
+  "scheduleTZUTCMinus0800": "UTC-08:00 (Los Angeles)",
+  "scheduleTZUTCMinus0700": "UTC-07:00 (Denver)",
+  "scheduleTZUTCMinus0600": "UTC-06:00 (Chicago)",
+  "scheduleTZUTCMinus0500": "UTC-05:00 (New York)",
+  "scheduleTZUTCMinus0400": "UTC-04:00 (Halifax)",
+  "scheduleTZUTCMinus0300": "UTC-03:00 (Buenos Aires)",
+  "scheduleTZUTCMinus0200": "UTC-02:00 (Mid-Atlantic)",
+  "scheduleTZUTCMinus0100": "UTC-01:00 (Azores)",
+  "scheduleTZUTCPlus0000": "UTC+00:00 (London)",
+  "scheduleTZUTCPlus0100": "UTC+01:00 (Berlin)",
+  "scheduleTZUTCPlus0200": "UTC+02:00 (Cairo)",
+  "scheduleTZUTCPlus0300": "UTC+03:00 (Moscow)",
+  "scheduleTZUTCPlus0400": "UTC+04:00 (Dubai)",
+  "scheduleTZUTCPlus0500": "UTC+05:00 (Karachi)",
+  "scheduleTZUTCPlus0530": "UTC+05:30 (Mumbai)",
+  "scheduleTZUTCPlus0600": "UTC+06:00 (Dhaka)",
+  "scheduleTZUTCPlus0700": "UTC+07:00 (Bangkok)",
+  "scheduleTZUTCPlus0800": "UTC+08:00 (Beijing)",
+  "scheduleTZUTCPlus0900": "UTC+09:00 (Tokyo)",
+  "scheduleTZUTCPlus1000": "UTC+10:00 (Sydney)",
+  "scheduleTZUTCPlus1100": "UTC+11:00 (Solomon Islands)",
+  "scheduleTZUTCPlus1200": "UTC+12:00 (Auckland)",
+  "scheduleErrorTopic": "The topic must be {min}–{max} characters.",
+  "@scheduleErrorTopic": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleErrorPassword": "The password must be {length} digits.",
+  "@scheduleErrorPassword": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleShareTitleInvitePlain": "You are invited to a meeting",
+
+  "whiteboardAnnotation": "Annotate",
+  "whiteboardCollapse": "Collapse",
+  "whiteboardOpen": "Whiteboard",
+  "whiteboardClose": "Close whiteboard",
+  "whiteboardCloseScreenShareFirst": "Stop screen sharing first",
+  "whiteboardToolSelect": "Select",
+  "whiteboardToolPen": "Pen",
+  "whiteboardToolLaser": "Laser",
+  "whiteboardToolShape": "Shape",
+  "whiteboardToolArrow": "Arrow",
+  "whiteboardToolEraser": "Eraser",
+  "whiteboardToolText": "Text",
+  "whiteboardShapeRect": "Rectangle",
+  "whiteboardShapeEllipse": "Ellipse",
+  "whiteboardShapeLine": "Line",
+  "whiteboardShapeTriangle": "Triangle",
+  "whiteboardUndo": "Undo",
+  "whiteboardRedo": "Redo",
+  "whiteboardClear": "Clear",
+  "whiteboardClearAllConfirmTitle": "Clear all annotations?",
+  "whiteboardClearAllConfirmContent": "Annotations from all participants will be permanently removed. Continue?",
+  "whiteboardCloseConfirmTitle": "End whiteboard?",
+  "whiteboardCloseConfirmContent": "The whiteboard content cannot be recovered after it ends. Continue?",
+  "whiteboardSave": "Save",
+  "whiteboardOpened": "Whiteboard opened",
+  "whiteboardPenSettings": "Pen settings",
+  "whiteboardStrokeWidth": "Stroke",
+  "whiteboardLineType": "Line type",
+  "whiteboardColor": "Color",
+  "whiteboardObjectEraser": "Object eraser",
+  "whiteboardPixelEraser": "Pixel eraser",
+  "whiteboardSolid": "Solid",
+  "whiteboardDashed": "Dashed",
+  "whiteboardEnterText": "Enter text",
+
+  "userPickerPeopleUnit": "people",
+  "userPickerTitle": "Select contacts",
+  "userPickerInvite": "Invite",
+  "userPickerInviteCount": "Invite ({count})",
+  "@userPickerInviteCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "userPickerSelectedCount": "{count} selected",
+  "@userPickerSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "userPickerClear": "Clear",
+  "userPickerRemove": "Remove",
+  "userPickerBack": "Back",
+  "userPickerPickedEmpty": "Select contacts on the left",
+
+  "invitationRoomName": "Meeting topic",
+  "invitationTime": "Time",
+  "invitationRoomId": "Meeting ID",
+  "invitationLink": "Link",
+
+  "captionLanguageAuto": "Auto-detect (Chinese/English)",
+  "captionLanguageZhHans": "简体中文(Chinese)",
+  "captionLanguageEn": "English(English)",
+  "captionLanguageYue": "粵語(Cantonese)",
+  "captionLanguageVi": "Tiếng Việt(Vietnamese)",
+  "captionLanguageJa": "日本語(Japanese)",
+  "captionLanguageKo": "한국어(Korean)",
+  "captionLanguageId": "Bahasa Indonesia(Indonesian)",
+  "captionLanguageTh": "ภาษาไทย(Thai)",
+  "captionLanguagePt": "Português(Portuguese)",
+  "captionLanguageTr": "Türkçe(Turkish)",
+  "captionLanguageAr": "العربية(Arabic)",
+  "captionLanguageEs": "Español(Spanish)",
+  "captionLanguageHi": "हिन्दी(Hindi)",
+  "captionLanguageFr": "Français(French)",
+  "captionLanguageMs": "Bahasa Melayu(Malay)",
+  "captionLanguageFil": "Filipino(Filipino)",
+  "captionLanguageDe": "Deutsch(German)",
+  "captionLanguageIt": "Italiano(Italian)",
+  "captionLanguageRu": "Русский(Russian)",
+  "captionGroupTranscription": "Transcription",
+  "captionGroupTranslation": "Translation",
+  "captionGroupCaption": "Captions",
+  "captionClose": "Hide live captions",
+  "captionDragHint": "Hold to drag. Double-click to reset.",
+  "captionFontLarge": "L",
+  "captionFontMedium": "M",
+  "captionFontSize": "Font size",
+  "captionFontSmall": "S",
+  "captionSettings": "Caption and translation settings",
+  "captionShowBilingual": "Show bilingual captions",
+  "captionShowFloating": "Show live captions",
+  "captionSourceLanguage": "Source language",
+  "captionTargetLanguage": "Target language",
+  "captionTitle": "Captions",
+  "captionLive": "Live captions",
+  "captionLiveDesc": "Only affects your view",
+
+  "loginAgreementPrefix": "I have read and agree to the",
+  "loginAgreementRequired": "Please check the Privacy Policy and User Agreement",
+  "loginAnd": "and",
+  "loginBrandLine": "Start a meeting, or join one",
+  "loginFailed": "Unable to log in. Please try again.",
+  "loginExpiredDescription": "Your login has expired. Please log in again to keep your account secure.",
+  "loginExpiredTitle": "Login expired",
+  "loginKickedOfflineDescription": "Your account was just used to log in on another device, so this device has been signed out. If this wasn't you, please review your account security.",
+  "loginKickedOfflineTitle": "Signed out",
+  "loginLead": "Continue with a phone number or UserID",
+  "loginCodePlaceholder": "Please enter verification code",
+  "loginPhoneNumber": "Phone number",
+  "loginPhoneNumberPlaceholder": "Please enter phone number",
+  "loginPhoneVerification": "Phone verification",
+  "loginPrivacyPolicy": "Privacy Policy",
+  "loginSendCode": "Send code",
+  "loginTermsOfService": "Terms of Use",
+  "loginUserIdInvalid": "UserID may contain only letters, numbers, underscores, and hyphens, and must not exceed 32 bytes",
+  "loginUserIdLead": "Continue with UserID",
+  "loginUserIdPlaceholder": "Please enter UserID",
+  "loginVerificationCode": "Verification code",
+
+  "roomInviteAcceptJoin": "Accept and join",
+  "roomInviteDecline": "Not now",
+  "roomInviteInvitesYou": "invites you to join the meeting",
+  "roomInviteTimedOut": "Invite timed out",
+
+  "transcriptionClose": "Hide transcript",
+  "transcriptionCopiedAll": "Copied {count} transcript entries",
+  "@transcriptionCopiedAll": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "transcriptionCopiedResults": "Copied {count} search results",
+  "@transcriptionCopiedResults": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "transcriptionCopyAll": "Copy the full transcript",
+  "transcriptionCopyResults": "Copy search results",
+  "transcriptionEmptyHint": "Speech will appear here as people talk",
+  "transcriptionNoMatch": "No matching transcript",
+  "transcriptionOff": "Transcription is off for this room",
+  "transcriptionOnForRoom": "Transcription is on for this room",
+  "transcriptionOpen": "Show transcript",
+  "transcriptionSearch": "Search",
+  "transcriptionSearchPlaceholder": "Search transcript",
+  "transcriptionStart": "Start transcription",
+  "transcriptionStartConfirm": "Start",
+  "transcriptionStartContent": "This applies to the whole room. Speech will be transcribed, and all participants can view live captions and the transcript.",
+  "transcriptionStartShowMine": "Also show captions for me",
+  "transcriptionStartTitle": "Start transcription?",
+  "transcriptionStop": "Stop transcription",
+  "transcriptionStopConfirm": "Stop",
+  "transcriptionStopContent": "This applies to the whole room. Live captions will stop for all participants and the transcript will no longer update. Existing transcript stays available.",
+  "transcriptionStopTitle": "Stop transcription?",
+  "transcriptionWaitHost": "Available after the host starts transcription",
+  "transcriptionTitle": "Transcript",
+  "transcriptionRoomTitle": "Room transcription",
+  "transcriptionRoomDesc": "Applies to everyone in the room",
+  "transcriptionViewDesc": "See the full transcript",
+
+  "micSettings": "Mic settings",
+  "cameraSettings": "Camera settings",
+  "switchLanguage": "Switch language",
+  "appTitle": "RoomKit",
+  "notAvailableYet": "Not available yet",
+  "roomChatImagePreview": "Image preview",
+  "roomChatMediaUnavailable": "Media is not ready yet",
+  "roomChatUnsupported": "This message type can't be viewed yet",
+  "roomChatMutedSendFailed": "You have been muted and cannot send messages",
+  "roomChatSensitiveWord": "The message contains sensitive words",
+  "roomChatNotInGroup": "You are no longer in the meeting chat",
+  "roomChatVideoSizeExceeded": "The video is too large to send"
+}

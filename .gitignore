@@ -50,3 +50,4 @@ pubspec.lock
 ios/Podfile.lock
 
 .metadata
+**/Package.resolved

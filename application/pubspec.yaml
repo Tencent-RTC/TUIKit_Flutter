@@ -10,6 +10,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  atomic_x_core: ^5.4.0
   crypto: ^3.0.3
   shared_preferences: ^2.5.0
   intl: any
@@ -19,18 +20,23 @@ dependencies:
     path: ../chat/uikit
   tencent_calls_uikit:
     path: ../call
+  tencent_conference_uikit:
+    path: ../room
+  flutter_svg: ^2.3.0
   flutter_effect_player: ^3.4.1
   provider: ^6.0.5
 dependency_overrides:
   # SVGA uses the compatible Client/get API; Chat requires the http 1.x line.
   http: ^1.2.0
   atomic_x_core: ^5.4.0
-  tencent_cloud_chat_sdk: 9.1.7822
+  tencent_cloud_chat_sdk: ^9.1.7834+1
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
+  config:
+    enable-swift-package-manager: true
   uses-material-design: true
   assets:
     - assets/
