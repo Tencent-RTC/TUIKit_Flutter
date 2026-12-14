@@ -18,7 +18,6 @@ target 'Runner' do
   if ENV['ATOMICXCORE_LOCAL_POD_PATH']
     pod 'AtomicXCore', :path => ENV.fetch('ATOMICXCORE_LOCAL_POD_PATH')
   end
-  pod 'TEBeautyKit/S1-07', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/TEBeautyKit/4.2.0.21/TEBeautyKit.podspec'
   pod 'TencentEffect_S1-07', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/podspec/4.3.0.25/TencentEffect_S1-07.podspec'
   pod 'TCMediaX', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCMediaX.podspec'
   pod 'TCEffectPlayer', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCEffectPlayer.podspec'
@@ -27,12 +26,6 @@ target 'Runner' do
     inherit! :search_paths
   end
 end
-
-target 'RoomKitScreenShare' do
-  use_frameworks!
-  pod 'TXLiteAVSDK_Professional/ReplayKitExt'
-end
-
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
@@ -44,13 +37,11 @@ post_install do |installer|
   end
 end
 
-# Runs after CocoaPods has written the xcfilelists, so the changes are not
-# overwritten by user-project integration.
+# post_integrate runs after CocoaPods writes the xcfilelists.
 post_integrate do |installer|
-  # SwiftPM plugins (Professional_SwiftPM / Chat_SDK_SwiftPM) already embed
-  # these vendored frameworks. CocoaPods pulls the same ones in through
-  # RTCRoomEngine/TUICore, which makes Xcode report "Multiple commands produce".
-  spm_frameworks = %w[TXLiteAVSDK_Professional TXSoundTouch TXFFmpeg ImSDK_Plus]
+  # Chat_SDK_SwiftPM already embeds ImSDK_Plus.framework; CocoaPods pulls it via
+  # AlbumPickerCore -> TXIMSDK_Plus_iOS_XCFramework, causing "Multiple commands produce".
+  spm_frameworks = %w[ImSDK_Plus]
   support = File.join(installer.sandbox.root, 'Target Support Files', 'Pods-Runner')
   %w[Debug Profile Release].each do |configuration|
     %w[input output].each do |kind|

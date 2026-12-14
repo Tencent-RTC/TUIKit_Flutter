@@ -12,9 +12,13 @@ class AudienceListPanel extends StatefulWidget {
   const AudienceListPanel({
     super.key,
     this.onError,
+    this.onMemberTap,
+    this.giftCoinsForUser,
   });
 
   final ValueChanged<String>? onError;
+  final ValueChanged<LiveUserInfo>? onMemberTap;
+  final int Function(String userID)? giftCoinsForUser;
 
   @override
   State<AudienceListPanel> createState() => AudienceListPanelState();
@@ -29,7 +33,7 @@ class AudienceListPanelState extends State<AudienceListPanel> {
   bool _visible = false;
   LiveUserInfo? _profileUser;
 
-  void attachStore(String liveID) {
+  void attachStore(String liveID, {LiveAudienceStore? audienceStore}) {
     if (liveID.isEmpty) {
       detachStore();
       return;
@@ -37,7 +41,7 @@ class AudienceListPanelState extends State<AudienceListPanel> {
     if (_liveID == liveID && _store != null) return;
     detachStore();
     _liveID = liveID;
-    final LiveAudienceStore store = LiveAudienceStore.create(liveID);
+    final LiveAudienceStore store = audienceStore ?? LiveAudienceStore.create(liveID);
     _store = store;
     _audienceListener = () {
       if (!mounted || _store != store) return;
@@ -93,10 +97,12 @@ class AudienceListPanelState extends State<AudienceListPanel> {
   void _showProfile(LiveUserInfo user) {
     final String selfUserID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
     if (user.userID.isEmpty || user.userID == selfUserID) return;
+    final ValueChanged<LiveUserInfo>? onMemberTap = widget.onMemberTap;
     setState(() {
       _visible = false;
-      _profileUser = user;
+      _profileUser = onMemberTap == null ? user : null;
     });
+    onMemberTap?.call(user);
   }
 
   @override
@@ -146,6 +152,7 @@ class AudienceListPanelState extends State<AudienceListPanel> {
                       return _AudienceRow(
                         rank: index + 1,
                         user: user,
+                        giftCoins: widget.giftCoinsForUser?.call(user.userID) ?? 0,
                         onTap: () => _showProfile(user),
                       );
                     },
@@ -175,11 +182,13 @@ class _AudienceRow extends StatelessWidget {
     required this.rank,
     required this.user,
     required this.onTap,
+    this.giftCoins = 0,
   });
 
   final int rank;
   final LiveUserInfo user;
   final VoidCallback onTap;
+  final int giftCoins;
 
   @override
   Widget build(BuildContext context) {
@@ -228,10 +237,10 @@ class _AudienceRow extends StatelessWidget {
               const SizedBox(width: 6),
               LevelBadgeView(level: user.level),
               const Spacer(),
-              const SizedBox(
+              SizedBox(
                 width: LiveAudienceRowStyle.giftValueWidth,
                 child: Text(
-                  '0',
+                  '$giftCoins',
                   textAlign: TextAlign.right,
                   style: TextStyle(
                     color: LiveTheme.audienceGiftValue,

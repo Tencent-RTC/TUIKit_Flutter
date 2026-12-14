@@ -390,7 +390,6 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
   @override
   void initState() {
     super.initState();
-    AdvancedBeautySession.shared.acquire(this);
     _beautyPanel.presentation.addListener(_onBackStateChanged);
     WidgetsBinding.instance.addObserver(this);
     _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
@@ -466,7 +465,6 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     _releaseSession();
     _beautyPanel.presentation.removeListener(_onBackStateChanged);
     _beautyPanel.dispose();
-    AdvancedBeautySession.shared.release(this);
     _toast.dispose();
     _coGuestStore.dispose();
     _coHostStore.dispose();

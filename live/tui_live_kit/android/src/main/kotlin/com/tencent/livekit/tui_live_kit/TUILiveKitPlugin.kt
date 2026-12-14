@@ -30,13 +30,11 @@ class TUILiveKitPlugin : FlutterPlugin, ActivityAware {
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         applyScreenAwake()
-        advancedBeauty?.activity = binding.activity
     }
 
     override fun onDetachedFromActivity() {
         restoreScreenAwake()
         activity = null
-        advancedBeauty?.activity = null
     }
 
     override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
@@ -65,7 +63,6 @@ class TUILiveKitPlugin : FlutterPlugin, ActivityAware {
         previousKeepScreenOn = null
     }
 
-    private var advancedBeauty: AdvancedBeautyPlugin? = null
     private var thermalStateChannel: EventChannel? = null
     private var thermalStateHandler: ThermalStateStreamHandler? = null
     private var networkTypeChannel: EventChannel? = null
@@ -73,7 +70,6 @@ class TUILiveKitPlugin : FlutterPlugin, ActivityAware {
     private var audioForegroundServiceChannel: MethodChannel? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        advancedBeauty = AdvancedBeautyPlugin(binding.applicationContext, binding.binaryMessenger)
         val thermalHandler = ThermalStateStreamHandler(binding.applicationContext)
         val thermalChannel = EventChannel(binding.binaryMessenger, THERMAL_STATE_CHANNEL_NAME)
         thermalChannel.setStreamHandler(thermalHandler)
@@ -115,8 +111,6 @@ class TUILiveKitPlugin : FlutterPlugin, ActivityAware {
         screenAwakeChannel = null
         screenAwakeOwners.clear()
         restoreScreenAwake()
-        advancedBeauty?.dispose()
-        advancedBeauty = null
         thermalStateChannel?.setStreamHandler(null)
         thermalStateChannel = null
         thermalStateHandler?.dispose()

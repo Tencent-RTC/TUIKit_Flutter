@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 
 import 'beauty_view.dart';
 import '../live_kit_resources.dart';
-import '../platform/advanced_beauty_channel.dart';
 import '../theme/bottom_sheet_view.dart';
 import '../theme/bottom_sheet_background_view.dart';
 import '../theme/live_toast_view.dart';
@@ -100,10 +99,9 @@ class BeautyPreferences {
 
   void apply() {
     final store = BaseBeautyStore.shared;
-    final enabled = isEnabled && !AdvancedBeautySession.shared.isProcessing;
-    store.setSmoothLevel(enabled ? smoothLevel : 0);
-    store.setWhitenessLevel(enabled ? whitenessLevel : 0);
-    store.setRuddyLevel(enabled ? ruddyLevel : 0);
+    store.setSmoothLevel(isEnabled ? smoothLevel : 0);
+    store.setWhitenessLevel(isEnabled ? whitenessLevel : 0);
+    store.setRuddyLevel(isEnabled ? ruddyLevel : 0);
   }
 
   BeautyViewState get viewState => BeautyViewState(
@@ -136,57 +134,16 @@ class BeautyPanelController with WidgetsBindingObserver {
   int _generation = 0;
   bool _isOpening = false;
   bool _disposed = false;
-  // Native plugins survive hot restart; new Dart isolates must not reuse closed IDs.
-  static int _nextPresentation = DateTime.now().microsecondsSinceEpoch;
-  int? _nativePresentation;
-  StreamSubscription? _nativeEvents;
-
   Future<void> show(BuildContext context, {bool usePusherTheme = false}) async {
     if (isShowing || _isOpening || _disposed) return;
     _isOpening = true;
     _presentation.value = true;
     final generation = ++_generation;
     WidgetsBinding.instance.addObserver(this);
-    final id = ++_nextPresentation;
-    _nativePresentation = id;
-    _nativeEvents = AdvancedBeautyChannel.events.listen((call) {
-      final args = call.arguments;
-      if (call.method == 'dismissed' && args is Map && args['presentation'] == _nativePresentation) dismiss();
-      if (call.method == 'processing' && args is Map && args['ready'] == true && _entry != null) dismiss();
-    });
-    AdvancedBeautySession.shared.refreshForPresentation();
-    final shown = await AdvancedBeautyChannel.showWhenReady(id,
-        isCurrent: () => !_disposed && generation == _generation && context.mounted);
-    if (_disposed || generation != _generation || !context.mounted) {
-      unawaited(AdvancedBeautyChannel.dismiss(id));
-      if (!_disposed && generation == _generation) dismiss();
-      return;
-    }
-    if (shown) {
-      _isOpening = false;
-      return;
-    }
-    _nativePresentation = null;
     final active = await _store.activate();
     if (!active || _disposed || generation != _generation || !context.mounted) {
       if (generation == _generation) dismiss();
       return;
-    }
-    // Authorization may finish while basic preferences are loading.
-    if (AdvancedBeautySession.shared.isProcessing) {
-      _nativePresentation = id;
-      final upgraded = await AdvancedBeautyChannel.show(id);
-      if (_disposed || generation != _generation || !context.mounted) {
-        unawaited(AdvancedBeautyChannel.dismiss(id));
-        if (!_disposed && generation == _generation) dismiss();
-        return;
-      }
-      if (upgraded) {
-        _store.deactivate();
-        _isOpening = false;
-        return;
-      }
-      _nativePresentation = null;
     }
     _isOpening = false;
     _entry = OverlayEntry(
@@ -194,7 +151,8 @@ class BeautyPanelController with WidgetsBindingObserver {
         final sheet = BottomSheetView(
           sheetHeight: 220,
           dimsBackground: false,
-          sheetTitle: LiveKitResources.localizedString('tuilivekit.pusher.beauty'),
+          sheetTitle:
+              LiveKitResources.localizedString('tuilivekit.pusher.beauty'),
           onWillDismiss: _store.deactivate,
           onDismiss: dismiss,
           child: Stack(children: [
@@ -223,11 +181,6 @@ class BeautyPanelController with WidgetsBindingObserver {
   }
 
   void dismiss() {
-    final id = _nativePresentation;
-    _nativePresentation = null;
-    if (id != null) unawaited(AdvancedBeautyChannel.dismiss(id));
-    unawaited(_nativeEvents?.cancel());
-    _nativeEvents = null;
     ++_generation;
     _isOpening = false;
     _store.deactivate();
@@ -240,7 +193,8 @@ class BeautyPanelController with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) dismiss();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)
+      dismiss();
   }
 
   void dispose() {
@@ -278,7 +232,8 @@ class _BeautyStore extends ValueNotifier<BeautyViewState> {
     ++_generation;
   }
 
-  bool get _canEdit => _active && _preferencesKey == BeautyPreferences.currentKey;
+  bool get _canEdit =>
+      _active && _preferencesKey == BeautyPreferences.currentKey;
 
   void _update(BeautyPreferences settings) {
     if (!_canEdit) return;
@@ -309,82 +264,6 @@ class _BeautyStore extends ValueNotifier<BeautyViewState> {
   void setRuddy(double level) {
     if (_settings.isEnabled && level.isFinite) {
       _update(_settings.copyWith(ruddyLevel: level.clamp(0, 9)));
-    }
-  }
-}
-
-/// Owns preprocessing of the shared SDK camera while a Live entry is mounted.
-/// The SDK still owns capture and login; this lease only coordinates the plugin.
-class AdvancedBeautySession with WidgetsBindingObserver {
-  static final shared = AdvancedBeautySession._();
-  AdvancedBeautySession._();
-  final Set<Object> _owners = {};
-  StreamSubscription? _events;
-  int _generation = 0;
-  bool _foreground = true;
-  bool _enabled = false;
-  String? _key;
-  bool isProcessing = false;
-
-  void acquire(Object owner) {
-    if (!AdvancedBeautyChannel.supported || !_owners.add(owner) || _owners.length != 1) return;
-    _foreground = WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused &&
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
-    WidgetsBinding.instance.addObserver(this);
-    DeviceStore.shared.state.cameraStatus.addListener(_refresh);
-    LoginStore.shared.addListener(_refresh);
-    _events = AdvancedBeautyChannel.events.listen((call) {
-      final args = call.arguments;
-      if (call.method == 'license') _refresh(force: true);
-      if (call.method != 'processing' || args is! Map || args['generation'] != _generation) return;
-      final ready = args['ready'] == true && _enabled && _key == BeautyPreferences.currentKey;
-      if (isProcessing == ready) return;
-      isProcessing = ready;
-      if (ready) {
-        const BeautyPreferences(isEnabled: false).apply();
-      } else {
-        unawaited(BeautyPreferences.restore(canApply: () => !isProcessing && _owners.isNotEmpty));
-      }
-    });
-    _refresh(force: true);
-  }
-
-  void refreshForPresentation() {
-    if (_owners.isNotEmpty) _refresh(force: true);
-  }
-
-  void release(Object owner) {
-    if (!_owners.remove(owner) || _owners.isNotEmpty) return;
-    DeviceStore.shared.state.cameraStatus.removeListener(_refresh);
-    LoginStore.shared.removeListener(_refresh);
-    WidgetsBinding.instance.removeObserver(this);
-    unawaited(_events?.cancel());
-    _events = null;
-    _refresh(force: true);
-  }
-
-  void _refresh({bool force = false}) {
-    final key = BeautyPreferences.currentKey;
-    final enabled = _owners.isNotEmpty &&
-        _foreground &&
-        key != null &&
-        DeviceStore.shared.state.cameraStatus.value == DeviceStatus.on;
-    if (!force && key == _key && enabled == _enabled) return;
-    _key = key;
-    _enabled = enabled;
-    if (!enabled) isProcessing = false;
-    unawaited(AdvancedBeautyChannel.configure(
-        key: key == null ? null : '$key.advanced', generation: ++_generation, enabled: enabled));
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _foreground = true;
-      _refresh();
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _foreground = false;
-      _refresh();
     }
   }
 }

@@ -48,6 +48,7 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
   Object? _pageAnimation;
   String? _selectedGiftID;
   String? _comboGiftID;
+  String _receiver = '';
 
   List<GiftCategory> _categories = <GiftCategory>[];
   bool _isLoading = false;
@@ -59,7 +60,8 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
 
   bool get isPresented => _visible;
 
-  void present(String liveID) {
+  void present(String liveID, {String receiver = ''}) {
+    _receiver = receiver;
     _activate(liveID);
     if (_visible) return;
     setState(() {
@@ -171,7 +173,10 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
   void _sendGift(Gift gift, int count) {
     final GiftStore? store = _giftStore;
     if (store == null) return;
-    unawaited(store.sendGift(giftID: gift.giftID, count: count < 1 ? 1 : count).then((_) {}).catchError((Object _) {}));
+    unawaited(store
+        .sendGift(giftID: gift.giftID, count: count < 1 ? 1 : count, receiver: _receiver)
+        .then((_) {})
+        .catchError((Object _) {}));
   }
 
   void _startFloatingCombo(Gift gift) {

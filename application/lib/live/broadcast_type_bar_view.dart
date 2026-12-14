@@ -4,8 +4,13 @@ import '../common/app_strings.dart';
 enum BroadcastType { video, voice, game }
 
 class BroadcastTypeBarView extends StatelessWidget {
-  const BroadcastTypeBarView({super.key, required this.onSelect});
+  const BroadcastTypeBarView({
+    super.key,
+    required this.onSelect,
+    this.selected = BroadcastType.video,
+  });
   final ValueChanged<BroadcastType> onSelect;
+  final BroadcastType selected;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
@@ -22,7 +27,7 @@ class BroadcastTypeBarView extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     button: true,
-                    selected: type == BroadcastType.video,
+                    selected: type == selected,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onSelect(type),
@@ -37,13 +42,13 @@ class BroadcastTypeBarView extends StatelessWidget {
                                 AppStrings.of(context, type.name),
                                 style: TextStyle(
                                   fontSize: 18,
-                                  fontWeight: type == BroadcastType.video ? FontWeight.w600 : FontWeight.w500,
-                                  color: type == BroadcastType.video ? Colors.white : const Color(0xff8b90a0),
+                                  fontWeight: type == selected ? FontWeight.w600 : FontWeight.w500,
+                                  color: type == selected ? Colors.white : const Color(0xff8b90a0),
                                 ),
                               ),
                             ),
                           ),
-                          if (type == BroadcastType.video)
+                          if (type == selected)
                             Positioned(
                               top: 40,
                               child: Container(

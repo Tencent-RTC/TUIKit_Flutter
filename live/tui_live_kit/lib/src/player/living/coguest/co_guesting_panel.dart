@@ -39,19 +39,13 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
   @override
   void initState() {
     super.initState();
-    CoGuestStore.create(widget.liveID)
-        .coGuestState
-        .connected
-        .addListener(_onSeatChanged);
+    CoGuestStore.create(widget.liveID).coGuestState.connected.addListener(_onSeatChanged);
     widget.openCameraAfterAccept.addListener(_onSeatChanged);
   }
 
   @override
   void dispose() {
-    CoGuestStore.create(widget.liveID)
-        .coGuestState
-        .connected
-        .removeListener(_onSeatChanged);
+    CoGuestStore.create(widget.liveID).coGuestState.connected.removeListener(_onSeatChanged);
     widget.openCameraAfterAccept.removeListener(_onSeatChanged);
     super.dispose();
   }
@@ -61,11 +55,9 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
   }
 
   SeatUserInfo? get _selfSeatUser {
-    final String selfID =
-        LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
+    final String selfID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
     if (selfID.isEmpty) return null;
-    for (final SeatUserInfo seatUserInfo
-        in CoGuestStore.create(widget.liveID).coGuestState.connected.value) {
+    for (final SeatUserInfo seatUserInfo in CoGuestStore.create(widget.liveID).coGuestState.connected.value) {
       if (seatUserInfo.userID == selfID) return seatUserInfo;
     }
     return null;
@@ -88,12 +80,15 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
             _ControlButton(
               size: 48,
               backgroundColor: _CoGuestingStyle.neutralBackground,
+              label: LiveKitResources.localizedString(
+                microphoneEnabled
+                    ? 'tuilivekit.player.coguest.control.mute'
+                    : 'tuilivekit.player.coguest.control.unmute',
+              ),
               onTap: _toggleMicrophone,
               child: Image(
                 image: LiveKitResources.image(
-                  microphoneEnabled
-                      ? 'livekit_coguest_action_mic'
-                      : 'livekit_coguest_action_mic_off',
+                  microphoneEnabled ? 'livekit_coguest_action_mic' : 'livekit_coguest_action_mic_off',
                 ),
                 width: 48,
                 height: 48,
@@ -103,12 +98,15 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
               _ControlButton(
                 size: 48,
                 backgroundColor: _CoGuestingStyle.neutralBackground,
+                label: LiveKitResources.localizedString(
+                  cameraEnabled
+                      ? 'tuilivekit.player.coguest.control.close_video'
+                      : 'tuilivekit.player.coguest.control.open_video',
+                ),
                 onTap: _toggleCamera,
                 child: Image(
                   image: LiveKitResources.image(
-                    cameraEnabled
-                        ? 'livekit_coguest_action_camera'
-                        : 'livekit_coguest_action_camera_off',
+                    cameraEnabled ? 'livekit_coguest_action_camera' : 'livekit_coguest_action_camera_off',
                   ),
                   width: 48,
                   height: 48,
@@ -117,6 +115,9 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
               _ControlButton(
                 size: 48,
                 backgroundColor: _CoGuestingStyle.neutralBackground,
+                label: LiveKitResources.localizedString(
+                  'tuilivekit.player.coguest.control.video_details',
+                ),
                 onTap: widget.onShowSettings,
                 child: Image(
                   image: LiveKitResources.image(
@@ -131,6 +132,10 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
               enabled: !_isBusy,
               size: 48,
               backgroundColor: _CoGuestingStyle.disconnectBackground,
+              label: LiveKitResources.localizedString(
+                'tuilivekit.player.coguest.control.end_connection',
+              ),
+              isDanger: true,
               onTap: _disconnect,
               child: Image(
                 image: LiveKitResources.image(
@@ -175,8 +180,7 @@ class _CoGuestingPanelState extends State<CoGuestingPanel> {
     final PermissionStatus permission = await Permission.camera.request();
     _requestingCameraPermission = false;
     if (!permission.isGranted) return;
-    await DeviceStore.shared
-        .openLocalCamera(DeviceStore.shared.state.isFrontCamera.value);
+    await DeviceStore.shared.openLocalCamera(DeviceStore.shared.state.isFrontCamera.value);
   }
 
   Future<void> _disconnect() async {
@@ -201,16 +205,20 @@ class _ControlButton extends StatefulWidget {
   const _ControlButton({
     required this.size,
     required this.backgroundColor,
+    required this.label,
     required this.onTap,
     required this.child,
     this.enabled = true,
+    this.isDanger = false,
   });
 
   final double size;
   final Color backgroundColor;
+  final String label;
   final VoidCallback onTap;
   final Widget child;
   final bool enabled;
+  final bool isDanger;
 
   @override
   State<_ControlButton> createState() => _ControlButtonState();
@@ -220,13 +228,36 @@ class _ControlButtonState extends State<_ControlButton> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.enabled ? widget.onTap : null,
-        child: widget.child,
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.enabled ? widget.onTap : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          widget.child,
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 72,
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: widget.isDanger ? _CoGuestingStyle.dangerLabelColor : _CoGuestingStyle.labelColor,
+                fontSize: 11,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
+
 abstract final class _CoGuestingStyle {
   static const neutralBackground = Color(0x17FFFFFF);
   static const disconnectBackground = Color(0xFFFF5158);
+  static const labelColor = Color(0xBFFFFFFF);
+  static const dangerLabelColor = Color(0xEBFF747A);
 }

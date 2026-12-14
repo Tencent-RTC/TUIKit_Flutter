@@ -1,5 +1,9 @@
 # TUILiveKit
 
+## 5.4.0
+
+* Support VoiceLounge (voice chat room).
+
 ## 5.3.0
 
 * Supports sound wave functionFix iOS compilation issues

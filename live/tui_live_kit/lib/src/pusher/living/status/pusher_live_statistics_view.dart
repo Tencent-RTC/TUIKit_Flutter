@@ -1,9 +1,10 @@
 part of 'pusher_live_status_view.dart';
 
 class PusherLiveStatisticsView extends StatelessWidget {
-  const PusherLiveStatisticsView({super.key, required this.values});
+  const PusherLiveStatisticsView({super.key, required this.values, this.height = 515});
 
   final List<int> values;
+  final double height;
 
   static const List<(String, String)> _metrics = [
     ('gift_score', 'points'),
@@ -22,7 +23,7 @@ class PusherLiveStatisticsView extends StatelessWidget {
         final double columnWidth = (cardWidth - 42) / 3;
 
         return SizedBox(
-            height: 515,
+            height: height,
             child: Stack(
               children: <Widget>[
                 Positioned(

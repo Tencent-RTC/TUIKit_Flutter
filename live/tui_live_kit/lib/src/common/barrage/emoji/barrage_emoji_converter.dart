@@ -76,12 +76,21 @@ class BarrageEmoji {
     BarrageEmoji('[TUIEmoji_Like]', 'live_barrage_emoji_61', 0xE03D),
   ];
 
+  static const List<BarrageEmoji> notices = <BarrageEmoji>[
+    BarrageEmoji('[TUIEmoji_Announce]', 'live_barrage_emoji_62', 0xE03E),
+    BarrageEmoji('[TUIEmoji_Topic]', 'live_barrage_emoji_63', 0xE03F),
+  ];
+
   static final Map<String, BarrageEmoji> byToken = Map<String, BarrageEmoji>.unmodifiable(
-    <String, BarrageEmoji>{for (final emoji in all) emoji.token: emoji},
+    <String, BarrageEmoji>{
+      for (final emoji in <BarrageEmoji>[...all, ...notices]) emoji.token: emoji
+    },
   );
 
   static final Map<String, BarrageEmoji> byMarker = Map<String, BarrageEmoji>.unmodifiable(
-    <String, BarrageEmoji>{for (final emoji in all) emoji.marker: emoji},
+    <String, BarrageEmoji>{
+      for (final emoji in <BarrageEmoji>[...all, ...notices]) emoji.marker: emoji
+    },
   );
 }
 

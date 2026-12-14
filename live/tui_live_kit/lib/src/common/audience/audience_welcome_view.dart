@@ -173,7 +173,8 @@ class _AudienceWelcomeViewState extends State<AudienceWelcomeView> {
   Widget build(BuildContext context) {
     final AudienceWelcome? welcome = widget.controller.active;
     if (welcome == null) return const SizedBox.shrink();
-    final _AudienceWelcomeTier tier = _AudienceWelcomeTier.fromLevel(welcome.level ?? 0);
+    final _AudienceWelcomeTier tier =
+        _AudienceWelcomeTier.fromLevel(welcome.level ?? 0);
     return IgnorePointer(
       child: Align(
         alignment: Alignment.centerLeft,
@@ -184,7 +185,8 @@ class _AudienceWelcomeViewState extends State<AudienceWelcomeView> {
             duration: _opacityDuration,
             curve: _opacity == 0 ? Curves.easeIn : Curves.easeOut,
             child: AnimatedSlide(
-              offset: Offset(_translateX / AudienceWelcomeView.bannerSize.width, 0),
+              offset:
+                  Offset(_translateX / AudienceWelcomeView.bannerSize.width, 0),
               duration: _translateDuration,
               curve: _translateCurve,
               child: _AudienceWelcomeBanner(welcome: welcome, tier: tier),
@@ -205,7 +207,12 @@ class _AudienceWelcomeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int? level = welcome.level;
-    final String userName = welcome.userName.isEmpty ? welcome.userID : welcome.userName;
+    final String userName =
+        welcome.userName.isEmpty ? welcome.userID : welcome.userName;
+    final String action = LiveKitResources.localizedString(
+        'tuilivekit.pusher.living.audience_entered');
+    final TextStyle actionStyle = LiveTheme.textStyle(LiveTextRole.action)
+        .copyWith(color: tier.actionTextColor);
     return Container(
       width: AudienceWelcomeView.bannerSize.width,
       height: AudienceWelcomeView.bannerSize.height,
@@ -223,7 +230,7 @@ class _AudienceWelcomeBanner extends StatelessWidget {
         boxShadow: tier.shadowRadius > 0
             ? <BoxShadow>[
                 BoxShadow(
-                  color: tier.shadowColor.withOpacity(tier.shadowOpacity),
+                  color: tier.shadowColor.withValues(alpha: tier.shadowOpacity),
                   blurRadius: tier.shadowRadius,
                 ),
               ]
@@ -231,42 +238,30 @@ class _AudienceWelcomeBanner extends StatelessWidget {
       ),
       foregroundDecoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        border: tier.borderWidth > 0 ? Border.all(color: tier.borderColor, width: tier.borderWidth) : null,
+        border: tier.borderWidth > 0
+            ? Border.all(color: tier.borderColor, width: tier.borderWidth)
+            : null,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 9),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final action = LiveKitResources.localizedString('tuilivekit.pusher.living.audience_entered');
-        final actionStyle = LiveTheme.textStyle(LiveTextRole.action).copyWith(color: tier.actionTextColor);
-        final measurement = TextPainter(
-          text: TextSpan(text: action, style: actionStyle),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        )..layout();
-        final badgeWidth = level == null ? 0.0 : LevelBadgeView.sizeForLevel(level).width + 5;
-        final available = (constraints.maxWidth - badgeWidth - 6).clamp(0.0, double.infinity);
-        final actionWidth = measurement.width.clamp(0.0, available);
-        measurement.dispose();
-        final nameWidth = (available - actionWidth).clamp(0.0, double.infinity);
-        return Row(children: [
-          if (level != null) ...[
+      child: Row(
+        children: <Widget>[
+          if (level != null) ...<Widget>[
             LevelBadgeView(level: level),
             const SizedBox(width: 5),
           ],
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: nameWidth),
-            child: Text(userName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: LiveTheme.textStyle(LiveTextRole.action).copyWith(color: LiveTheme.nickname)),
+          Flexible(
+            child: Text(
+              userName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: LiveTheme.textStyle(LiveTextRole.action)
+                  .copyWith(color: LiveTheme.nickname),
+            ),
           ),
           const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: actionWidth),
-            child: Text(action, maxLines: 1, overflow: TextOverflow.ellipsis, style: actionStyle),
-          ),
-        ]);
-      }),
+          Text(action, maxLines: 1, style: actionStyle),
+        ],
+      ),
     );
   }
 }
@@ -315,7 +310,11 @@ class _AudienceWelcomeTier {
   );
 
   static const _AudienceWelcomeTier _premium = _AudienceWelcomeTier._(
-    backgroundColors: <Color>[Color(0xD14F38AB), Color(0xB38040B8), Color(0x8A1F153B)],
+    backgroundColors: <Color>[
+      Color(0xD14F38AB),
+      Color(0xB38040B8),
+      Color(0x8A1F153B)
+    ],
     backgroundStops: <double>[0, 0.58, 1],
     borderWidth: 1,
     borderColor: Color(0x33D4AEFF),
@@ -327,7 +326,11 @@ class _AudienceWelcomeTier {
   );
 
   static const _AudienceWelcomeTier _elite = _AudienceWelcomeTier._(
-    backgroundColors: <Color>[Color(0xD1965C24), Color(0xB887479C), Color(0x8F261A45)],
+    backgroundColors: <Color>[
+      Color(0xD1965C24),
+      Color(0xB887479C),
+      Color(0x8F261A45)
+    ],
     backgroundStops: <double>[0, 0.58, 1],
     borderWidth: 1,
     borderColor: Color(0x4DFFE69E),

@@ -50,7 +50,6 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    AdvancedBeautySession.shared.acquire(this);
     ownsController = widget.controller == null;
     controller = widget.controller ?? PlayerViewController();
     controller._attach(this);
@@ -139,7 +138,6 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
     _screenAwakeAttached = false;
     _updateScreenAwake();
     WidgetsBinding.instance.removeObserver(this);
-    AdvancedBeautySession.shared.release(this);
     controller.status.removeListener(refresh);
     controller._joinLiveEntranceEnabled.removeListener(refresh);
     controller._detach(this);

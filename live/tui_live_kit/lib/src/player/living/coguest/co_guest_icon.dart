@@ -32,6 +32,7 @@ class CoGuestIconState extends State<CoGuestIcon> with WidgetsBindingObserver {
   static const Map<int, String> _applyErrorMessageKeys = <int, String>{
     100004: 'tuilivekit.player.coguest.error.room_not_exist',
     100005: 'tuilivekit.player.coguest.error.not_room_member',
+    100006: 'tuilivekit.player.coguest.error.host_linking',
     100200: 'tuilivekit.player.coguest.error.seat_locked',
     100202: 'tuilivekit.player.coguest.error.already_requesting',
     100203: 'tuilivekit.player.coguest.error.already_on_seat',
