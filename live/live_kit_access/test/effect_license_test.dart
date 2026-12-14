@@ -14,14 +14,13 @@ void main() {
     'dev.flutter.pigeon.flutter_effect_player.FTCMediaXBaseApi.setLicense',
     FTCMediaXBaseApi.pigeonChannelCodec,
   );
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final logs = <String>[];
   late DebugPrintCallback originalDebugPrint;
   FTCMediaLicenseListener? originalLicenseListener;
 
-  const beauty = MethodChannel('tui_live_kit/advanced_beauty');
   setUp(() {
-    messenger.setMockMethodCallHandler(beauty, (_) async => 0);
     logs.clear();
     originalDebugPrint = debugPrint;
     originalLicenseListener = FTCMediaXBase.instance.curLicenseListener;
@@ -31,32 +30,9 @@ void main() {
   });
 
   tearDown(() {
-    messenger.setMockMethodCallHandler(beauty, null);
     messenger.setMockDecodedMessageHandler<Object?>(channel, null);
     FTCMediaXBase.instance.curLicenseListener = originalLicenseListener;
     debugPrint = originalDebugPrint;
-  });
-
-  test('beauty authorization finishes before gift authorization and repeated submissions are coalesced', () async {
-    final beautyReply = Completer<int>();
-    var giftCalls = 0;
-    var beautyCalls = 0;
-    messenger.setMockMethodCallHandler(beauty, (_) {
-      beautyCalls++;
-      return beautyReply.future;
-    });
-    messenger.setMockDecodedMessageHandler<Object?>(channel, (_) async {
-      giftCalls++;
-      return <Object?>[null];
-    });
-    final first = initializeEffectLicense();
-    final second = initializeEffectLicense();
-    await Future<void>.delayed(Duration.zero);
-    expect(beautyCalls, 1);
-    expect(giftCalls, 0);
-    beautyReply.complete(0);
-    await Future.wait([first, second]);
-    expect(giftCalls, 1);
   });
 
   test('submits the configured license through the plugin channel', () async {
@@ -81,7 +57,8 @@ void main() {
 
   test('submission completes before the asynchronous license result', () async {
     final hostReply = Completer<Object?>();
-    messenger.setMockDecodedMessageHandler<Object?>(channel, (_) => hostReply.future);
+    messenger.setMockDecodedMessageHandler<Object?>(
+        channel, (_) => hostReply.future);
     var completed = false;
 
     final initialization = initializeEffectLicense().then((_) {
@@ -100,16 +77,21 @@ void main() {
     expectSafeLogs(logs, const ['[LiveKitAccess][EffectLicense] result=0']);
   });
 
-  test('logs a failed result code without credentials or native details', () async {
-    messenger.setMockDecodedMessageHandler<Object?>(channel, (_) async => <Object?>[null]);
+  test('logs a failed result code without credentials or native details',
+      () async {
+    messenger.setMockDecodedMessageHandler<Object?>(
+        channel, (_) async => <Object?>[null]);
 
     await initializeEffectLicense();
-    FTCMediaXBase.instance.onLicenseResult(-10009, 'private native result: https://license.invalid secret-key');
+    FTCMediaXBase.instance.onLicenseResult(
+        -10009, 'private native result: https://license.invalid secret-key');
 
-    expectSafeLogs(logs, const ['[LiveKitAccess][EffectLicense] result=-10009']);
+    expectSafeLogs(
+        logs, const ['[LiveKitAccess][EffectLicense] result=-10009']);
   });
 
-  test('a platform submission error completes safely and can be retried', () async {
+  test('a platform submission error completes safely and can be retried',
+      () async {
     var submissions = 0;
     messenger.setMockDecodedMessageHandler<Object?>(channel, (_) async {
       submissions += 1;
@@ -145,7 +127,8 @@ void main() {
     FTCMediaXBase.instance.onLicenseResult(-10009, 'private native result');
     await initializeEffectLicense();
     expect(submissions, 2);
-    expectSafeLogs(logs, const ['[LiveKitAccess][EffectLicense] result=-10009']);
+    expectSafeLogs(
+        logs, const ['[LiveKitAccess][EffectLicense] result=-10009']);
 
     FTCMediaXBase.instance.onLicenseResult(0, 'private native result');
     expectSafeLogs(logs, const [
@@ -159,5 +142,6 @@ void expectSafeLogs(List<String> actual, List<String> expected) {
   // Never include captured messages in assertion output: a logging regression
   // could otherwise disclose credentials while reporting this test's failure.
   expect(listEquals(actual, expected), isTrue,
-      reason: 'Only the expected result or submission error code may be logged.');
+      reason:
+          'Only the expected result or submission error code may be logged.');
 }

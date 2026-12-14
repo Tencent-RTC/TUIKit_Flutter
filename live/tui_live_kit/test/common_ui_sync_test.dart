@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tencent_live_uikit/src/common/audience/audience_welcome_view.dart';
 import 'package:tencent_live_uikit/src/common/barrage/barrage_stream_view.dart';
 import 'package:tencent_live_uikit/src/common/gift/gift_barrage_store.dart';
+import 'package:tencent_live_uikit/src/common/live_kit_resources.dart';
 import 'package:tencent_live_uikit/src/common/theme/bottom_sheet_background_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/bottom_sheet_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/level_badge_view.dart';
@@ -184,6 +185,36 @@ void main() {
     expect(find.byType(LevelBadgeView), findsNothing);
     expect(tester.getSize(find.text('A very long audience nickname')).width,
         greaterThan(55));
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'welcome shows the full action and fills remaining width for name',
+      (tester) async {
+    final controller = AudienceWelcomeController();
+    await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(0.5)),
+            child:
+                Center(child: AudienceWelcomeView(controller: controller)))));
+    controller.enqueue(const AudienceWelcome(
+        userID: 'u', userName: 'A very long audience nickname', level: 25));
+    await tester.pump(const Duration(milliseconds: 800));
+
+    final String actionText = LiveKitResources.localizedString(
+        'tuilivekit.pusher.living.audience_entered');
+    final Finder action = find.text(actionText);
+    final Finder name = find.text('A very long audience nickname');
+    expect(action, findsOneWidget);
+    expect(tester.widget<Text>(action).overflow, isNull);
+    expect(name, findsOneWidget);
+    expect(find.ancestor(of: name, matching: find.byType(Flexible)),
+        findsOneWidget);
+    expect(tester.getSize(name).width, greaterThan(0));
+    expect(find.byType(LevelBadgeView), findsOneWidget);
+    expect(AudienceWelcomeView.bannerSize.width, 228);
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
     expect(tester.takeException(), isNull);

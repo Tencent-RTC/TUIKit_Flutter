@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tencent_live_uikit/tencent_live_uikit.dart';
 import '../../common/app_strings.dart';
 import '../../login/login_store.dart';
 import '../pusher_view.dart';
@@ -28,7 +30,8 @@ class LiveHomeView extends StatefulWidget {
   State<LiveHomeView> createState() => _LiveHomeViewState();
 }
 
-class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver {
+class _LiveHomeViewState extends State<LiveHomeView>
+    with WidgetsBindingObserver {
   final _store = LiveHomeListStore();
   final _scroll = ScrollController();
   final _gridKey = GlobalKey();
@@ -49,8 +52,7 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
-    _foreground =
-        WidgetsBinding.instance.lifecycleState == null ||
+    _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -73,7 +75,9 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
 
   void _activity() {
     _store.setActive(_active);
-    if (_active && !_store.state.loaded && !_store.state.loading) unawaited(_store.refresh());
+    if (_active && !_store.state.loaded && !_store.state.loading) {
+      unawaited(_store.refresh());
+    }
   }
 
   @override
@@ -100,9 +104,12 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
     if (mode == LiveHomeMode.preview && !_previewCreated) {
       final width = MediaQuery.sizeOf(context).width;
       final cardHeight = (width - 34) / 2 * 1.35;
-      final row = (_scroll.hasClients ? _scroll.offset / (cardHeight + 12) : 0).floor();
-      final index = math.min(math.max(0, row * 2), math.max(0, _store.state.items.length - 1));
-      _initialPreviewID = _store.state.items.isEmpty ? null : _store.state.items[index].liveID;
+      final row =
+          (_scroll.hasClients ? _scroll.offset / (cardHeight + 12) : 0).floor();
+      final index = math.min(
+          math.max(0, row * 2), math.max(0, _store.state.items.length - 1));
+      _initialPreviewID =
+          _store.state.items.isEmpty ? null : _store.state.items[index].liveID;
       _previewCreated = true;
     }
     setState(() => _mode = mode);
@@ -110,15 +117,23 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
 
   Future<void> _open(LiveInfo info) async {
     if (!_canNavigate || info.liveID.isEmpty) return;
-    if (info.liveOwner.userID == LoginStore.shared.loginState.loginUserInfo?.userID) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.of(context, 'ownLive'))));
+    if (info.liveOwner.userID ==
+        LoginStore.shared.loginState.loginUserInfo?.userID) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context, 'ownLive'))));
       return;
     }
-    final box = _cardKeys[info.liveID]?.currentContext?.findRenderObject() as RenderBox?;
+    if (info.liveID.startsWith('voice_')) {
+      await _openVoiceRoom(info.liveID);
+      return;
+    }
+    final box = _cardKeys[info.liveID]?.currentContext?.findRenderObject()
+        as RenderBox?;
     final gridBox = _gridKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || gridBox == null) return;
     final source = box.localToGlobal(Offset.zero) & box.size;
-    final visible = source.intersect(gridBox.localToGlobal(Offset.zero) & gridBox.size);
+    final visible =
+        source.intersect(gridBox.localToGlobal(Offset.zero) & gridBox.size);
     if (visible.isEmpty) return;
     final copy = _store.independentCopy();
     setState(() => _covered = true);
@@ -145,6 +160,27 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _openVoiceRoom(String liveID) async {
+    setState(() => _covered = true);
+    _activity();
+    try {
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _LiveHomeAudienceRoomView(
+            liveID: liveID,
+            store: _store,
+            onJoiningChanged: (value) => _joiningChanged(value, direct: true),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _covered = false);
+        _activity();
+      }
+    }
+  }
+
   Future<void> _start() async {
     if (!_canNavigate) return;
     final user = LoginStore.shared.loginState.loginUserInfo?.userID;
@@ -156,7 +192,8 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
       await Navigator.of(
         context,
         rootNavigator: true,
-      ).push(MaterialPageRoute<void>(builder: (_) => AppPusherView(liveID: 'live_$user')));
+      ).push(MaterialPageRoute<void>(
+          builder: (_) => AppPusherView(liveID: 'live_$user')));
     } finally {
       widget.auth.setPusherVisible(false);
       if (mounted) {
@@ -223,6 +260,89 @@ class _LiveHomeViewState extends State<LiveHomeView> with WidgetsBindingObserver
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _LiveHomeAudienceRoomView extends StatefulWidget {
+  const _LiveHomeAudienceRoomView({
+    required this.liveID,
+    required this.store,
+    required this.onJoiningChanged,
+  });
+
+  final String liveID;
+  final LiveHomeListStore store;
+  final ValueChanged<bool> onJoiningChanged;
+
+  @override
+  State<_LiveHomeAudienceRoomView> createState() =>
+      _LiveHomeAudienceRoomViewState();
+}
+
+class _LiveHomeAudienceRoomViewState extends State<_LiveHomeAudienceRoomView> {
+  late String _liveID = widget.liveID;
+  LiveHomeListStore? _videoStore;
+  bool _switching = false;
+
+  void _showError(String message) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  Future<void> _switchLive(String nextLiveID) async {
+    if (!mounted || _switching || nextLiveID.isEmpty || nextLiveID == _liveID) {
+      return;
+    }
+    if (nextLiveID.startsWith('voice_')) {
+      setState(() => _liveID = nextLiveID);
+      return;
+    }
+    _switching = true;
+    try {
+      final result = await LiveListStore.shared.fetchLiveInfo(nextLiveID);
+      if (!mounted) return;
+      if (!result.isSuccess || result.liveInfo.liveID != nextLiveID) {
+        _showError(result.errorMessage ?? AppStrings.of(context, 'joinError'));
+        return;
+      }
+      setState(() {
+        _liveID = nextLiveID;
+        _videoStore =
+            widget.store.independentCopy(initialLive: result.liveInfo);
+      });
+    } catch (error) {
+      if (mounted) _showError('$error');
+    } finally {
+      _switching = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final videoStore = _videoStore;
+    if (videoStore != null) {
+      return LiveHomePlayerView(
+        store: videoStore,
+        liveID: _liveID,
+        onJoiningChanged: widget.onJoiningChanged,
+      );
+    }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: false,
+        body: VoiceLoungeView(
+          key: ValueKey(_liveID),
+          mode: VoiceLoungeMode.join(_liveID),
+          onClose: () => Navigator.of(context).pop(),
+          onSwitchLive: (nextLiveID) => unawaited(_switchLive(nextLiveID)),
+          onError: _showError,
+        ),
       ),
     );
   }

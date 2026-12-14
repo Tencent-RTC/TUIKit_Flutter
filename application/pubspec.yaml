@@ -18,13 +18,7 @@ dependencies:
     path: ../live/tui_live_kit
   tencent_chat_uikit:
     path: ../chat/uikit
-  tencent_calls_uikit:
-    path: ../call
-  tencent_conference_uikit:
-    path: ../room
-  flutter_svg: ^2.3.0
   flutter_effect_player: ^3.4.1
-  provider: ^6.0.5
 dependency_overrides:
   # SVGA uses the compatible Client/get API; Chat requires the http 1.x line.
   http: ^1.2.0

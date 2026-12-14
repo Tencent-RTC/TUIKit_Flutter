@@ -9,3 +9,12 @@ export 'src/live_list/live_list_view.dart';
 export 'src/player/player_view.dart';
 export 'src/player/videoview/player_video_view.dart';
 export 'src/pusher/pusher_view.dart' show PusherView;
+export 'src/voicelounge/settings/voice_lounge_settings.dart'
+    show
+        VoiceLoungeConfig,
+        VoiceLoungeSeatLayout,
+        VoiceLoungeSkin,
+        VoiceLoungeBackground;
+export 'src/voicelounge/voice_lounge_session.dart'
+    show VoiceLoungeMode, VoiceLoungeStage;
+export 'src/voicelounge/voice_lounge_view.dart' show VoiceLoungeView;

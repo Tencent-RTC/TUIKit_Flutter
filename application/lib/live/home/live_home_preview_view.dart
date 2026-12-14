@@ -31,7 +31,8 @@ class LiveHomePreviewView extends StatefulWidget {
   State<LiveHomePreviewView> createState() => LiveHomePreviewViewState();
 }
 
-class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBindingObserver {
+class LiveHomePreviewViewState extends State<LiveHomePreviewView>
+    with WidgetsBindingObserver {
   late final PageController _pages;
   final _sessions = <String, _Session>{};
   List<LiveInfo> _items = [];
@@ -45,21 +46,25 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
   bool _tearingDown = false;
   bool _foreground = true;
   EdgeInsets _safe = EdgeInsets.zero;
-  _Session? get _current => _items.isEmpty ? null : _sessions[_items[_index].liveID];
+  _Session? get _current =>
+      _items.isEmpty ? null : _sessions[_items[_index].liveID];
   bool get _room => _current?.inRoom == true;
   bool get _canPlay => widget.active && _foreground;
-  bool get _locked => _joining || _current?.controller.status.value == PlayerStatus.coGuest;
+  bool get _locked =>
+      _joining || _current?.controller.status.value == PlayerStatus.coGuest;
   bool get _roomMode => widget.closesToGrid || _automatic;
 
   @override
   void initState() {
     super.initState();
-    _foreground =
-        WidgetsBinding.instance.lifecycleState == null ||
+    _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _automatic = widget.closesToGrid;
-    _items = widget.store.state.items;
-    _index = math.max(0, _items.indexWhere((info) => info.liveID == widget.initialLiveID));
+    _items = widget.store.state.items
+        .where((info) => !info.liveID.startsWith('voice_'))
+        .toList();
+    _index = math.max(
+        0, _items.indexWhere((info) => info.liveID == widget.initialLiveID));
     _pages = PageController(initialPage: _index);
     _refreshRevision = widget.store.state.refreshRevision;
     widget.store.addListener(_render);
@@ -122,7 +127,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       if (!mounted) return;
-      final presented = _room || (!widget.closesToGrid && _automatic && widget.active);
+      final presented =
+          _room || (!widget.closesToGrid && _automatic && widget.active);
       if (presented != _roomReported) {
         _roomReported = presented;
         widget.onRoomChanged(presented);
@@ -134,10 +140,13 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
 
   void _render() {
     if (!mounted) return;
-    final next = widget.store.state.items;
-    final append =
-        next.length >= _items.length &&
-        List.generate(_items.length, (index) => _items[index].liveID == next[index].liveID).every((same) => same);
+    final next = widget.store.state.items
+        .where((info) => !info.liveID.startsWith('voice_'))
+        .toList();
+    final append = next.length >= _items.length &&
+        List.generate(_items.length,
+                (index) => _items[index].liveID == next[index].liveID)
+            .every((same) => same);
     if (!_joining && !_scrolling && (!_room || append)) {
       final id = _items.isEmpty ? widget.initialLiveID : _items[_index].liveID;
       _items = next;
@@ -145,7 +154,10 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
       if (_refreshRevision != widget.store.state.refreshRevision) {
         _refreshRevision = widget.store.state.refreshRevision;
         for (final session in _sessions.values.toList()) {
-          if (session.failed || session.controller.status.value == PlayerStatus.end) _release(session.info.liveID);
+          if (session.failed ||
+              session.controller.status.value == PlayerStatus.end) {
+            _release(session.info.liveID);
+          }
         }
       }
       for (final id in _sessions.keys.toList()) {
@@ -199,11 +211,14 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_canPlay) return;
       for (final session in _sessions.values) {
-        if (!session.started && !session.failed && session.controller.status.value != PlayerStatus.end) {
+        if (!session.started &&
+            !session.failed &&
+            session.controller.status.value != PlayerStatus.end) {
           session.started = true;
           session.controller.startPlay();
         }
-        session.controller.setVolume(session == _current && !session.failed ? 100 : 0);
+        session.controller
+            .setVolume(session == _current && !session.failed ? 100 : 0);
       }
       final current = _current;
       if (!_scrolling &&
@@ -215,15 +230,26 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
         unawaited(_enter(current));
       }
       final state = widget.store.state;
-      if (_index >= _items.length - 2 && state.canLoadMore && !state.loading && state.error == null && !_joining) {
+      if (_index >= _items.length - 2 &&
+          state.canLoadMore &&
+          !state.loading &&
+          state.error == null &&
+          !_joining) {
         unawaited(widget.store.loadMore());
       }
     });
   }
 
   Future<void> _enter(_Session session) async {
-    if (!_canPlay || _joining || _scrolling || session.inRoom || session != _current) return;
-    if (session.info.liveOwner.userID == LoginStore.shared.loginState.loginUserInfo?.userID) {
+    if (!_canPlay ||
+        _joining ||
+        _scrolling ||
+        session.inRoom ||
+        session != _current) {
+      return;
+    }
+    if (session.info.liveOwner.userID ==
+        LoginStore.shared.loginState.loginUserInfo?.userID) {
       session.failed = true;
       session.controller.showToast(AppStrings.of(context, 'ownLive'));
       _changed();
@@ -278,7 +304,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
     }
 
     if (pending != null) {
-      unawaited(pending.then((_) => finish(), onError: (Object error) => finish()));
+      unawaited(
+          pending.then((_) => finish(), onError: (Object error) => finish()));
     } else {
       finish();
     }
@@ -335,7 +362,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (state.loading) const CircularProgressIndicator(color: Colors.white70),
+                  if (state.loading)
+                    const CircularProgressIndicator(color: Colors.white70),
                   Text(
                     state.error ?? AppStrings.of(context, 'emptyLive'),
                     style: const TextStyle(color: Colors.white70),
@@ -356,7 +384,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                   color: Colors.white70,
                   backgroundColor: const Color(0xff20232c),
                   edgeOffset: _safe.top + (_roomMode ? 0 : 57),
-                  notificationPredicate: (event) => event.depth == 0 && !_room && !_joining && _canPlay,
+                  notificationPredicate: (event) =>
+                      event.depth == 0 && !_room && !_joining && _canPlay,
                   onRefresh: widget.store.refresh,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (event) {
@@ -372,7 +401,9 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                       controller: _pages,
                       scrollDirection: Axis.vertical,
                       allowImplicitScrolling: true,
-                      physics: _locked ? const NeverScrollableScrollPhysics() : const AlwaysScrollableScrollPhysics(),
+                      physics: _locked
+                          ? const NeverScrollableScrollPhysics()
+                          : const AlwaysScrollableScrollPhysics(),
                       itemCount: _items.length,
                       onPageChanged: _pageChanged,
                       itemBuilder: (context, index) {
@@ -380,7 +411,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                         final session = _sessions[info.liveID];
                         final status = session?.controller.status.value;
                         final showEnd = status == PlayerStatus.end;
-                        final inRoom = status == PlayerStatus.inRoom || status == PlayerStatus.coGuest;
+                        final inRoom = status == PlayerStatus.inRoom ||
+                            status == PlayerStatus.coGuest;
                         return ClipRect(
                           child: OverflowBox(
                             alignment: Alignment.topCenter,
@@ -394,8 +426,11 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                                 showPreview: !_roomMode && !showEnd && !inRoom,
                                 joining: _joining,
                                 ended: showEnd,
-                                hidePlayer: widget.closesToGrid && !inRoom && !showEnd,
-                                onEnter: session == null ? () {} : () => _enter(session),
+                                hidePlayer:
+                                    widget.closesToGrid && !inRoom && !showEnd,
+                                onEnter: session == null
+                                    ? () {}
+                                    : () => _enter(session),
                                 player: session == null
                                     ? const SizedBox.shrink()
                                     : PlayerView(
@@ -413,13 +448,18 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                   ),
                 ),
               ),
-              if (!widget.closesToGrid && _roomMode && !_room && !_joining && !_scrolling)
+              if (!widget.closesToGrid &&
+                  _roomMode &&
+                  !_room &&
+                  !_joining &&
+                  !_scrolling)
                 Positioned(
                   top: _safe.top + 6,
                   right: 3,
                   child: TextButton(
                     onPressed: returnToPreview,
-                    child: Text(AppStrings.of(context, 'backToPreview'), style: const TextStyle(color: Colors.white)),
+                    child: Text(AppStrings.of(context, 'backToPreview'),
+                        style: const TextStyle(color: Colors.white)),
                   ),
                 ),
               if (_roomMode &&
@@ -431,12 +471,16 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(AppStrings.of(context, 'joinError'), style: const TextStyle(color: Colors.white)),
-                      TextButton(onPressed: () => _enter(_current!), child: Text(AppStrings.of(context, 'retry'))),
+                      Text(AppStrings.of(context, 'joinError'),
+                          style: const TextStyle(color: Colors.white)),
+                      TextButton(
+                          onPressed: () => _enter(_current!),
+                          child: Text(AppStrings.of(context, 'retry'))),
                     ],
                   ),
                 ),
-              if (_index >= _items.length - 2 && (state.error != null || state.loading))
+              if (_index >= _items.length - 2 &&
+                  (state.error != null || state.loading))
                 Positioned(
                   bottom: bottom + 12,
                   left: 20,
@@ -446,8 +490,8 @@ class LiveHomePreviewViewState extends State<LiveHomePreviewView> with WidgetsBi
                       onPressed: state.loading
                           ? null
                           : state.refreshFailed
-                          ? widget.store.refresh
-                          : widget.store.loadMore,
+                              ? widget.store.refresh
+                              : widget.store.loadMore,
                       child: Text(
                         state.error ?? AppStrings.of(context, 'loading'),
                         style: const TextStyle(color: Colors.white70),

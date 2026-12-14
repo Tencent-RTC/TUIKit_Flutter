@@ -43,8 +43,7 @@ target 'Runner' do
 
   # 高级礼物动画的透明通道 MP4 播放依赖，未发布到 CocoaPods trunk，
   # 按腾讯云官方 podspec 地址声明，构建机可直接拉取。
-  # Beauty and MP4 gifts use the same TencentEffect authorization framework.
-  pod 'TEBeautyKit/S1-07', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/TEBeautyKit/4.2.0.21/TEBeautyKit.podspec'
+  # MP4 gifts use the TencentEffect authorization framework.
   pod 'TencentEffect_S1-07', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/podspec/4.3.0.25/TencentEffect_S1-07.podspec'
   pod 'TCMediaX', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCMediaX.podspec'
   pod 'TCEffectPlayer', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCEffectPlayer.podspec'

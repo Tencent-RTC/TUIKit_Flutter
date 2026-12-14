@@ -30,7 +30,6 @@ android {
 
 dependencies {
     // TencentEffect also supplies the authorization library used by MP4 gifts.
-    implementation 'com.tencent.mediacloud:TEBeautyKit:4.1.0.14'
     implementation 'com.tencent.mediacloud:TencentEffect_S1-07:4.1.0.13'
     implementation 'com.tencent.liteav:LiteAVSDK_Professional:13.5.+'
     implementation 'androidx.appcompat:appcompat:1.3.1'

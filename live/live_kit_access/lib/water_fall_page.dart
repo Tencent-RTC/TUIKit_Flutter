@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'live_list/live_select_list_view.dart';
 import 'player_page.dart';
 import 'pusher_page.dart';
+import 'voice_lounge_page.dart';
 
 class WaterfallPage extends StatefulWidget {
   const WaterfallPage({super.key});
@@ -43,7 +44,8 @@ class _WaterfallPageState extends State<WaterfallPage> {
                 Expanded(
                   child: LiveSelectListView(
                     refreshTrigger: _refreshTick,
-                    onSelectLive: (LiveInfo liveInfo) => _onSelectLive(context, liveInfo),
+                    onSelectLive: (LiveInfo liveInfo) =>
+                        _onSelectLive(context, liveInfo),
                   ),
                 ),
                 const SizedBox(height: 25),
@@ -53,8 +55,15 @@ class _WaterfallPageState extends State<WaterfallPage> {
               left: 0,
               right: 0,
               bottom: MediaQuery.of(context).padding.bottom + 24,
-              child: Center(
-                child: _StartLiveButton(onPressed: () => _createLive(context)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  _StartLiveButton(onPressed: () => _createLive(context)),
+                  const SizedBox(width: 12),
+                  _StartVoiceLoungeButton(
+                    onPressed: () => _createVoiceLounge(context),
+                  ),
+                ],
               ),
             ),
           ],
@@ -67,7 +76,8 @@ class _WaterfallPageState extends State<WaterfallPage> {
     if (liveInfo.liveID.isEmpty) {
       return;
     }
-    final String loginUserID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
+    final String loginUserID =
+        LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
     if (loginUserID.isNotEmpty && liveInfo.liveOwner.userID == loginUserID) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -75,6 +85,16 @@ class _WaterfallPageState extends State<WaterfallPage> {
           duration: Duration(seconds: 2),
         ),
       );
+      return;
+    }
+    if (liveInfo.liveID.startsWith(VoiceLoungePage.liveIDPrefix)) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) =>
+              VoiceLoungePage(liveID: liveInfo.liveID, isCreate: false),
+        ),
+      );
+      _refreshTick.value++;
       return;
     }
     await Navigator.of(context).push(
@@ -85,9 +105,41 @@ class _WaterfallPageState extends State<WaterfallPage> {
     _refreshTick.value++;
   }
 
+  Future<void> _createVoiceLounge(BuildContext context) async {
+    final String userID =
+        LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
+    if (userID.isEmpty) {
+      showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) {
+          return AlertDialog(
+            content: const Text('未获取到登录用户，请重新登录后开播'),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('好'),
+              ),
+            ],
+          );
+        },
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => VoiceLoungePage(
+          liveID: '${VoiceLoungePage.liveIDPrefix}$userID',
+          isCreate: true,
+        ),
+      ),
+    );
+    _refreshTick.value++;
+  }
+
   Future<void> _createLive(BuildContext context) async {
     // 对应 iOS `createLive()`：一个账号一间房，避免与其他测试者或同一 ID 的历史房间冲突。
-    final String userID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
+    final String userID =
+        LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
     if (userID.isEmpty) {
       showDialog<void>(
         context: context,
@@ -111,6 +163,43 @@ class _WaterfallPageState extends State<WaterfallPage> {
       ),
     );
     _refreshTick.value++;
+  }
+}
+
+class _StartVoiceLoungeButton extends StatelessWidget {
+  const _StartVoiceLoungeButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF7B4DFF),
+      borderRadius: const BorderRadius.all(Radius.circular(28)),
+      child: InkWell(
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        onTap: onPressed,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.headset, color: Colors.white, size: 22),
+              SizedBox(width: 6),
+              Text(
+                '语聊房',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -159,7 +248,6 @@ class _StartLiveButton extends StatelessWidget {
     );
   }
 }
-
 
 /// 主界面顶部栏，属于容器自身实现，不是模版工程的独立组件。
 class _LiveKitAccessTopBar extends StatelessWidget {

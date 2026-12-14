@@ -7,6 +7,3 @@
 -dontwarn com.tencent.xmagic.XmagicApi
 -dontwarn com.tommy.rtmp.IIXVodPlayListener$IIXVodAudioFrameDataListener
 -dontwarn com.tommy.rtmp.IXVodDef$IXVodAudioFrameData
-
-# SDK panel models are serialized through Gson.
--keep class com.tencent.effect.beautykit.model.** { *; }
