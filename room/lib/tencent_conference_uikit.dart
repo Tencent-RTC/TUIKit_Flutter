@@ -1,6 +1,9 @@
-library;
+export 'widget/room_home_widget.dart';
+export 'widget/room_create_widget.dart';
+export 'widget/room_join_widget.dart';
+export 'widget/room_main_widget.dart';
+export 'base/navigator/room_navigator_observer.dart';
+export 'base/language/index.dart';
+export 'base/typedef/room_type_def.dart';
 
-export 'src/in_room/features/room_info/leave_room_button/leave_room_button.dart'
-    show RoomExitKind;
-export 'src/in_room/views/conference_view/conference_view.dart'
-    show ConferenceView;
+export 'package:live_uikit_barrage/live_uikit_barrage.dart';
