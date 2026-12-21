@@ -338,7 +338,8 @@ class _LiveHomeAudienceRoomViewState extends State<_LiveHomeAudienceRoomView> {
         resizeToAvoidBottomInset: false,
         body: VoiceLoungeView(
           key: ValueKey(_liveID),
-          mode: VoiceLoungeMode.join(_liveID),
+          liveID: _liveID,
+          role: VoiceLoungeRole.audience,
           onClose: () => Navigator.of(context).pop(),
           onSwitchLive: (nextLiveID) => unawaited(_switchLive(nextLiveID)),
           onError: _showError,

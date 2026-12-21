@@ -98,6 +98,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
   int _unmuteOperationID = 0;
   bool _unmutePending = false;
   bool _didInitializePreview = false;
+  bool? _frontCameraMirrorEnabled;
   bool _didInitializeAudio = false;
   bool _needsDeviceCleanup = false;
   AppLifecycleState _lifecycle = AppLifecycleState.resumed;
@@ -200,12 +201,17 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     reportAtomicMetrics(liveIntegrationSuccessful);
     setComponent(componentLiveStream);
     final trimmed = title.trim();
-    _pusher.startPush(PusherInfo(
-      liveID: widget.liveID,
-      liveName: trimmed.isEmpty ? LiveKitResources.localizedString('tuilivekit.pusher.default_title') : trimmed,
-      coverURL: _coverURL,
-      backgroundURL: LiveKitResources.defaultBackgroundURL,
-    ));
+    final session = _sessionID;
+    // Living and its Barrage/Gift subscriptions mount in this frame before startPush.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _sessionReleased || !_isLiving || _ending || session != _sessionID) return;
+      _pusher.startPush(PusherInfo(
+        liveID: widget.liveID,
+        liveName: trimmed.isEmpty ? LiveKitResources.localizedString('tuilivekit.pusher.default_title') : trimmed,
+        coverURL: _coverURL,
+        backgroundURL: LiveKitResources.defaultBackgroundURL,
+      ));
+    });
   }
 
   void _returnToPrepare() {
@@ -213,7 +219,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     _detachPushEvents();
     _unmuteOperationID++;
     _unmutePending = false;
-    _deactivateLiving(discardPendingLikes: true);
+    _deactivateLiving();
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
     _resetLiveClock(null);
@@ -278,9 +284,9 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     _pusher.stopPush();
   }
 
-  void _deactivateLiving({bool discardPendingLikes = false}) {
+  void _deactivateLiving() {
     _livingKey.currentState?.deactivateAudience();
-    _livingKey.currentState?.deactivateLikes(discardPending: discardPendingLikes);
+    _livingKey.currentState?.deactivateLikes();
     _livingKey.currentState?.deactivateComments();
     _livingKey.currentState?.deactivateMusic();
     _coGuestStore.deactivate();
@@ -399,8 +405,16 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     _coHostStore.onToast = (message) {
       if (_isLiving) _livingKey.currentState?.showCoGuestToast(message);
     };
+    _coHostStore.onApplicantReceived = () {
+      if (!mounted || _sessionReleased || !_isLiving || _coGuestStore.state.connected.isEmpty) return;
+      _coHostStore.rejectInvitation();
+    };
     _coGuestStore.onToast = (message) {
       if (_isLiving) _livingKey.currentState?.showCoGuestToast(message);
+    };
+    _coGuestStore.onApplicationReceived = (userID) {
+      if (!mounted || _sessionReleased || !_isLiving || !_coHostStore.state.isConnected) return;
+      _coGuestStore.rejectApplications([userID]);
     };
     final (hostName, hostAvatarURL) = _loginProfile();
     _presentationState
@@ -512,7 +526,6 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
       return;
     }
     _hasConnected = true;
-    _livingKey.currentState?.showSystemAnnouncement();
     _livingKey.currentState?.refreshAudience();
     final session = _sessionID;
     _seatStore.setSeatMode(SeatMode.apply).then((result) {
@@ -528,6 +541,10 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     final connected = _coHostStore.state.isConnected;
     if (_lastCoHostConnected == connected) return;
     _lastCoHostConnected = connected;
+    if (connected) {
+      final userIDs = _coGuestStore.state.applicants.map((user) => user.userID).toList();
+      _coGuestStore.rejectApplications(userIDs);
+    }
     _updateCoGuestPresentation();
     setState(() {});
   }
@@ -535,9 +552,11 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
   void _onCoGuestStateChanged() {
     final state = _coGuestStore.state;
     // The Store mutates one State instance; retain scalar layout inputs.
+    final wasConnected = _coGuestLayout.value.$2 > 0;
     final next = (state.layout, state.connected.length);
     if (_coGuestLayout.value == next) return;
     _coGuestLayout.value = next;
+    if (!wasConnected && next.$2 > 0) _coHostStore.rejectInvitation();
     _updateCoGuestPresentation();
   }
 
@@ -671,7 +690,6 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
                           coGuestGeometryChanges: _videoController.coGuestGeometryChanges,
                           coGuestSmallWindowRegions: _videoController.coGuestSmallWindowRegions,
                           coGuestGridRegions: _videoController.coGuestGridRegions,
-                          hasConnected: _hasConnected,
                           selectedCoGuestUserID: _videoController.selectedGuestUserID,
                           onDismissCoGuestActions: _videoController.clearSelectedGuest,
                           onShowSettings: _refreshSettings,
@@ -717,6 +735,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
 
   void _stopPreview({bool closeMicrophone = false}) {
     _previewOperationID++;
+    _frontCameraMirrorEnabled = null;
     if (_needsDeviceCleanup) {
       DeviceStore.shared.closeLocalCamera();
       if (closeMicrophone) {
@@ -749,10 +768,10 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
         if (!granted) return;
         final front = _backgroundDevices?.isFront ??
             (_didInitializePreview ? DeviceStore.shared.state.isFrontCamera.value : true);
-        if (!_didInitializePreview) {
+        if (!_didInitializePreview || _frontCameraMirrorEnabled == null) {
           _didInitializePreview = true;
           DeviceStore.shared.switchMirror(MirrorType.auto);
-          _presentationState.settings.isMirrorEnabled = true;
+          _presentationState.settings.isMirrorEnabled = front;
           _publishSettings();
         }
         await BeautyPreferences.restore(canApply: () => _validPreview(id));
@@ -777,8 +796,12 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
 
   void _switchCamera() {
     final bool isFrontCamera = !DeviceStore.shared.state.isFrontCamera.value;
-    DeviceStore.shared.switchMirror(isFrontCamera ? MirrorType.enable : MirrorType.disable);
-    DeviceStore.shared.switchCamera(isFrontCamera);
+    final bool mirrorEnabled = isFrontCamera ? (_frontCameraMirrorEnabled ?? true) : false;
+    DeviceStore.shared.switchMirror(mirrorEnabled ? MirrorType.enable : MirrorType.disable);
+    DeviceStore.shared.setCurrentCamera(DeviceInfo(
+      deviceId: isFrontCamera ? 'camera_0' : 'camera_1',
+      deviceName: isFrontCamera ? 'front_camera' : 'back_camera',
+    ));
   }
 
   void _refreshSettings() {
@@ -792,6 +815,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
     final DeviceState deviceState = DeviceStore.shared.state;
     if (!deviceState.isFrontCamera.value) return;
     final bool enabled = _isMirrorEnabled(deviceState);
+    _frontCameraMirrorEnabled = !enabled;
     DeviceStore.shared.switchMirror(enabled ? MirrorType.disable : MirrorType.enable);
     _presentationState.settings.isMirrorEnabled = !enabled;
     _publishSettings();
@@ -876,7 +900,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
   @override
   void setCaptureVolume(int volume) {
     final int value = volume.clamp(0, 100);
-    DeviceStore.shared.setCaptureVolume(value);
+    DeviceStore.shared.setMicrophoneVolume(value);
     _presentationState.settings.captureVolume = value;
     _publishSettings();
     _publishDeviceStatus();
@@ -940,7 +964,7 @@ class _PusherViewState extends State<PusherView> with WidgetsBindingObserver imp
       isMirrorEnabled: _isMirrorEnabled(deviceState),
       isFrontCamera: deviceState.isFrontCamera.value,
       isMuted: _presentationState.settings.isMuted,
-      captureVolume: deviceState.captureVolume.value,
+      captureVolume: deviceState.microphoneVolume.value,
       isBeautyEnabled: _presentationState.settings.isBeautyEnabled,
       smoothLevel: beautyState.smoothLevel.value,
       whitenessLevel: beautyState.whitenessLevel.value,
@@ -1081,7 +1105,7 @@ class PusherBackNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopScope(
         canPop: !isLiving && !isEnding && !hasTransientUI,
-        onPopInvoked: (didPop) {
+        onPopInvokedWithResult: (didPop, _) {
           if (didPop) {
             onDidPop();
           } else if (!isEnding) {

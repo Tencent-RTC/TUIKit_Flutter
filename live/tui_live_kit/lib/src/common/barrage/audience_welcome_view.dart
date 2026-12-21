@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/widgets.dart';
 
 import '../live_kit_resources.dart';
@@ -18,16 +19,117 @@ class AudienceWelcome {
   final int? level;
 }
 
-/// 横幅的命令入口。
-class AudienceWelcomeController extends ChangeNotifier {
+/// 横幅的队列、展示与当前房间入场事件订阅。
+class AudienceWelcomeController extends ChangeNotifier with WidgetsBindingObserver {
+  AudienceWelcomeController({LiveAudienceStore Function(String liveID)? audienceStoreFactory})
+      : _audienceStoreFactory = audienceStoreFactory ?? LiveAudienceStore.create;
+
+  final LiveAudienceStore Function(String liveID) _audienceStoreFactory;
   final List<AudienceWelcome> _queue = <AudienceWelcome>[];
   AudienceWelcome? _active;
   int _token = 0;
+  String _liveID = '';
+  LiveAudienceStore? _audienceStore;
+  LiveAudienceListener? _audienceListener;
+  bool Function()? _canPresent;
+  bool _isSuspended = false;
+  bool _isApplicationActive = false;
+  int _collectionID = 0;
 
   AudienceWelcome? get active => _active;
 
   /// 当前这条的播放令牌，用于让横幅在换条时重置动画。
   int get token => _token;
+
+  void bind(String liveID, {bool Function()? canPresent, bool isSuspended = false}) {
+    if (liveID.isEmpty) {
+      unbind();
+      return;
+    }
+    if (_liveID == liveID) {
+      _canPresent = canPresent;
+      setSuspended(isSuspended);
+      return;
+    }
+    unbind();
+    _liveID = liveID;
+    _canPresent = canPresent;
+    _isSuspended = isSuspended;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _isApplicationActive = lifecycle != AppLifecycleState.paused &&
+        lifecycle != AppLifecycleState.hidden &&
+        lifecycle != AppLifecycleState.detached;
+    WidgetsBinding.instance.addObserver(this);
+    _updateCollection();
+  }
+
+  void setSuspended(bool suspended) {
+    if (_liveID.isEmpty || _isSuspended == suspended) return;
+    _isSuspended = suspended;
+    _updateCollection();
+  }
+
+  void unbind() {
+    _collectionID += 1;
+    WidgetsBinding.instance.removeObserver(this);
+    final listener = _audienceListener;
+    if (listener != null) _audienceStore?.removeLiveAudienceListener(listener);
+    _audienceListener = null;
+    _audienceStore = null;
+    _liveID = '';
+    _canPresent = null;
+    _isSuspended = false;
+    _isApplicationActive = false;
+    reset();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _setApplicationActive(true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _setApplicationActive(false);
+    }
+  }
+
+  void _setApplicationActive(bool active) {
+    if (_isApplicationActive == active) return;
+    _isApplicationActive = active;
+    _updateCollection();
+  }
+
+  void _updateCollection() {
+    _collectionID += 1;
+    final listener = _audienceListener;
+    if (listener != null) _audienceStore?.removeLiveAudienceListener(listener);
+    _audienceListener = null;
+    _audienceStore = null;
+    reset();
+    if (_liveID.isEmpty || _isSuspended || !_isApplicationActive) return;
+    final store = _audienceStoreFactory(_liveID);
+    final collectionID = _collectionID;
+    final liveID = _liveID;
+    final nextListener = LiveAudienceListener(onAudienceJoined: (user) {
+      if (_collectionID != collectionID ||
+          _liveID != liveID ||
+          _isSuspended ||
+          !_isApplicationActive ||
+          user.userID.isEmpty ||
+          _canPresent?.call() == false) {
+        return;
+      }
+      enqueue(AudienceWelcome(
+        userID: user.userID,
+        userName: user.userName.isEmpty ? user.userID : user.userName,
+        level: user.level < 0 ? 0 : user.level,
+      ));
+    });
+    _audienceStore = store;
+    _audienceListener = nextListener;
+    store.addLiveAudienceListener(nextListener);
+  }
 
   void enqueue(AudienceWelcome welcome) {
     _queue.add(welcome);
@@ -57,6 +159,12 @@ class AudienceWelcomeController extends ChangeNotifier {
     _active = _queue.removeAt(0);
     _token += 1;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    unbind();
+    super.dispose();
   }
 }
 
@@ -173,8 +281,7 @@ class _AudienceWelcomeViewState extends State<AudienceWelcomeView> {
   Widget build(BuildContext context) {
     final AudienceWelcome? welcome = widget.controller.active;
     if (welcome == null) return const SizedBox.shrink();
-    final _AudienceWelcomeTier tier =
-        _AudienceWelcomeTier.fromLevel(welcome.level ?? 0);
+    final _AudienceWelcomeTier tier = _AudienceWelcomeTier.fromLevel(welcome.level ?? 0);
     return IgnorePointer(
       child: Align(
         alignment: Alignment.centerLeft,
@@ -185,8 +292,7 @@ class _AudienceWelcomeViewState extends State<AudienceWelcomeView> {
             duration: _opacityDuration,
             curve: _opacity == 0 ? Curves.easeIn : Curves.easeOut,
             child: AnimatedSlide(
-              offset:
-                  Offset(_translateX / AudienceWelcomeView.bannerSize.width, 0),
+              offset: Offset(_translateX / AudienceWelcomeView.bannerSize.width, 0),
               duration: _translateDuration,
               curve: _translateCurve,
               child: _AudienceWelcomeBanner(welcome: welcome, tier: tier),
@@ -207,12 +313,9 @@ class _AudienceWelcomeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int? level = welcome.level;
-    final String userName =
-        welcome.userName.isEmpty ? welcome.userID : welcome.userName;
-    final String action = LiveKitResources.localizedString(
-        'tuilivekit.pusher.living.audience_entered');
-    final TextStyle actionStyle = LiveTheme.textStyle(LiveTextRole.action)
-        .copyWith(color: tier.actionTextColor);
+    final String userName = welcome.userName.isEmpty ? welcome.userID : welcome.userName;
+    final String action = LiveKitResources.localizedString('tuilivekit.pusher.living.audience_entered');
+    final TextStyle actionStyle = LiveTheme.textStyle(LiveTextRole.action).copyWith(color: tier.actionTextColor);
     return Container(
       width: AudienceWelcomeView.bannerSize.width,
       height: AudienceWelcomeView.bannerSize.height,
@@ -238,9 +341,7 @@ class _AudienceWelcomeBanner extends StatelessWidget {
       ),
       foregroundDecoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        border: tier.borderWidth > 0
-            ? Border.all(color: tier.borderColor, width: tier.borderWidth)
-            : null,
+        border: tier.borderWidth > 0 ? Border.all(color: tier.borderColor, width: tier.borderWidth) : null,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 9),
       child: Row(
@@ -254,8 +355,7 @@ class _AudienceWelcomeBanner extends StatelessWidget {
               userName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: LiveTheme.textStyle(LiveTextRole.action)
-                  .copyWith(color: LiveTheme.nickname),
+              style: LiveTheme.textStyle(LiveTextRole.action).copyWith(color: LiveTheme.nickname),
             ),
           ),
           const SizedBox(width: 6),
@@ -310,11 +410,7 @@ class _AudienceWelcomeTier {
   );
 
   static const _AudienceWelcomeTier _premium = _AudienceWelcomeTier._(
-    backgroundColors: <Color>[
-      Color(0xD14F38AB),
-      Color(0xB38040B8),
-      Color(0x8A1F153B)
-    ],
+    backgroundColors: <Color>[Color(0xD14F38AB), Color(0xB38040B8), Color(0x8A1F153B)],
     backgroundStops: <double>[0, 0.58, 1],
     borderWidth: 1,
     borderColor: Color(0x33D4AEFF),
@@ -326,11 +422,7 @@ class _AudienceWelcomeTier {
   );
 
   static const _AudienceWelcomeTier _elite = _AudienceWelcomeTier._(
-    backgroundColors: <Color>[
-      Color(0xD1965C24),
-      Color(0xB887479C),
-      Color(0x8F261A45)
-    ],
+    backgroundColors: <Color>[Color(0xD1965C24), Color(0xB887479C), Color(0x8F261A45)],
     backgroundStops: <double>[0, 0.58, 1],
     borderWidth: 1,
     borderColor: Color(0x4DFFE69E),

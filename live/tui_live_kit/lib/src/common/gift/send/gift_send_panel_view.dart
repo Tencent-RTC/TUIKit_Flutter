@@ -3,7 +3,6 @@ library;
 import 'dart:async';
 
 import 'package:atomic_x_core/atomicxcore.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../live_kit_resources.dart';
@@ -31,15 +30,19 @@ class GiftSendPanelView extends StatefulWidget {
   State<GiftSendPanelView> createState() => GiftSendPanelViewState();
 }
 
-class GiftSendPanelViewState extends State<GiftSendPanelView> {
+class GiftSendPanelViewState extends State<GiftSendPanelView> with WidgetsBindingObserver {
   static const double _contentHeightAboveSafeArea = 348;
   static const double _floatingComboBottomInset = 72;
 
+  final OverlayPortalController _overlay = OverlayPortalController();
   final BottomSheetController _sheetController = BottomSheetController();
   final PageController _pageController = PageController();
   final GiftSendComboButtonController _comboController = GiftSendComboButtonController();
 
+  GlobalKey _sheetKey = GlobalKey();
   bool _visible = false;
+  bool _closing = false;
+  int _presentation = 0;
   bool _presentationReported = false;
   bool _presentationNotificationPending = false;
   double _heightAboveSafeArea = _contentHeightAboveSafeArea;
@@ -60,34 +63,70 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
 
   bool get isPresented => _visible;
 
+  bool _landscape = false;
+  bool _usesOverlay = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+      unawaited(dismiss());
+    }
+  }
+
+  bool show(String liveID, {bool landscape = false}) {
+    if (!mounted || liveID.isEmpty) return false;
+    _landscape = landscape;
+    _usesOverlay = Overlay.maybeOf(context) != null;
+    if (_usesOverlay) _overlay.show();
+    present(liveID);
+    return true;
+  }
+
   void present(String liveID, {String receiver = ''}) {
+    if (!mounted || liveID.isEmpty) return;
     _receiver = receiver;
-    _activate(liveID);
-    if (_visible) return;
-    setState(() {
-      _visible = true;
-      _presentationReported = false;
-    });
+    if (_visible && !_closing && liveID == _liveID) return;
+    _endFloatingCombo();
+    _unbind();
+    final generation = ++_presentation;
+    _sheetKey = GlobalKey();
+    _presentationNotificationPending = false;
+    _presentationReported = false;
+    _closing = false;
+    _selectedGiftID = null;
+    _comboGiftID = null;
+    _selectedCategoryIndex = 0;
+    _bind(liveID);
+    setState(() => _visible = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _syncPageOffset(animated: false);
+      if (mounted && generation == _presentation && _visible) _syncPageOffset(animated: false);
     });
   }
 
   Future<void> dismiss() async {
     _endFloatingCombo();
-    _deactivate();
+    _unbind();
+    if (!_visible && _usesOverlay) _overlay.hide();
     await _dismissSheet();
   }
 
   Future<void> _dismissSheet() async {
-    if (!_visible) return;
+    if (!_visible || _closing) return;
+    _closing = true;
+    if (_sheetKey.currentContext == null) {
+      _handleDismissed(_presentation);
+      return;
+    }
     await _sheetController.dismiss();
   }
 
-  void _activate(String liveID) {
-    if (_liveID == liveID && _giftStore != null) return;
-    _deactivate();
-    if (liveID.isEmpty) return;
+  void _bind(String liveID) {
     _liveID = liveID;
     final int activationID = _activationID;
     _updateCatalog(<GiftCategory>[], isLoading: true);
@@ -118,8 +157,9 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
     }
   }
 
-  void _deactivate() {
+  void _unbind() {
     _activationID++;
+    _pageAnimation = null;
     final VoidCallback? listener = _usableGiftsListener;
     if (listener != null) {
       _giftStore?.giftState.usableGifts.removeListener(listener);
@@ -144,8 +184,9 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
         _comboGiftID = null;
       }
     });
+    final generation = _activationID;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncPageOffset(animated: false);
+      if (mounted && generation == _activationID && _visible) _syncPageOffset(animated: false);
     });
   }
 
@@ -180,34 +221,33 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
   }
 
   void _startFloatingCombo(Gift gift) {
-    setState(() {
-      _floatingComboGift = gift;
-    });
+    final generation = _activationID;
+    setState(() => _floatingComboGift = gift);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _activationID || !identical(_floatingComboGift, gift)) return;
       _comboController.onSendOnce = () {
-        final Gift? current = _floatingComboGift;
-        if (current != null) _sendGift(current, 1);
+        if (generation == _activationID) _sendGift(gift, 1);
       };
-      _comboController.onExpired = _endFloatingCombo;
+      _comboController.onExpired = () {
+        if (mounted && generation == _activationID) unawaited(dismiss());
+      };
       _comboController.begin(gift);
     });
   }
 
   void _endFloatingCombo() {
+    if (_floatingComboGift == null) return;
     _comboController.end();
     _comboController.onSendOnce = null;
     _comboController.onExpired = null;
-    if (_floatingComboGift != null) {
-      setState(() {
-        _floatingComboGift = null;
-      });
-    }
+    setState(() => _floatingComboGift = null);
   }
 
   @override
   void dispose() {
-    _deactivate();
-    _endFloatingCombo();
+    WidgetsBinding.instance.removeObserver(this);
+    _presentation++;
+    _unbind();
     _comboController.dispose();
     _pageController.dispose();
     super.dispose();
@@ -271,6 +311,7 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
   }
 
   void _handleCellTapped(Gift gift) {
+    if (_closing) return;
     if (_comboGiftID != null) {
       setState(() {
         _comboGiftID = null;
@@ -309,14 +350,17 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
     });
   }
 
-  void _handleDismissed() {
-    if (!_visible) return;
+  void _handleDismissed(int generation) {
+    if (!mounted || !_visible || _presentation != generation) return;
+    if (_floatingComboGift == null && _giftStore != null) _unbind();
+    _closing = false;
     setState(() {
       _visible = false;
       _selectedGiftID = null;
       _comboGiftID = null;
     });
     _presentationReported = false;
+    if (_floatingComboGift == null && _usesOverlay) _overlay.hide();
     widget.onPresentationChanged?.call(false, _heightAboveSafeArea);
   }
 
@@ -325,7 +369,9 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
     if (_presentationReported && _reportedHeightAboveSafeArea == height) return;
     if (_presentationNotificationPending) return;
     _presentationNotificationPending = true;
+    final generation = _presentation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (generation != _presentation) return;
       _presentationNotificationPending = false;
       if (!mounted || !_visible) return;
       _presentationReported = true;
@@ -346,19 +392,38 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_usesOverlay) return _buildPanel(context);
+    // Portal 保留调用页面的依赖和移除时机，让面板盖住播放器根部的方向按钮。
+    return OverlayPortal(
+      controller: _overlay,
+      overlayChildBuilder: (context) => Positioned(
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: _landscape ? null : 0,
+        width: _landscape ? 360 : null,
+        child: _buildPanel(context),
+      ),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context) {
+    final generation = _presentation;
     final Gift? comboGift = _floatingComboGift;
     if (!_visible && comboGift == null) {
       return const SizedBox.shrink();
     }
     final media = MediaQuery.of(context);
     final double bottomSafe = media.padding.bottom;
-    final double preferredHeight = _contentHeightAboveSafeArea + bottomSafe;
     return LayoutBuilder(builder: (context, constraints) {
+      final double preferredHeight = _landscape ? constraints.maxHeight : _contentHeightAboveSafeArea + bottomSafe;
       final double keyboardInset = BottomSheetTheme.isEnabled(context) ? media.viewInsets.bottom : 0;
       final double sheetHeight = preferredHeight
           .clamp(0.0, (constraints.maxHeight - media.padding.top - keyboardInset).clamp(0.0, double.infinity))
           .toDouble();
-      _reportPanelHeightAfterLayout((sheetHeight - bottomSafe).clamp(0.0, double.infinity).toDouble());
+      if (_visible && !_closing) {
+        _reportPanelHeightAfterLayout((sheetHeight - bottomSafe).clamp(0.0, double.infinity).toDouble());
+      }
       final double titleHeight = (media.textScaler.scale(16) * 1.2).clamp(32.0, double.infinity).toDouble();
       final double chromeHeight = 14 + titleHeight + 10 + GiftPanelStyle.categoryHeight(context) + 10 + 20;
       // Normal screens keep the template's 348 pt panel. Short containers
@@ -381,7 +446,7 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
                   LiveKitResources.localizedString('tuilivekit.player.gift.title'),
                   maxLines: 1,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.94),
+                    color: Colors.white.withValues(alpha: 0.94),
                     fontSize: 16,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
@@ -402,9 +467,13 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
         children: <Widget>[
           if (_visible)
             BottomSheetView(
+              key: _sheetKey,
               controller: _sheetController,
               sheetHeight: sheetHeight,
-              onDismiss: _handleDismissed,
+              onWillDismiss: () {
+                if (generation == _presentation) _closing = true;
+              },
+              onDismiss: () => _handleDismissed(generation),
               child: contentHeight > sheetHeight
                   ? SingleChildScrollView(child: SizedBox(height: contentHeight, child: content))
                   : content,
@@ -443,7 +512,7 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
           child: CircularProgressIndicator(
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(
-              Colors.white.withOpacity(0.7),
+              Colors.white.withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -459,7 +528,7 @@ class GiftSendPanelViewState extends State<GiftSendPanelView> {
             ),
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 14,
             ),
           ),
@@ -660,7 +729,7 @@ class _CategoryTab extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 style: style.copyWith(
-                  color: selected ? Colors.white : Colors.white.withOpacity(0.5),
+                  color: selected ? Colors.white : Colors.white.withValues(alpha: 0.5),
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),

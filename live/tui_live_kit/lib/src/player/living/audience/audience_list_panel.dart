@@ -207,7 +207,7 @@ class _AudienceRow extends StatelessWidget {
                   '$rank',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.38),
+                    color: Colors.white.withValues(alpha: 0.38),
                     fontSize: 15,
                   ),
                 ),
@@ -229,7 +229,7 @@ class _AudienceRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   softWrap: false,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.88),
+                    color: Colors.white.withValues(alpha: 0.88),
                     fontSize: 15,
                   ),
                 ),
@@ -242,7 +242,7 @@ class _AudienceRow extends StatelessWidget {
                 child: Text(
                   '$giftCoins',
                   textAlign: TextAlign.right,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: LiveTheme.audienceGiftValue,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -258,7 +258,7 @@ class _AudienceRow extends StatelessWidget {
             bottom: 0,
             child: Container(
               height: 0.5,
-              color: Colors.white.withOpacity(0.08),
+              color: Colors.white.withValues(alpha: 0.08),
             ),
           ),
         ],

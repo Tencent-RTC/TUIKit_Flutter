@@ -8,18 +8,64 @@ import '../live_kit_resources.dart';
 import '../theme/live_text_input_view.dart';
 import '../theme/live_theme.dart';
 import '../theme/live_toast_view.dart';
+import 'barrage_ui_store.dart';
 import 'emoji/barrage_emoji_converter.dart';
 import 'emoji/barrage_emoji_panel_view.dart';
 
 enum BarrageInputMode { keyboard, emoji }
 
+class BarrageInputController extends ValueNotifier<BarrageInputMode?> {
+  BarrageInputController(this.store, {required this.checkBanOnOpen, required this.landscape}) : super(null);
+
+  final BarrageUIStore store;
+  final bool checkBanOnOpen;
+  final bool landscape;
+  final barTopInset = ValueNotifier<double?>(null);
+  bool get isPresented => value != null;
+
+  bool show({BarrageInputMode mode = BarrageInputMode.keyboard}) {
+    if (checkBanOnOpen && store.isSelfMessageBanned()) {
+      store.onSendError?.call(BarrageUIStore.sendErrorMessage(10017));
+      return false;
+    }
+    value = mode;
+    return true;
+  }
+
+  void dismiss() {
+    value = null;
+    barTopInset.value = null;
+  }
+
+  @override
+  void dispose() {
+    barTopInset.dispose();
+    super.dispose();
+  }
+}
+
 class BarrageInputView extends StatefulWidget {
+  static Widget bound(BarrageInputController controller) => ValueListenableBuilder<BarrageInputMode?>(
+        key: ObjectKey(controller),
+        valueListenable: controller,
+        builder: (context, mode, _) => BarrageInputView(
+          isPresented: mode != null,
+          initialInputMode: mode ?? BarrageInputMode.keyboard,
+          alignInputBarToTop: controller.landscape,
+          onDismiss: controller.dismiss,
+          onSend: controller.store.sendComment,
+          barTopInset: controller.barTopInset,
+        ),
+      );
+
   const BarrageInputView({
     super.key,
     required this.onDismiss,
     this.onSend,
     this.isPresented = true,
     this.initialInputMode = BarrageInputMode.keyboard,
+    this.alignInputBarToTop = false,
+    this.barTopInset,
     this.onInputBarHeightChanged,
     this.onInputBarBottomChanged,
   });
@@ -31,6 +77,11 @@ class BarrageInputView extends StatefulWidget {
 
   final bool isPresented;
   final BarrageInputMode initialInputMode;
+
+  /// Anchors the composer at the top of its host instead of following the IME inset.
+  /// The host width is unchanged; only the vertical anchor moves.
+  final bool alignInputBarToTop;
+  final ValueNotifier<double?>? barTopInset;
   final ValueChanged<double>? onInputBarHeightChanged;
   final ValueChanged<double>? onInputBarBottomChanged;
   final VoidCallback onDismiss;
@@ -47,6 +98,7 @@ class _BarrageInputViewState extends State<BarrageInputView> {
   final LiveToastController _toast = LiveToastController();
   BarrageInputMode _inputMode = BarrageInputMode.keyboard;
   double _placeholderOpacity = 0;
+  int _presentation = 0;
   bool _geometryReportScheduled = false;
   double? _lastReportedHeight;
   double? _lastReportedBottom;
@@ -89,8 +141,13 @@ class _BarrageInputViewState extends State<BarrageInputView> {
       return;
     }
     if (_isAwaitingKeyboard) return;
+    final generation = _presentation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.isPresented && _inputMode == BarrageInputMode.keyboard && !_isAwaitingKeyboard) {
+      if (mounted &&
+          generation == _presentation &&
+          widget.isPresented &&
+          _inputMode == BarrageInputMode.keyboard &&
+          !_isAwaitingKeyboard) {
         _dismiss();
       }
     });
@@ -113,6 +170,10 @@ class _BarrageInputViewState extends State<BarrageInputView> {
   @override
   void didUpdateWidget(BarrageInputView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isPresented != widget.isPresented) {
+      _presentation++;
+      _geometryReportScheduled = false;
+    }
     if (!oldWidget.isPresented && widget.isPresented) {
       _dismissNotified = false;
       _lastReportedBottom = null;
@@ -144,8 +205,11 @@ class _BarrageInputViewState extends State<BarrageInputView> {
     if (_inputMode == BarrageInputMode.keyboard) {
       _placeholderOpacity = 0;
       _isAwaitingKeyboard = true;
+      final generation = _presentation;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !widget.isPresented || _inputMode != BarrageInputMode.keyboard) return;
+        if (!mounted || generation != _presentation || !widget.isPresented || _inputMode != BarrageInputMode.keyboard) {
+          return;
+        }
         setState(() => _placeholderOpacity = 1);
         _focusNode.requestFocus();
       });
@@ -291,7 +355,8 @@ class _BarrageInputViewState extends State<BarrageInputView> {
       final maximumBottom = math.max(0.0, constraints.maxHeight - inputBarHeight);
       final panelHeight = math.min(_panelHeight(context), maximumBottom);
       final inputBarBottom = math.min(_inputBarBottom(context), maximumBottom);
-      _resolvedInputBarBottom = inputBarBottom;
+      _resolvedInputBarBottom =
+          widget.alignInputBarToTop ? math.max(0.0, constraints.maxHeight - inputBarHeight) : inputBarBottom;
       _scheduleGeometryReport();
       return Offstage(
         offstage: !widget.isPresented,
@@ -315,7 +380,8 @@ class _BarrageInputViewState extends State<BarrageInputView> {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 0,
+                top: widget.alignInputBarToTop ? inputBarHeight : null,
+                bottom: widget.alignInputBarToTop ? null : 0,
                 height: panelHeight,
                 child: Stack(
                   fit: StackFit.expand,
@@ -346,7 +412,8 @@ class _BarrageInputViewState extends State<BarrageInputView> {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: inputBarBottom,
+                top: widget.alignInputBarToTop ? 0 : null,
+                bottom: widget.alignInputBarToTop ? null : inputBarBottom,
                 child: NotificationListener<SizeChangedLayoutNotification>(
                   onNotification: (_) {
                     _scheduleGeometryReport();
@@ -438,9 +505,10 @@ class _BarrageInputViewState extends State<BarrageInputView> {
   void _scheduleGeometryReport() {
     if (_geometryReportScheduled) return;
     _geometryReportScheduled = true;
+    final generation = _presentation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _presentation) return;
       _geometryReportScheduled = false;
-      if (!mounted) return;
       final height = _inputBarKey.currentContext?.size?.height;
       if (height != null && height != _lastReportedHeight) {
         _lastReportedHeight = height;
@@ -448,6 +516,7 @@ class _BarrageInputViewState extends State<BarrageInputView> {
         widget.onInputBarHeightChanged?.call(height);
       }
       final bottom = _resolvedInputBarBottom;
+      if (widget.isPresented && height != null) widget.barTopInset?.value = bottom + height;
       if (bottom != _lastReportedBottom) {
         _lastReportedBottom = bottom;
         widget.onInputBarBottomChanged?.call(bottom);

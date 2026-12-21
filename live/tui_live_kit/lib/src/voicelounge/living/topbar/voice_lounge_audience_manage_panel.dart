@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
-import '../../../player/living/follow_service.dart';
+import '../../../common/follow_service.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../voice_lounge_session.dart';
 

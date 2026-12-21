@@ -12,7 +12,8 @@ import 'voice_lounge_session.dart';
 class VoiceLoungeView extends StatefulWidget {
   const VoiceLoungeView({
     super.key,
-    required this.mode,
+    required this.liveID,
+    required this.role,
     this.onClose,
     this.onSwitchLive,
     this.onError,
@@ -21,7 +22,8 @@ class VoiceLoungeView extends StatefulWidget {
     this.session,
   });
 
-  final VoiceLoungeMode mode;
+  final String liveID;
+  final VoiceLoungeRole role;
   final VoidCallback? onClose;
   final void Function(String liveID)? onSwitchLive;
   final void Function(String message)? onError;
@@ -44,12 +46,13 @@ class _VoiceLoungeViewState extends State<VoiceLoungeView> {
     super.initState();
     _session = widget.session ??
         VoiceLoungeSession(
-          mode: widget.mode,
+          liveID: widget.liveID,
+          role: widget.role,
           onClose: widget.onClose,
           onSwitchLive: widget.onSwitchLive,
           onError: widget.onError,
         );
-    if (!widget.mode.isCreate) {
+    if (widget.role != VoiceLoungeRole.host) {
       _session.start();
       _hasStarted = true;
     }
@@ -88,7 +91,9 @@ class _VoiceLoungeViewState extends State<VoiceLoungeView> {
       child: ListenableBuilder(
         listenable: _session,
         builder: (BuildContext context, Widget? child) {
-          if (!_hasStarted && widget.mode.isCreate && _session.stage != VoiceLoungeStage.prepare) {
+          if (!_hasStarted &&
+              widget.role == VoiceLoungeRole.host &&
+              _session.stage != VoiceLoungeStage.prepare) {
             _hasStarted = true;
           }
           _syncToast();

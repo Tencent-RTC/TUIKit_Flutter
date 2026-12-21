@@ -33,45 +33,25 @@ void main() {
   VoiceLoungeSession makeSession(
       {bool isCreate = true, String liveID = 'voice_42'}) {
     return VoiceLoungeSession(
-      mode: isCreate
-          ? VoiceLoungeMode.create(liveID)
-          : VoiceLoungeMode.join(liveID),
+      liveID: liveID,
+      role: isCreate ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
       lounge: lounge,
       stores: stores,
       identity: const FakeIdentity(),
     );
   }
 
-  group('seat application intent signaling matches Native vl_seat_apply', () {
-    test('audience announces the requested seat after a successful application',
-        () async {
+  group('seat application intent uses CoGuestStore', () {
+    test('audience retains the requested seat after a successful application', () async {
       final VoiceLoungeSession session = makeSession(isCreate: false);
       session.start();
       lounge.emitConnected();
       final bool applied = await session.applyForSeat(3);
       expect(applied, isTrue);
-      expect(stores.barrageStore.customMessages,
-          <(String, String)>[('vl_seat_apply', '{"seat":3}')]);
-      session.dispose();
-    });
-
-    test(
-        'host maps custom vl_seat_apply onto the applicant seat preview and prunes by applicants',
-        () {
-      final VoiceLoungeSession session = makeSession();
-      session.start();
-      lounge.emitConnected();
-      stores.barrageStore.emitCustom(Barrage(
-          businessID: 'vl_seat_apply',
-          data: '{"seat":4}',
-          sender: LiveUserInfo(userID: 'bob', userName: 'Bob')));
-      expect(session.applicantSeatIndices, <String, int>{'bob': 4});
-      stores.coGuestStore.coGuestState.applicants.value = <LiveUserInfo>[];
-      stores.barrageStore.emitCustom(Barrage(
-          businessID: 'vl_seat_apply',
-          data: '{"seat":-1}',
-          sender: LiveUserInfo(userID: 'carol', userName: 'Carol')));
-      expect(session.applicantSeatIndices, <String, int>{});
+      expect(session.requestedSeatIndex, 3);
+      expect(stores.coGuestStore.calls, <String>['apply:3:60']);
+      expect(stores.coGuestStore.lastExtraInfo, '{"mediaType":"audio"}');
+      expect(stores.barrageStore.customMessages, isEmpty);
       session.dispose();
     });
   });

@@ -30,13 +30,12 @@ class _VoiceLoungeSeatLayoutPanelState extends State<VoiceLoungeSeatLayoutPanel>
     if (_loaded) return;
     _loaded = true;
     final VoiceLoungeSession session = VoiceLoungeScope.of(context);
-    _saveAsDefault = session.stage == VoiceLoungeStage.prepare;
     unawaited(_loadDefault(session));
   }
 
   Future<void> _loadDefault(VoiceLoungeSession session) async {
     final VoiceLoungeSeatLayout? saved = await VoiceLoungePreferences.loadDefaultLayout(session.identity);
-    if (mounted && saved != null) setState(() => _saveAsDefault = true);
+    if (mounted) setState(() => _saveAsDefault = saved != null);
   }
 
   Future<void> _commit(VoiceLoungeSeatLayout selected) async {

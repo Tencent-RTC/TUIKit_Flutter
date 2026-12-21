@@ -1,21 +1,29 @@
-/// 普通礼物胶囊：最多两条独立通道，合并键固定为 `senderID + giftID`。
-/// 同一送礼人连送同一礼物时在原槽位累加件数，槽位满则排队等待。
+/// 普通礼物胶囊：最多两条独立通道，合并键为 `senderID + receiverID + giftID`。
+/// 同一送礼人向同一可见接收人连送同一礼物时在原槽位累加件数，槽位满则排队等待。
 library;
 
-import '../../theme/live_theme.dart';
+import '../theme/live_theme.dart';
 import 'dart:async';
 
+import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../live_image_loader.dart';
-import '../../live_kit_resources.dart';
-import 'gift_display_view.dart';
+import '../live_image_loader.dart';
+import '../live_kit_resources.dart';
+import '../gift/display/gift_display_view.dart';
 
-/// 视图层只读取本控制器的槽位快照，不自行编排队列。
-class GiftNoticeController extends ChangeNotifier {
+/// 视图层只读取本控制器的槽位快照；订阅、门禁和队列均在这里闭环。
+class GiftNoticeController extends ChangeNotifier with WidgetsBindingObserver {
+  GiftNoticeController({GiftStore Function(String liveID)? giftStoreFactory})
+      : _giftStoreFactory = giftStoreFactory ?? GiftStore.create;
+
+  final GiftStore Function(String liveID) _giftStoreFactory;
   static const int maximumChannelCount = 2;
   static const double itemHeight = 44;
   static const double channelSpacing = 4;
+  static const double maximumHeight = maximumChannelCount * itemHeight + (maximumChannelCount - 1) * channelSpacing;
+  double get contentHeight =>
+      _activeEntries.isEmpty ? 0 : _activeEntries.length * itemHeight + (_activeEntries.length - 1) * channelSpacing;
   static const Duration holdDuration = Duration(seconds: 2);
   static const Duration enterDuration = Duration(milliseconds: 520);
   static const Duration exitDuration = Duration(milliseconds: 320);
@@ -23,14 +31,147 @@ class GiftNoticeController extends ChangeNotifier {
 
   final List<GiftNoticeSlot> _activeEntries = <GiftNoticeSlot>[];
   final List<_PendingNotice> _queue = <_PendingNotice>[];
+  bool showsAvatarBorder = true;
+  bool Function(String giftName)? giftNameFilter;
+  String _liveID = '';
+  String _hostUserID = '';
+  bool _usesGiftReceiverEvents = false;
+  GiftStore? _giftStore;
+  GiftListener? _listener;
+  bool _isSuspended = false;
+  bool _isApplicationActive = false;
+  int _collectionID = 0;
 
   /// reset 之后忽略上一轮的延时回调。
   int _generation = 0;
   bool _disposed = false;
 
   /// 当前占用的槽位，按加入顺序排列。
-  List<GiftNoticeSlot> get activeEntries =>
-      List<GiftNoticeSlot>.unmodifiable(_activeEntries);
+  List<GiftNoticeSlot> get activeEntries => List<GiftNoticeSlot>.unmodifiable(_activeEntries);
+
+  void bind({
+    required String liveID,
+    required String hostUserID,
+    required bool usesGiftReceiverEvents,
+    bool isSuspended = false,
+  }) {
+    if (_disposed) return;
+    if (liveID.isEmpty) {
+      unbind();
+      return;
+    }
+    if (_liveID == liveID && _usesGiftReceiverEvents == usesGiftReceiverEvents) {
+      _hostUserID = hostUserID;
+      setSuspended(isSuspended);
+      return;
+    }
+    unbind();
+    _liveID = liveID;
+    _hostUserID = hostUserID;
+    _usesGiftReceiverEvents = usesGiftReceiverEvents;
+    _isSuspended = isSuspended;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _isApplicationActive = lifecycle != AppLifecycleState.paused &&
+        lifecycle != AppLifecycleState.hidden &&
+        lifecycle != AppLifecycleState.detached;
+    WidgetsBinding.instance.addObserver(this);
+    _updateCollection();
+  }
+
+  void setSuspended(bool suspended) {
+    if (_disposed || _liveID.isEmpty || _isSuspended == suspended) return;
+    _isSuspended = suspended;
+    _updateCollection();
+  }
+
+  void unbind() {
+    if (_disposed) return;
+    _collectionID += 1;
+    WidgetsBinding.instance.removeObserver(this);
+    final listener = _listener;
+    if (listener != null) _giftStore?.removeGiftListener(listener);
+    _listener = null;
+    _giftStore = null;
+    _liveID = '';
+    _hostUserID = '';
+    _usesGiftReceiverEvents = false;
+    _isSuspended = false;
+    _isApplicationActive = false;
+    reset();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _setApplicationActive(true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _setApplicationActive(false);
+    }
+  }
+
+  void _setApplicationActive(bool active) {
+    if (_isApplicationActive == active) return;
+    _isApplicationActive = active;
+    _updateCollection();
+  }
+
+  void _updateCollection() {
+    _collectionID += 1;
+    final listener = _listener;
+    if (listener != null) _giftStore?.removeGiftListener(listener);
+    _listener = null;
+    _giftStore = null;
+    reset();
+    if (_disposed || _liveID.isEmpty || _isSuspended || !_isApplicationActive) return;
+    final store = _giftStoreFactory(_liveID);
+    store.setLanguage(LiveKitResources.giftLanguageCode);
+    final collectionID = _collectionID;
+    final nextListener = GiftListener(
+      onReceiveGift: (eventLiveID, gift, count, sender) {
+        if (_usesGiftReceiverEvents || collectionID != _collectionID) return;
+        _receive(eventLiveID, gift, count, sender, null);
+      },
+      onReceiveGiftWithReceiver: (eventLiveID, gift, count, sender, receiver) {
+        if (!_usesGiftReceiverEvents || collectionID != _collectionID) return;
+        _receive(eventLiveID, gift, count, sender, _receiverIfNotHost(receiver));
+      },
+    );
+    _giftStore = store;
+    _listener = nextListener;
+    store.addGiftListener(nextListener);
+  }
+
+  LiveUserInfo? _receiverIfNotHost(LiveUserInfo? receiver) {
+    if (_hostUserID.isEmpty || receiver == null || receiver.userID.isEmpty || receiver.userID == _hostUserID) {
+      return null;
+    }
+    return receiver;
+  }
+
+  void _receive(
+    String eventLiveID,
+    Gift gift,
+    int count,
+    LiveUserInfo sender,
+    LiveUserInfo? receiver,
+  ) {
+    if (eventLiveID != _liveID || count <= 0 || giftNameFilter?.call(gift.name) == false) return;
+    enqueue(GiftDisplayItem(
+      giftID: gift.giftID,
+      name: gift.name,
+      iconURL: gift.iconURL,
+      resourceURL: gift.resourceURL,
+      coins: gift.coins,
+      count: count,
+      senderID: sender.userID,
+      senderName: sender.userName,
+      senderAvatarURL: sender.avatarURL,
+      receiverID: receiver?.userID ?? '',
+      receiverName: receiver?.userName ?? '',
+    ));
+  }
 
   void enqueue(GiftDisplayItem gift) {
     if (_disposed || gift.count <= 0) {
@@ -92,6 +233,7 @@ class GiftNoticeController extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposed) return;
+    unbind();
     _disposed = true;
     _generation += 1;
     for (final GiftNoticeSlot entry in _activeEntries) {
@@ -202,8 +344,26 @@ class _PendingNotice {
   int count;
 }
 
-class GiftNoticeView extends StatelessWidget {
-  const GiftNoticeView({super.key, required this.controller});
+class BarrageGiftNoticeView extends StatelessWidget {
+  const BarrageGiftNoticeView({super.key, required this.controller});
+
+  static Widget positioned(GiftNoticeController controller,
+      {required double bottom, double availableHeight = GiftNoticeController.maximumHeight}) {
+    const height = GiftNoticeController.maximumHeight;
+    return Positioned(
+        left: 12,
+        right: 12,
+        bottom: bottom,
+        height: availableHeight.clamp(0.0, height),
+        child: IgnorePointer(
+            child: ClipRect(
+                child: OverflowBox(
+                    alignment: Alignment.bottomLeft,
+                    minHeight: height,
+                    maxHeight: height,
+                    child: Align(
+                        alignment: Alignment.bottomLeft, child: BarrageGiftNoticeView(controller: controller))))));
+  }
 
   final GiftNoticeController controller;
 
@@ -222,13 +382,13 @@ class GiftNoticeView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int index = 0; index < entries.length; index++) ...<Widget>[
-              if (index > 0)
-                const SizedBox(height: GiftNoticeController.channelSpacing),
+              if (index > 0) const SizedBox(height: GiftNoticeController.channelSpacing),
               SizedBox(
                 height: GiftNoticeController.itemHeight,
                 child: _GiftNoticeItemView(
                   key: ObjectKey(entries[index]),
                   slot: entries[index],
+                  showsAvatarBorder: controller.showsAvatarBorder,
                 ),
               ),
             ],
@@ -240,16 +400,16 @@ class GiftNoticeView extends StatelessWidget {
 }
 
 class _GiftNoticeItemView extends StatefulWidget {
-  const _GiftNoticeItemView({super.key, required this.slot});
+  const _GiftNoticeItemView({super.key, required this.slot, required this.showsAvatarBorder});
 
   final GiftNoticeSlot slot;
+  final bool showsAvatarBorder;
 
   @override
   State<_GiftNoticeItemView> createState() => _GiftNoticeItemViewState();
 }
 
-class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
-    with SingleTickerProviderStateMixin {
+class _GiftNoticeItemViewState extends State<_GiftNoticeItemView> with SingleTickerProviderStateMixin {
   static const double _slideInFraction = -1.2;
 
   static const double _slideOutOffset = -24;
@@ -339,8 +499,7 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
 
   Widget _buildContent() {
     final GiftDisplayItem gift = widget.slot.gift;
-    final String senderName =
-        gift.senderName.isEmpty ? gift.senderID : gift.senderName;
+    final String senderName = gift.senderName.isEmpty ? gift.senderID : gift.senderName;
 
     return LayoutBuilder(builder: (context, constraints) {
       final capsuleWidth = (constraints.maxWidth - 56).clamp(0.0, 178.0);
@@ -362,9 +521,7 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
             ),
           ),
           const SizedBox(width: 2),
-          Flexible(
-              child: Transform.translate(
-                  offset: const Offset(0, 1), child: _buildCountLabel())),
+          Flexible(child: Transform.translate(offset: const Offset(0, 1), child: _buildCountLabel())),
         ],
       );
     });
@@ -407,15 +564,14 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: _GiftNoticeStyle.avatarBorderAndDetail),
+            border: widget.showsAvatarBorder ? Border.all(color: _GiftNoticeStyle.avatarBorderAndDetail) : null,
           ),
           child: provider == null
               ? fallback
               : Image(
                   image: provider,
                   fit: BoxFit.cover,
-                  frameBuilder: (context, child, frame, synchronous) =>
-                      frame != null || synchronous ? child : fallback,
+                  frameBuilder: (context, child, frame, synchronous) => frame != null || synchronous ? child : fallback,
                   errorBuilder: (context, error, stack) => fallback,
                 ),
         ),
@@ -454,8 +610,7 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
             ).replaceFirst('%@', gift.name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                color: _GiftNoticeStyle.avatarBorderAndDetail, fontSize: 9),
+            style: const TextStyle(color: _GiftNoticeStyle.avatarBorderAndDetail, fontSize: 9),
           ),
         ),
       ],
@@ -464,16 +619,14 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
 
   Widget _buildGiftImage(GiftDisplayItem gift) {
     final ImageProvider? provider = LiveImageLoader.provider(gift.iconURL);
-    const fallback = SizedBox(
-        width: 37, height: 37, child: Center(child: _GiftFallbackView()));
+    const fallback = SizedBox(width: 37, height: 37, child: Center(child: _GiftFallbackView()));
     if (provider == null) return fallback;
     return Image(
       image: provider,
       width: 37,
       height: 37,
       fit: BoxFit.contain,
-      frameBuilder: (context, child, frame, synchronous) =>
-          frame != null || synchronous ? child : fallback,
+      frameBuilder: (context, child, frame, synchronous) => frame != null || synchronous ? child : fallback,
       errorBuilder: (_, __, ___) => fallback,
     );
   }
@@ -484,9 +637,7 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
       builder: (BuildContext context, Widget? child) {
         // 前 45% 放大到 1.24 并转为高亮蓝，后 55% 回落。
         final double t = _bumpController.value;
-        final double scale = t <= 0.45
-            ? 1 + 0.24 * (t / 0.45)
-            : 1.24 - 0.24 * ((t - 0.45) / 0.55);
+        final double scale = t <= 0.45 ? 1 + 0.24 * (t / 0.45) : 1.24 - 0.24 * ((t - 0.45) / 0.55);
         final Color color = t <= 0.45
             ? Color.lerp(
                 const Color(0xFFFFFFFF),
@@ -501,8 +652,7 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
         return LayoutBuilder(builder: (context, constraints) {
           final text = '${widget.slot.count}';
           final style = TextStyle(
-            color:
-                _bumpController.isAnimating ? color : const Color(0xFFFFFFFF),
+            color: _bumpController.isAnimating ? color : const Color(0xFFFFFFFF),
             fontSize: 26,
             fontWeight: FontWeight.w800,
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -515,28 +665,22 @@ class _GiftNoticeItemViewState extends State<_GiftNoticeItemView>
             ],
           );
           final painter = TextPainter(
-            text: TextSpan(
-                text: text,
-                style: DefaultTextStyle.of(context).style.merge(style)),
+            text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
             maxLines: 1,
           )..layout();
-          final fontScale = painter.width > constraints.maxWidth
-              ? (constraints.maxWidth / painter.width).clamp(0.6, 1.0)
-              : 1.0;
+          final fontScale =
+              painter.width > constraints.maxWidth ? (constraints.maxWidth / painter.width).clamp(0.6, 1.0) : 1.0;
           painter.dispose();
           // UILabel adjustsFontSizeToFitWidth stops at minimumScaleFactor .6;
           // an unrestricted FittedBox would make large counts illegibly small.
           return ConstrainedBox(
-            constraints:
-                BoxConstraints(minWidth: constraints.maxWidth.clamp(0.0, 28.0)),
+            constraints: BoxConstraints(minWidth: constraints.maxWidth.clamp(0.0, 28.0)),
             child: Transform.scale(
               scale: _bumpController.isAnimating ? scale : 1,
               child: Text(text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.copyWith(fontSize: 26 * fontScale)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: style.copyWith(fontSize: 26 * fontScale)),
             ),
           );
         });

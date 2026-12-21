@@ -6,16 +6,19 @@ import 'package:tencent_live_uikit/src/common/gift/display/gift_display_view.dar
 import 'package:tencent_live_uikit/src/common/gift/display/playback/gift_resource_loader.dart';
 import 'package:tencent_live_uikit/src/common/gift/display/gift_animation_view.dart';
 import 'package:tencent_live_uikit/src/common/gift/display/playback/gift_player.dart';
-import 'package:tencent_live_uikit/src/common/gift/display/gift_notice_view.dart';
 
 class GiftSDK implements GiftStore {
   final listeners = <GiftListener>[];
+
   @override
   void addGiftListener(GiftListener listener) => listeners.add(listener);
+
   @override
   void removeGiftListener(GiftListener listener) => listeners.remove(listener);
+
   @override
   void setLanguage(String language) {}
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -37,11 +40,12 @@ class _OverlayLoader extends GiftResourceLoader {
   }
 }
 
-GiftDisplayItem _localGift(int count, {String senderID = 'u'}) => GiftDisplayItem(
+GiftDisplayItem _localGift(int count, {String senderID = 'u', String resourceURL = 'https://example.com/rose.svga'}) =>
+    GiftDisplayItem(
       giftID: 'g',
       name: 'Rose',
       iconURL: '',
-      resourceURL: 'https://example.com/rose.svga',
+      resourceURL: resourceURL,
       coins: 1,
       count: count,
       senderID: senderID,
@@ -49,10 +53,9 @@ GiftDisplayItem _localGift(int count, {String senderID = 'u'}) => GiftDisplayIte
       senderAvatarURL: '',
     );
 
-void _receive(GiftSDK sdk, int count, {String senderID = 'u', String room = 'r'}) {
-  // Exercise the callback registered by the current SDK adapter.
+void _receive(GiftSDK sdk, int count, {String senderID = 'u', String room = 'r', GiftListener? listener}) {
   // ignore: deprecated_member_use
-  sdk.listeners.single.onReceiveGift!(
+  (listener ?? sdk.listeners.single).onReceiveGift!(
     room,
     Gift(giftID: 'g', name: 'Rose', resourceURL: 'https://example.com/rose.svga'),
     count,
@@ -70,7 +73,80 @@ Future<void> _dispose(WidgetTester tester, GiftDisplayController controller) asy
 }
 
 void main() {
-  testWidgets('mounting in any background state keeps gift presentation suspended', (tester) async {
+  tearDown(() => GiftDisplayConfig.isLandscapeGiftAnimationEnabled = false);
+
+  testWidgets('disabled landscape suppresses effects and portrait accepts only new gifts', (tester) async {
+    final sdk = GiftSDK();
+    final effects = _EffectProbe();
+    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
+    controller.setLandscapeMode(true);
+    await _mount(tester, controller);
+    expect(sdk.listeners, isEmpty);
+    controller.show(_localGift(1, resourceURL: 'https://example.com/rose.mp4'));
+    expect(effects.enqueued, isEmpty);
+    controller.setLandscapeMode(false);
+    expect(sdk.listeners, hasLength(1));
+    controller.show(_localGift(1));
+    controller.show(_localGift(1, resourceURL: ''));
+    expect(effects.enqueued, ['https://example.com/rose.svga']);
+    await _dispose(tester, controller);
+  });
+
+  testWidgets('landscape configuration gates svga or mp4 without replay', (tester) async {
+    GiftDisplayConfig.isLandscapeGiftAnimationEnabled = true;
+    final sdk = GiftSDK();
+    final effects = _EffectProbe();
+    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
+    controller.setLandscapeMode(true);
+    await _mount(tester, controller);
+    controller.show(_localGift(1));
+    controller.show(_localGift(1, resourceURL: 'https://example.com/rose.mp4'));
+    expect(effects.enqueued, ['https://example.com/rose.svga', 'https://example.com/rose.mp4']);
+    final listener = sdk.listeners.single;
+    GiftDisplayConfig.isLandscapeGiftAnimationEnabled = false;
+    expect(sdk.listeners, isEmpty);
+    _receive(sdk, 1, listener: listener);
+    expect(effects.enqueued.length, 2);
+    GiftDisplayConfig.isLandscapeGiftAnimationEnabled = true;
+    expect(sdk.listeners, hasLength(1));
+    expect(effects.enqueued.length, 2);
+    _receive(sdk, 1);
+    expect(effects.enqueued.length, 3);
+    await _dispose(tester, controller);
+  });
+
+  testWidgets('entering disabled landscape stops the current gift and clears queued effects', (tester) async {
+    final loader = _OverlayLoader();
+    final player = GiftPlayer(
+      loader: loader,
+      decodeSVGA: (_) async => MovieEntity(
+        params: MovieParams(viewBoxWidth: 100, viewBoxHeight: 200, fps: 30, frames: 60),
+      ),
+    );
+    final controller = GiftDisplayController(liveID: '', animationController: GiftAnimationController(player: player));
+    await _mount(tester, controller);
+    controller.show(_localGift(1));
+    controller.show(_localGift(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(player.currentLocalPath, '/overlay.svga');
+    final loads = loader.loads;
+    controller.setLandscapeMode(true);
+    await tester.pump();
+    expect(player.currentLocalPath, isNull);
+    expect(find.byType(SVGAImage), findsNothing);
+    GiftDisplayConfig.isLandscapeGiftAnimationEnabled = true;
+    await tester.pump();
+    expect(player.currentLocalPath, isNull);
+    expect(loader.loads, loads);
+    controller.show(_localGift(1));
+    await tester.pump();
+    await tester.pump();
+    expect(player.currentLocalPath, '/overlay.svga');
+    await _dispose(tester, controller);
+  });
+
+  testWidgets('mounting in any background state drops gifts until resume', (tester) async {
     addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     for (final lifecycle in [
       AppLifecycleState.paused,
@@ -82,205 +158,83 @@ void main() {
       final effects = _EffectProbe();
       final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
       await _mount(tester, controller);
-      // 后台停止常规帧；强制测试帧挂载 State，保持真实后台初始值不变。
       tester.binding.scheduleForcedFrame();
       await tester.pump();
-      _receive(sdk, 1);
-      expect(controller.notice.activeEntries, isEmpty);
+      expect(sdk.listeners, isEmpty);
       expect(effects.enqueued, isEmpty);
-      final hiddenSend = controller.reserveLocalGift(_localGift(1))!;
-      controller.confirmLocalGift(hiddenSend);
-      _receive(sdk, 1);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final listener = sdk.listeners.single;
       _receive(sdk, 1);
-      expect(controller.notice.activeEntries.single.count, 1);
+      expect(effects.enqueued.length, 1);
       tester.binding.handleAppLifecycleStateChanged(lifecycle);
-      expect(controller.notice.activeEntries, isEmpty);
-      _receive(sdk, 1);
+      expect(sdk.listeners, isEmpty);
+      _receive(sdk, 1, listener: listener);
       expect(effects.enqueued.length, 1);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _dispose(tester, controller);
     }
   });
 
-  testWidgets('capsules follow message and welcome anchors above the safe area', (tester) async {
-    final controller = GiftDisplayController(liveID: '', animationController: _EffectProbe());
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    for (final sample in <(Size, double)>[
-      (const Size(320, 568), 0),
-      (const Size(375, 844), 34),
-      (const Size(430, 932), 24),
-    ]) {
-      tester.view.physicalSize = sample.$1;
-      await tester.pumpWidget(MaterialApp(
-        home: MediaQuery(
-          data: MediaQueryData(padding: EdgeInsets.only(bottom: sample.$2)),
-          child: GiftDisplayView(controller: controller, noticeBottom: sample.$2 + 86 + 60 + 32),
-        ),
-      ));
-      controller.resetPresentation();
-      controller.show(_localGift(1));
-      controller.show(_localGift(1, senderID: 'another'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 520));
-      final rect = tester.getRect(find.byType(GiftNoticeView));
-      expect(rect.left, 12);
-      expect(rect.width, sample.$1.width - 24);
-      expect(rect.height, 44 * 2 + 4);
-      expect(rect.bottom, sample.$1.height - sample.$2 - 86 - 60 - 32);
-      expect(tester.getRect(find.byType(GiftAnimationView)), Offset.zero & sample.$1);
-      expect(tester.takeException(), isNull);
-    }
-    await _dispose(tester, controller);
-  });
-
   testWidgets('subscription follows overlay mounting and drops late events', (tester) async {
     final sdk = GiftSDK();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk);
+    final effects = _EffectProbe();
+    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
     expect(sdk.listeners, isEmpty);
-    await tester.pumpWidget(MaterialApp(home: GiftDisplayView(controller: controller)));
+    await _mount(tester, controller);
     final listener = sdk.listeners.single;
-    final gift = Gift(giftID: 'g', name: 'Rose');
-    final user = LiveUserInfo(userID: 'u');
-    listener.onReceiveGift!('r', gift, 1, user);
-    await tester.pump();
-    expect(controller.notice.activeEntries.single.count, 1);
+    _receive(sdk, 1);
+    expect(effects.enqueued.length, 1);
     controller.setSuspended(true);
-    listener.onReceiveGift!('r', gift, 5, user);
-    expect(controller.notice.activeEntries, isEmpty);
+    expect(sdk.listeners, isEmpty);
+    _receive(sdk, 5, listener: listener);
+    expect(effects.enqueued.length, 1);
     await tester.pumpWidget(const SizedBox());
     expect(sdk.listeners, isEmpty);
-    expect(controller.notice.activeEntries, isEmpty);
-    listener.onReceiveGift!('r', gift, 3, user);
-    expect(controller.notice.activeEntries, isEmpty);
+    // ignore: deprecated_member_use
+    listener.onReceiveGift!('r', Gift(giftID: 'g', resourceURL: 'r'), 3, LiveUserInfo(userID: 'u'));
+    expect(effects.enqueued.length, 1);
     controller.dispose();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('confirmed reservations survive broadcasts delayed over ten seconds', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(3))!;
-    controller.confirmLocalGift(id);
-    expect(effects.enqueued.length, 1);
-    await tester.pump(const Duration(seconds: 11));
-    await tester.pump(const Duration(milliseconds: 320));
-    expect(controller.notice.activeEntries, isEmpty);
+  testWidgets('video and voice scenes each consume only their selected gift event', (tester) async {
+    final videoSDK = GiftSDK();
+    final videoEffects = _EffectProbe();
+    final video = GiftDisplayController(liveID: 'r', giftStore: videoSDK, animationController: videoEffects);
+    await _mount(tester, video);
+    final gift = Gift(giftID: 'g', name: 'Rose', resourceURL: 'advanced');
+    final sender = LiveUserInfo(userID: 'sender');
+    final receiver = LiveUserInfo(userID: 'guest');
+    videoSDK.listeners.single.onReceiveGiftWithReceiver!('r', gift, 1, sender, receiver);
+    expect(videoEffects.enqueued, isEmpty);
+    // ignore: deprecated_member_use
+    videoSDK.listeners.single.onReceiveGift!('r', gift, 1, sender);
+    expect(videoEffects.enqueued, ['advanced']);
+    await _dispose(tester, video);
 
-    _receive(sdk, 3);
-    controller.confirmLocalGift(id);
-    expect(controller.notice.activeEntries, isEmpty);
-    expect(effects.enqueued.length, 1);
-    await _dispose(tester, controller);
+    final voiceSDK = GiftSDK();
+    final voiceEffects = _EffectProbe();
+    final voice = GiftDisplayController(
+      liveID: 'r',
+      giftStore: voiceSDK,
+      animationController: voiceEffects,
+      usesGiftReceiverEvents: true,
+    )..hostUserID = 'host';
+    await _mount(tester, voice);
+    // ignore: deprecated_member_use
+    voiceSDK.listeners.single.onReceiveGift!('r', gift, 1, sender);
+    expect(voiceEffects.enqueued, isEmpty);
+    voiceSDK.listeners.single.onReceiveGiftWithReceiver!('r', gift, 1, sender, receiver);
+    expect(voiceEffects.enqueued, ['advanced']);
+    await _dispose(tester, voice);
   });
 
-  testWidgets('aggregated broadcast before completions preserves each local animation', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
+  testWidgets('gift name filtering applies before creating an advanced player', (tester) async {
+    final controller = GiftDisplayController(liveID: '')..giftNameFilter = (name) => name != 'Rose';
     await _mount(tester, controller);
-    final ids = <int>[
-      controller.reserveLocalGift(_localGift(1))!,
-      controller.reserveLocalGift(_localGift(2))!,
-      controller.reserveLocalGift(_localGift(1))!,
-    ];
-    _receive(sdk, 4);
-    expect(controller.notice.activeEntries.single.count, 4);
-    expect(effects.enqueued.length, 3);
-    for (final id in ids.reversed) {
-      controller.confirmLocalGift(id);
-      controller.confirmLocalGift(id);
-    }
-    expect(controller.notice.activeEntries.single.count, 4);
-    expect(effects.enqueued.length, 3);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('mixed completed and pending sends consume only matched counts', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final first = controller.reserveLocalGift(_localGift(2))!;
-    final second = controller.reserveLocalGift(_localGift(3))!;
-    controller.confirmLocalGift(first);
-    _receive(sdk, 6);
-    controller.confirmLocalGift(second);
-    expect(controller.notice.activeEntries.single.count, 6);
-    expect(effects.enqueued.length, 3);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('partial broadcast and later completion render the remaining count once', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(5))!;
-    _receive(sdk, 2);
-    controller.confirmLocalGift(id);
-    controller.confirmLocalGift(id);
-    _receive(sdk, 3);
-    expect(controller.notice.activeEntries.single.count, 5);
-    expect(effects.enqueued.length, 2);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('failed reservations are removed without hiding a later real event', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(2))!;
-    controller.cancelLocalGift(id);
-    controller.cancelLocalGift(id);
-    controller.confirmLocalGift(id);
-    expect(effects.enqueued, isEmpty);
-    _receive(sdk, 2);
-    expect(controller.notice.activeEntries.single.count, 2);
-    expect(effects.enqueued.length, 1);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('presentation reset and background retain reconciliation without replay', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final first = controller.reserveLocalGift(_localGift(1))!;
-    controller.confirmLocalGift(first);
-    controller.resetPresentation();
-    _receive(sdk, 1);
-    expect(controller.notice.activeEntries, isEmpty);
-    expect(effects.enqueued.length, 1);
-
-    final second = controller.reserveLocalGift(_localGift(2))!;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    _receive(sdk, 2);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    controller.confirmLocalGift(second);
-    expect(controller.notice.activeEntries, isEmpty);
-    expect(effects.enqueued.length, 1);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('interruption does not replay local sends reconciled while hidden', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(1))!;
-    controller.confirmLocalGift(id);
-    controller.setSuspended(true);
-    _receive(sdk, 1);
-    controller.setSuspended(false);
-    controller.confirmLocalGift(id);
-    expect(controller.notice.activeEntries, isEmpty);
-    expect(effects.enqueued.length, 1);
+    controller.show(_localGift(1));
+    await tester.pump();
+    expect(find.byType(GiftAnimationView), findsNothing);
     await _dispose(tester, controller);
   });
 
@@ -292,12 +246,7 @@ void main() {
       decodeSVGA: (_) async {
         decodes++;
         return MovieEntity(
-          params: MovieParams(
-            viewBoxWidth: 100,
-            viewBoxHeight: 200,
-            fps: 30,
-            frames: 60,
-          ),
+          params: MovieParams(viewBoxWidth: 100, viewBoxHeight: 200, fps: 30, frames: 60),
         );
       },
     );
@@ -324,63 +273,6 @@ void main() {
     expect(player.currentLocalPath, '/overlay.svga');
     expect(loader.loads, 2);
     expect(decodes, 2);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('late send success after interruption consumes its echo without replay', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(2))!;
-    controller.setSuspended(true);
-    controller.setSuspended(false);
-    controller.confirmLocalGift(id);
-    _receive(sdk, 2);
-    expect(controller.notice.activeEntries, isEmpty);
-    expect(effects.enqueued, isEmpty);
-    _receive(sdk, 1, senderID: 'new-sender');
-    expect(controller.notice.activeEntries.single.count, 1);
-    expect(effects.enqueued.length, 1);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('unmount clears reservations and rejects the old session callback', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final oldListener = sdk.listeners.single;
-    final id = controller.reserveLocalGift(_localGift(1))!;
-    controller.confirmLocalGift(id);
-    await tester.pumpWidget(const SizedBox());
-    await _mount(tester, controller);
-    // Deliver through the old registered callback to verify session isolation.
-    // ignore: deprecated_member_use
-    oldListener.onReceiveGift!('r', Gift(giftID: 'g'), 9, LiveUserInfo(userID: 'u'));
-    expect(controller.notice.activeEntries, isEmpty);
-    controller.confirmLocalGift(id);
-    _receive(sdk, 1);
-    expect(controller.notice.activeEntries.single.count, 1);
-    expect(effects.enqueued.length, 2);
-    await _dispose(tester, controller);
-  });
-
-  testWidgets('room and sender identity separate reservations, SDK increments stay authoritative', (tester) async {
-    final sdk = GiftSDK();
-    final effects = _EffectProbe();
-    final controller = GiftDisplayController(liveID: 'r', giftStore: sdk, animationController: effects);
-    await _mount(tester, controller);
-    final id = controller.reserveLocalGift(_localGift(1))!;
-    _receive(sdk, 1, room: 'other');
-    _receive(sdk, 0);
-    expect(effects.enqueued, isEmpty);
-    _receive(sdk, 1, senderID: 'remote');
-    _receive(sdk, 1, senderID: 'remote');
-    controller.confirmLocalGift(id);
-    _receive(sdk, 1);
-    expect(controller.notice.activeEntries.map((slot) => slot.count), [2, 1]);
-    expect(effects.enqueued.length, 3);
     await _dispose(tester, controller);
   });
 }

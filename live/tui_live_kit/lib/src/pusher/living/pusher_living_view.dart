@@ -14,15 +14,12 @@ import 'package:flutter/foundation.dart';
 import 'package:atomic_x_core/atomicxcore.dart' show CoGuestLayoutTemplate, LikeStore, LoginStore;
 
 import '../../common/gift/display/gift_display_view.dart';
-import '../../common/gift/gift_barrage_store.dart';
 import '../../common/barrage/barrage_input_view.dart';
 import '../../common/barrage/barrage_stream_view.dart';
-import '../../common/barrage/barrage_ui_store.dart';
 import '../../common/like/like_animation_view.dart';
 import '../../common/theme/live_toast_view.dart';
 import '../../common/live_kit_resources.dart';
 import 'audience/pusher_audience_manage_view.dart';
-import '../../common/audience/audience_welcome_view.dart';
 import 'audience/pusher_audience_store.dart';
 import 'audience/pusher_audience_list_view.dart';
 import 'coguest/control_panel/pusher_coguest_settings_view.dart';
@@ -56,7 +53,6 @@ class PusherLivingView extends StatefulWidget {
     this.coGuestGeometryChanges,
     this.coGuestSmallWindowRegions,
     this.coGuestGridRegions,
-    this.hasConnected = false,
     required this.selectedCoGuestUserID,
     this.onDismissCoGuestActions,
     this.onShowSettings,
@@ -70,7 +66,6 @@ class PusherLivingView extends StatefulWidget {
 
   final String liveID;
   final PusherCoHostStore? coHostStore;
-  final bool hasConnected;
   final PusherCoGuestActionHandling coGuestActionHandler;
   final String hostName;
   final String hostAvatarURL;
@@ -117,6 +112,10 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   void _showCoHost() {
     final store = widget.coHostStore;
     if (store == null) return;
+    if (widget.coGuestState.connected.isNotEmpty && !store.state.isConnected) {
+      _toastController.show(LiveKitResources.localizedString('tuilivekit.pusher.coguest.end_before_cohost'));
+      return;
+    }
     if (store.state.applicant != null) {
       _transitionCoHost('incoming');
     } else if (store.state.isConnected) {
@@ -132,7 +131,10 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _coHostTransitioning = true;
     if (_coHostPanel != null) await _coHostSheetController.dismiss();
     if (!mounted) return;
-    if (next == 'incoming' && (widget.coHostStore?.state.applicant == null || !_isForeground)) next = null;
+    if (next == 'incoming' &&
+        (widget.coHostStore?.state.applicant == null || !_isForeground || widget.coGuestState.connected.isNotEmpty)) {
+      next = null;
+    }
     if ((next == 'actions' || next == 'adding') && widget.coHostStore?.state.isConnected != true) next = null;
     setState(() {
       _coHostPanel = next;
@@ -148,7 +150,7 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _lastCoHostConnection = state?.isConnected ?? false;
     setState(() {});
     if (!_isForeground) return;
-    if (state?.applicant != null && _coHostPanel != 'incoming') {
+    if (state?.applicant != null && widget.coGuestState.connected.isEmpty && _coHostPanel != 'incoming') {
       // Keep the incoming invitation as the only interactive drawer.
       setState(() {
         _isCoGuestSettingsVisible = false;
@@ -158,7 +160,7 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
         _isAudienceListVisible = false;
         _isMusicVisible = false;
         _isSettingsVisible = false;
-        _isCommentComposerVisible = false;
+        _stream.composer.dismiss();
       });
       widget.onDismissCoGuestActions?.call();
       _transitionCoHost('incoming');
@@ -214,7 +216,6 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   late bool _isPaused;
   final _likes = ValueNotifier<int>(0);
   final _audience = ValueNotifier(AudienceState());
-  final _comments = ValueNotifier<List<LiveMessage>>(const []);
   final _coGuestUnread = ValueNotifier<bool>(false);
 
   /// Keep the same precedence as Android PusherLivingView.handleBackPressed.
@@ -241,8 +242,8 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
       setState(() => _isMusicVisible = false);
     } else if (_isSettingsVisible) {
       setState(() => _isSettingsVisible = false);
-    } else if (_isCommentComposerVisible) {
-      setState(() => _isCommentComposerVisible = false);
+    } else if (_stream.composer.isPresented) {
+      _stream.composer.dismiss();
     }
   }
 
@@ -254,17 +255,6 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   /// 底部工具栏在安全区之上的高度。
   static const double _toolbarHeight = 68;
 
-  /// Input keeps the currently visible viewport and the normal notice anchors.
-  double? _composerHeight;
-  double? _composerContentHeight;
-  bool _hasAnnouncement = false;
-
-  void showSystemAnnouncement() {
-    if (_hasAnnouncement) return;
-    _hasAnnouncement = true;
-    _onCommentsChanged();
-  }
-
   static const Duration _continuousTapInterval = Duration(milliseconds: 420);
 
   final LikeAnimationController _likeAnimationController = LikeAnimationController();
@@ -274,15 +264,13 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
 
   late final LikeStore _likeStore;
   bool _isLikeActive = false;
-  final _likeSender = LikeSender();
 
   void _activateLikes() {
     _likeStore = LikeStore.create(widget.liveID);
     _isLikeActive = true;
-    final store = _likeStore;
-    _likeSender.activate((count) => store.sendLike(count).ignore());
     _likes.value = _likeStore.likeState.totalLikeCount.value;
     _likeStore.likeState.totalLikeCount.addListener(_onLikeCountChanged);
+    _syncLikeBinding();
   }
 
   void _onLikeCountChanged() {
@@ -290,82 +278,41 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _likes.value = _likeStore.likeState.totalLikeCount.value;
   }
 
-  void _registerLike() {
-    if (!_isLikeActive || _isPaused || !_isForeground) return;
-    _likeSender.sendLike();
+  void _syncLikeBinding() {
+    if (_isLikeActive && !_isPaused && _isForeground) {
+      _likeAnimationController.bind(widget.liveID);
+    } else {
+      _likeAnimationController.unbind();
+    }
   }
 
-  void deactivateLikes({bool discardPending = false}) {
+  void deactivateLikes() {
     if (!_isLikeActive) return;
     _isLikeActive = false;
-    _likeSender.deactivate(discardPending: discardPending);
+    _syncLikeBinding();
     _likeStore.likeState.totalLikeCount.removeListener(_onLikeCountChanged);
   }
 
-  late final BarrageUIStore _barrageStore;
-  bool _isCommentActive = false;
+  late final BarrageStreamController _stream;
+  late final GiftDisplayController _giftDisplayController;
 
   void _activateComments() {
-    _barrageStore = BarrageUIStore();
-    _barrageStore.onSendError = (message) {
-      if (_isCommentActive && mounted) _toastController.show(message);
-    };
-    _isCommentActive = true;
-    _barrageStore.onStateChanged = _onCommentsChanged;
-    _barrageStore.activate(
-      liveID: widget.liveID,
-      hostUserID: LoginStore.shared.loginState.loginUserInfo?.userID ?? '',
-    );
+    _stream = BarrageStreamController(BarrageScene.pusher)
+      ..onSendError = (message) {
+        if (mounted) _toastController.show(message);
+      }
+      ..bind(
+        liveID: widget.liveID,
+        hostUserID: LoginStore.shared.loginState.loginUserInfo?.userID ?? '',
+        presentationSuspended: _isPaused || !_isForeground,
+      );
+    _giftDisplayController = GiftDisplayController(liveID: widget.liveID)..setSuspended(_isPaused || !_isForeground);
   }
-
-  void _onCommentsChanged() {
-    if (!_isCommentActive || !mounted) return;
-    _comments.value = [
-      if (_hasAnnouncement)
-        LiveMessage(
-            id: 'pusher-system-${widget.liveID}',
-            userName: '',
-            content: LiveKitResources.localizedString('tuilivekit.pusher.system_announcement'),
-            level: 0,
-            isSystemAnnouncement: true),
-      ..._barrageStore.comments,
-    ];
-  }
-
-  Future<void> _sendComment(String text) => _barrageStore.sendComment(text);
 
   void deactivateComments() {
-    if (!_isCommentActive) return;
-    _isCommentActive = false;
-    _barrageStore.onStateChanged = null;
-    _barrageStore.onSendError = null;
-    _barrageStore.deactivate();
+    _giftDisplayController.setSuspended(true);
+    _stream.unbind();
     _toastController.dismiss();
-    deactivateGiftComments();
-  }
-
-  late final GiftBarrageStore _giftBarrageStore;
-  bool _isGiftCommentActive = false;
-
-  void _activateGiftComments() {
-    _giftBarrageStore = GiftBarrageStore(liveID: widget.liveID);
-    _isGiftCommentActive = true;
-    _giftBarrageStore.onGiftBarrageSettled = _appendGiftComment;
-    _giftBarrageStore.activate();
-    _giftBarrageStore.setEnabled(!_isPaused);
-  }
-
-  void deactivateGiftComments() {
-    if (!_isGiftCommentActive) return;
-    _isGiftCommentActive = false;
-    _giftBarrageStore.deactivate();
-  }
-
-  void _appendGiftComment(LiveGiftBarrage gift) {
-    if (!_isGiftCommentActive || !_isCommentActive) {
-      return;
-    }
-    _barrageStore.appendGiftComment(gift);
   }
 
   late final PusherAudienceStore _audienceStore;
@@ -374,7 +321,6 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   void refreshAudience() => _audienceStore.refresh();
   void deactivateAudience() {
     _audienceStore.deactivate(resetState: false);
-    _audienceEntranceController.reset();
   }
 
   void _onAudienceStateChanged() {
@@ -384,15 +330,8 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _dismissDepartedAudience();
   }
 
-  final AudienceWelcomeController _audienceEntranceController = AudienceWelcomeController();
-
-  late final GiftDisplayController _giftDisplayController;
-
-  final _messageVisibleContentHeight = ValueNotifier<double>(0);
   final Stopwatch _stageTapClock = Stopwatch();
   Duration? _lastStageTapTime;
-  double _commentInputBarHeight = BarrageInputView.inputBarHeight;
-  double? _commentInputBarBottom;
   final GlobalKey<PusherAudienceManageViewState> _audienceManageKey = GlobalKey();
   final GlobalKey<PusherMusicViewState> _musicKey = GlobalKey();
 
@@ -400,7 +339,6 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   bool _isAudienceListVisible = false;
   AudienceUser? _selectedAudience;
   bool _isSettingsVisible = false;
-  bool _isCommentComposerVisible = false;
   bool _isMusicVisible = false;
   bool _isCoGuestSettingsVisible = false;
   bool _isLiveStatusVisible = false;
@@ -422,25 +360,17 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _isPaused = widget.pauseState.value.$1;
     widget.pauseState.addListener(_onPauseChanged);
     widget.coGuestChanges.addListener(_onCoGuestChanged);
-    widget.coGuestGeometryChanges?.addListener(_onNoticeChanged);
-    widget.coGuestLayout.addListener(_onNoticeChanged);
+    widget.coGuestGeometryChanges?.addListener(_onGeometryChanged);
+    widget.coGuestLayout.addListener(_onGeometryChanged);
     _coGuestUnread.value = widget.coGuestState.hasUnreadApplicant;
-    _giftDisplayController = GiftDisplayController(liveID: widget.liveID);
-    _giftDisplayController.setSuspended(_isPaused);
-    _giftDisplayController.notice.addListener(_onNoticeChanged);
     _activateLikes();
-    _hasAnnouncement = widget.hasConnected;
     _activateComments();
-    _activateGiftComments();
     _audienceStore = PusherAudienceStore(liveID: widget.liveID);
     _audienceStore.addListener(_onAudienceStateChanged);
-    _audienceStore.onAudienceEntered = _onAudienceEntered;
     _audienceStore.onActionCompleted = _onAudienceActionCompleted;
     _audienceStore.activate();
     _audienceStore.refresh();
     _onAudienceStateChanged();
-    // 横幅出现时胶囊再上抬 32。
-    _audienceEntranceController.addListener(_onAudienceWelcomeVisibilityChanged);
   }
 
   @override
@@ -456,14 +386,13 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
       widget.coGuestChanges.addListener(_onCoGuestChanged);
     }
     if (oldWidget.coGuestGeometryChanges != widget.coGuestGeometryChanges) {
-      oldWidget.coGuestGeometryChanges?.removeListener(_onNoticeChanged);
-      widget.coGuestGeometryChanges?.addListener(_onNoticeChanged);
+      oldWidget.coGuestGeometryChanges?.removeListener(_onGeometryChanged);
+      widget.coGuestGeometryChanges?.addListener(_onGeometryChanged);
     }
     if (oldWidget.coGuestLayout != widget.coGuestLayout) {
-      oldWidget.coGuestLayout.removeListener(_onNoticeChanged);
-      widget.coGuestLayout.addListener(_onNoticeChanged);
+      oldWidget.coGuestLayout.removeListener(_onGeometryChanged);
+      widget.coGuestLayout.addListener(_onGeometryChanged);
     }
-    if (widget.hasConnected) showSystemAnnouncement();
     _onCoGuestChanged();
   }
 
@@ -483,11 +412,11 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     final paused = widget.pauseState.value.$1;
     if (_isPaused == paused) return;
     setState(() => _isPaused = paused);
-    _giftDisplayController.setSuspended(paused);
-    _giftBarrageStore.setEnabled(!paused);
+    _stream.setSuspended(paused || !_isForeground);
+    _giftDisplayController.setSuspended(paused || !_isForeground);
     _musicKey.currentState?.setSuspended(paused || !_isForeground);
+    _syncLikeBinding();
     if (paused) {
-      _audienceEntranceController.reset();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onDismissCoGuestActions?.call();
       });
@@ -516,29 +445,23 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.coGuestGeometryChanges?.removeListener(_onNoticeChanged);
-    widget.coGuestLayout.removeListener(_onNoticeChanged);
+    widget.coGuestGeometryChanges?.removeListener(_onGeometryChanged);
+    widget.coGuestLayout.removeListener(_onGeometryChanged);
     _stageTapClock.stop();
     widget.pauseState.removeListener(_onPauseChanged);
     widget.coGuestChanges.removeListener(_onCoGuestChanged);
     deactivateLikes();
     deactivateComments();
-    _giftBarrageStore.dispose();
-    _giftDisplayController.notice.removeListener(_onNoticeChanged);
     _giftDisplayController.dispose();
-    _audienceStore.onAudienceEntered = null;
     _audienceStore.onActionCompleted = null;
     _audienceStore.removeListener(_onAudienceStateChanged);
     _audienceStore.dispose();
-    _audienceEntranceController.removeListener(_onAudienceWelcomeVisibilityChanged);
-    _audienceEntranceController.dispose();
+    _stream.dispose();
     _likeAnimationController.dispose();
     _toastController.dispose();
     _likes.dispose();
     _audience.dispose();
-    _comments.dispose();
     _coGuestUnread.dispose();
-    _messageVisibleContentHeight.dispose();
     widget.coHostStore?.removeListener(_onCoHostChanged);
     super.dispose();
   }
@@ -548,6 +471,9 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     if (state == AppLifecycleState.resumed) {
       if (!_isForeground) setState(() => _isForeground = true);
       _musicKey.currentState?.setSuspended(_isPaused);
+      _stream.setSuspended(_isPaused);
+      _giftDisplayController.setSuspended(_isPaused);
+      _syncLikeBinding();
       _onCoHostChanged();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
@@ -555,8 +481,9 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
       if (_isForeground) setState(() => _isForeground = false);
       _musicKey.currentState?.setSuspended(true);
       _lastStageTapTime = null;
-      _audienceEntranceController.reset();
-      _likeAnimationController.removeAllAnimations();
+      _stream.setSuspended(true);
+      _giftDisplayController.setSuspended(true);
+      _syncLikeBinding();
     }
   }
 
@@ -566,7 +493,7 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
       !_isAudienceListVisible &&
       _selectedAudience == null &&
       !_isSettingsVisible &&
-      !_isCommentComposerVisible &&
+      !_stream.composer.isPresented &&
       !_isMusicVisible &&
       !_isCoGuestSettingsVisible &&
       widget.selectedCoGuestUserID.value == null &&
@@ -575,15 +502,12 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
 
   /// 打开抽屉同时把申请标记为已读。
   void _showCoGuestSettings() {
-    setState(() => _isCoGuestSettingsVisible = true);
-    widget.coGuestActionHandler.markApplicantsSeen();
-  }
-
-  void _onAudienceEntered(AudienceWelcome entrance) {
-    if (!mounted || !_isForeground || _isPaused) {
+    if (widget.coHostStore?.state.isConnected == true) {
+      _toastController.show(LiveKitResources.localizedString('tuilivekit.pusher.cohost.end_before_coguest'));
       return;
     }
-    _audienceEntranceController.enqueue(entrance);
+    setState(() => _isCoGuestSettingsVisible = true);
+    widget.coGuestActionHandler.markApplicantsSeen();
   }
 
   void _onAudienceActionCompleted(String userID, AudienceAction action, bool succeeded) {
@@ -612,22 +536,8 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _toastController.show(LiveKitResources.localizedFormat(key, name));
   }
 
-  void _onNoticeChanged() {
+  void _onGeometryChanged() {
     if (mounted) setState(() {});
-  }
-
-  void _onAudienceWelcomeVisibilityChanged() {
-    if (mounted) setState(() {});
-  }
-
-  Offset? _likeAnimationOrigin() {
-    final RenderBox? moreBox = _moreActionKey.currentContext?.findRenderObject() as RenderBox?;
-    final RenderBox? layerBox = _likeLayerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (moreBox == null || layerBox == null) {
-      return null;
-    }
-    final Offset global = moreBox.localToGlobal(Offset(moreBox.size.width / 2, -10));
-    return layerBox.globalToLocal(global);
   }
 
   void _onStageTap(TapUpDetails details) {
@@ -648,15 +558,10 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     }
 
     final RenderBox? layerBox = _likeLayerKey.currentContext?.findRenderObject() as RenderBox?;
-    final Offset? origin = _likeAnimationOrigin();
-    if (layerBox == null || origin == null) {
+    if (layerBox == null) {
       return;
     }
-    _likeAnimationController.showLocalLike(
-      point: layerBox.globalToLocal(details.globalPosition),
-      auxiliaryOrigin: origin,
-    );
-    _registerLike();
+    _likeAnimationController.showStageLike(point: layerBox.globalToLocal(details.globalPosition));
   }
 
   @override
@@ -664,13 +569,6 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     final EdgeInsets padding = MediaQuery.of(context).padding;
 
     return LayoutBuilder(builder: (context, constraints) {
-      final layout = _interactionLayout(constraints.biggest, padding);
-      final boundary = _interactionTop(constraints.biggest);
-      final giftDisplayView = GiftDisplayView(
-          controller: _giftDisplayController,
-          noticeBottom: constraints.maxHeight - layout.giftNoticeBottom,
-          noticeTopBoundary: boundary);
-      final frame = _commentFrame(padding, layout);
       return Stack(
         children: <Widget>[
           if (widget.coHostStore?.state.isConnected == true)
@@ -752,29 +650,12 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
                       onStatus: () => setState(() => _isLiveStatusVisible = true),
                     )),
           ),
-          Positioned(
-              left: 12,
-              bottom: frame.bottom,
-              width: _commentWidth(constraints.biggest, frame),
-              height: frame.height,
-              child: ValueListenableBuilder<List<LiveMessage>>(
-                  valueListenable: _comments,
-                  builder: (context, messages, _) => BarrageStreamView(
-                      messages: messages,
-                      maximumVisibleHeight: _isCommentComposerVisible ? null : layout.visibleCommentHeight,
-                      onContentHeightChanged: (height) {
-                        if (!mounted || (_messageVisibleContentHeight.value - height).abs() < .5) return;
-                        _messageVisibleContentHeight.value = height;
-                        setState(() {});
-                      }))),
-          Positioned(
-              left: 0,
-              right: 0,
-              top: layout.welcomeTop,
-              height: 28,
-              child: ClipRect(
-                  clipper: _WelcomeClipper(boundary == null ? 0 : math.max(0, boundary - layout.welcomeTop)),
-                  child: AudienceWelcomeView(controller: _audienceEntranceController))),
+          Positioned.fill(
+              child: BarrageStreamView.bound(_stream,
+                  toolbarHeight: _toolbarHeight,
+                  safeBottom: padding.bottom,
+                  seatRegions: widget.coGuestGridRegions,
+                  smallWindows: widget.coGuestSmallWindowRegions)),
           Positioned(
             left: 0,
             right: 0,
@@ -802,12 +683,10 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
             key: _likeLayerKey,
             child: LikeAnimationView(
               controller: _likeAnimationController,
-              liveID: _isPaused || !_isForeground ? null : widget.liveID,
-              auxiliaryOriginProvider: _likeAnimationOrigin,
             ),
           ),
           // 礼物浮层在点赞动画之上、各类抽屉之下。
-          Positioned.fill(child: giftDisplayView),
+          Positioned.fill(child: GiftDisplayView(controller: _giftDisplayController)),
           Positioned.fill(
             key: const ValueKey('livingSettings'),
             child: ValueListenableBuilder<PusherSettingsState>(
@@ -825,21 +704,7 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
           ),
           Positioned.fill(
             key: const ValueKey('commentComposer'),
-            child: BarrageInputView(
-              isPresented: _isCommentComposerVisible,
-              onDismiss: () => setState(() => _isCommentComposerVisible = false),
-              onSend: _sendComment,
-              onInputBarHeightChanged: (height) {
-                if (mounted && height != _commentInputBarHeight) {
-                  setState(() => _commentInputBarHeight = height);
-                }
-              },
-              onInputBarBottomChanged: (bottom) {
-                if (mounted && bottom != _commentInputBarBottom) {
-                  setState(() => _commentInputBarBottom = bottom);
-                }
-              },
-            ),
+            child: BarrageInputView.bound(_stream.composer),
           ),
           Positioned.fill(
             key: const ValueKey('music'),
@@ -957,82 +822,7 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     });
   }
 
-  double? _interactionTop(Size size) {
-    final template = widget.coGuestLayout.value.$1;
-    if (template != CoGuestLayoutTemplate.gridLayout &&
-        !(template == CoGuestLayoutTemplate.dynamicLayout && widget.coGuestLayout.value.$2 > 0)) {
-      return null;
-    }
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return size.height;
-    final bounds = Offset.zero & size;
-    final regions = (widget.coGuestGridRegions?.call() ?? <Rect>[])
-        .map((r) => box.globalToLocal(r.topLeft) & r.size)
-        .where((r) => !r.isEmpty && r.overlaps(bounds));
-    return regions.isEmpty ? size.height : math.min(size.height, regions.map((r) => r.bottom).reduce(math.max) + 8);
-  }
-
-  LiveInteractionLayout _interactionLayout(Size size, EdgeInsets padding) {
-    final count = _giftDisplayController.notice.activeEntries.length;
-    return LiveInteractionLayout(
-        topBoundary: _interactionTop(size),
-        bottom: size.height - _toolbarHeight - padding.bottom - 14,
-        contentHeight: _isCommentComposerVisible
-            ? (_composerContentHeight ?? _messageVisibleContentHeight.value)
-            : _messageVisibleContentHeight.value,
-        isWelcomeVisible: _audienceEntranceController.active != null,
-        giftNoticeHeight: count == 0 ? 0 : count * 44 + (count - 1) * 4,
-        safeBottom: size.height - padding.bottom);
-  }
-
-  void _showComment() {
-    if (_isCommentComposerVisible) return;
-    final box = context.findRenderObject();
-    if (box is RenderBox && box.hasSize) {
-      final layout = _interactionLayout(box.size, MediaQuery.paddingOf(context));
-      _composerHeight = math.min(layout.commentHeight, layout.visibleCommentHeight ?? layout.commentHeight);
-      _composerContentHeight = _messageVisibleContentHeight.value;
-    }
-    setState(() {
-      _commentInputBarBottom = null;
-      _isCommentComposerVisible = true;
-    });
-  }
-
-  /// 评论区的底边与高度。
-  /// 非输入态对应 iOS bottom = bottomToolbar.top - 14；
-  /// 输入态对应 iOS bottom = commentComposer.inputBar.top - 6。
-  ({double bottom, double height}) _commentFrame(EdgeInsets padding, LiveInteractionLayout layout) {
-    if (!_isCommentComposerVisible) {
-      return (bottom: _toolbarHeight + padding.bottom + 14, height: layout.commentHeight);
-    }
-    final fallback = math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom) +
-        BarrageInputView.keyboardGap;
-    return (
-      bottom: (_commentInputBarBottom ?? fallback) + _commentInputBarHeight + 6,
-      height: _composerHeight ?? layout.commentHeight,
-    );
-  }
-
-  /// 默认宽度受连麦小窗挤压时，在小窗左侧留出 8 的间距。
-  double _commentWidth(Size size, ({double bottom, double height}) frame) {
-    final defaultWidth = math.min(size.width * BarrageStreamView.defaultWidthRatio, size.width - 24);
-    final layout = widget.coGuestLayout.value.$1;
-    if (layout != CoGuestLayoutTemplate.floatLayout && layout != CoGuestLayoutTemplate.columnLayout) {
-      return defaultWidth;
-    }
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return defaultWidth;
-    final viewportBottom = size.height - frame.bottom;
-    var width = defaultWidth;
-    for (final region in widget.coGuestSmallWindowRegions?.call() ?? <Rect>[]) {
-      final origin = box.globalToLocal(region.topLeft);
-      if (origin.dy + region.height > viewportBottom - frame.height && origin.dy < viewportBottom) {
-        width = math.min(width, origin.dx - 8 - 12);
-      }
-    }
-    return math.max(17, width);
-  }
+  void _showComment() => _stream.composer.show();
 
   void _showSettings() {
     widget.onShowSettings?.call();
@@ -1043,13 +833,4 @@ class PusherLivingViewState extends State<PusherLivingView> with WidgetsBindingO
     _audienceStore.refresh();
     setState(() => _isAudienceListVisible = true);
   }
-}
-
-class _WelcomeClipper extends CustomClipper<Rect> {
-  const _WelcomeClipper(this.top);
-  final double top;
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(0, top.clamp(0, size.height), size.width, size.height);
-  @override
-  bool shouldReclip(_WelcomeClipper oldClipper) => oldClipper.top != top;
 }

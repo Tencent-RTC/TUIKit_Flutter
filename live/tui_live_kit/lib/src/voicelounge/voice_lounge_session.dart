@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'settings/theme/voice_lounge_theme.dart';
 import 'living/coguest/voice_lounge_co_guest_store.dart';
 import 'living/barrage/voice_lounge_notice_store.dart';
+import 'settings/audioeffect/voice_lounge_voice_tuner.dart';
 import 'settings/voice_lounge_settings.dart';
 import '../common/live_kit_resources.dart';
 
@@ -22,7 +23,8 @@ abstract class VoiceLoungeMusicPlayback {
 
 class VoiceLoungeSession extends ChangeNotifier {
   VoiceLoungeSession({
-    required this.mode,
+    required this.liveID,
+    required VoiceLoungeRole role,
     VoiceLounge? lounge,
     VoiceLoungeStoreBinding? stores,
     VoiceLoungeIdentity? identity,
@@ -34,14 +36,16 @@ class VoiceLoungeSession extends ChangeNotifier {
         _stores = stores,
         _identity = identity ?? SdkVoiceLoungeIdentity(),
         _now = now ?? DateTime.now,
-        _role = mode.isCreate ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
-        _stage = mode.isCreate ? VoiceLoungeStage.prepare : VoiceLoungeStage.living {
+        _role = role,
+        _stage = role == VoiceLoungeRole.host
+            ? VoiceLoungeStage.prepare
+            : VoiceLoungeStage.living {
     _lounge.addListener(_listener);
     _lounge.state.currentLounge.addListener(_onCurrentLoungeChanged);
     _lounge.state.connectState.addListener(_onConnectStateChanged);
   }
 
-  final VoiceLoungeMode mode;
+  final String liveID;
   final VoiceLounge _lounge;
   final VoiceLoungeIdentity _identity;
   final DateTime Function() _now;
@@ -98,8 +102,6 @@ class VoiceLoungeSession extends ChangeNotifier {
     onLoungeEnded: _onLoungeEnded,
     onKickedOut: _onKickedOut,
   );
-
-  String get liveID => mode.liveID;
 
   VoiceLoungeRole get role => _role;
 
@@ -346,6 +348,7 @@ class VoiceLoungeSession extends ChangeNotifier {
     if (!_interactionListenersBound) {
       _interactionListenersBound = true;
       _stores!.liveList.liveState.currentLive.addListener(_flushNotices);
+      _stores!.device.state.microphoneStatus.addListener(_onMicrophoneStatusChanged);
       coGuest.addListener(_onInteractionChanged);
     }
     if (_hasStarted && _connectState == ConnectState.connected) {
@@ -491,6 +494,13 @@ class VoiceLoungeSession extends ChangeNotifier {
     if (device == null) {
       return;
     }
+    if (device.state.microphoneStatus.value == DeviceStatus.on) {
+      if (!_isMuted) {
+        unawaited(_stores!.seat.unmuteMicrophone());
+      }
+      _reapplySavedAudioEffects();
+      return;
+    }
     final CompletionHandler handler = await device.openLocalMicrophone();
     if (!_canOpenHostMicrophone(token)) {
       if (handler.isSuccess) {
@@ -500,9 +510,39 @@ class VoiceLoungeSession extends ChangeNotifier {
     }
     if (!handler.isSuccess) {
       _showToast(handler.errorMessage ?? vl('tuilivekit.voicelounge.error.generic'));
-    } else if (_isMuted) {
-      _stores?.seat.muteMicrophone();
+    } else {
+      _reapplySavedAudioEffects();
+      if (_isMuted) {
+        _stores?.seat.muteMicrophone();
+      }
     }
+  }
+
+  void _reapplySavedAudioEffects() {
+    final VoiceLoungeStoreBinding? binding = _stores;
+    if (binding == null) {
+      return;
+    }
+    final AudioEffectState state = binding.audioEffect.audioEffectState;
+    binding.audioEffect.setAudioChangerType(state.audioChangerType.value);
+    binding.audioEffect.setAudioReverbType(state.audioReverbType.value);
+    binding.audioEffect.setVoiceEarMonitorVolume(state.earMonitorVolume.value);
+    VoiceLoungeVoiceTuner.setVoiceEarMonitorEnable(binding.audioEffect, state.isEarMonitorOpened.value);
+    binding.device.setMicrophoneVolume(binding.device.state.microphoneVolume.value);
+  }
+
+  void _onMicrophoneStatusChanged() {
+    if (_isReleased || _isEnding || isHost) {
+      return;
+    }
+    final VoiceLoungeStoreBinding? binding = _stores;
+    if (binding == null) {
+      return;
+    }
+    if (binding.device.state.microphoneStatus.value != DeviceStatus.on || !coGuest.isGuestOnSeat) {
+      return;
+    }
+    _reapplySavedAudioEffects();
   }
 
   void _onLoungeError(LoungeCode code, String message) {
@@ -630,6 +670,7 @@ class VoiceLoungeSession extends ChangeNotifier {
     _lounge.state.connectState.removeListener(_onConnectStateChanged);
     if (_interactionListenersBound && _stores != null) {
       _stores!.liveList.liveState.currentLive.removeListener(_flushNotices);
+      _stores!.device.state.microphoneStatus.removeListener(_onMicrophoneStatusChanged);
       coGuest.removeListener(_onInteractionChanged);
       _interactionListenersBound = false;
     }
@@ -804,15 +845,6 @@ class SdkVoiceLoungeStoreBinding implements VoiceLoungeStoreBinding {
 enum VoiceLoungeStage { prepare, living, summary, audienceEnd, closed }
 
 enum VoiceLoungeRole { host, audience }
-
-class VoiceLoungeMode {
-  const VoiceLoungeMode.create(this.liveID) : isCreate = true;
-
-  const VoiceLoungeMode.join(this.liveID) : isCreate = false;
-
-  final String liveID;
-  final bool isCreate;
-}
 
 class VoiceLoungeActions {
   const VoiceLoungeActions({

@@ -290,7 +290,7 @@ class _GiftItemView extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.94),
+                    color: Colors.white.withValues(alpha: 0.94),
                     fontSize: 12,
                     height: 1.2,
                     fontWeight: FontWeight.w600,
@@ -347,7 +347,7 @@ class _GiftItemView extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.94),
+              color: Colors.white.withValues(alpha: 0.94),
               fontSize: 10,
               height: 1.2,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,

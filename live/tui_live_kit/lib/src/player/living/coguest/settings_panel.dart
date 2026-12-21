@@ -2,7 +2,6 @@ import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../common/beauty/beauty_panel.dart';
 import '../../../common/debounced_click.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../../common/theme/bottom_sheet_view.dart';
@@ -14,11 +13,13 @@ class SettingsPanel extends StatefulWidget {
     super.key,
     required this.mode,
     required this.onDismiss,
+    required this.onShowBeauty,
     this.onRequestCoGuest,
   });
 
   final SettingsPanelMode mode;
   final VoidCallback onDismiss;
+  final VoidCallback onShowBeauty;
   final VoidCallback? onRequestCoGuest;
 
   @override
@@ -26,12 +27,12 @@ class SettingsPanel extends StatefulWidget {
 }
 
 class _SettingsPanelState extends State<SettingsPanel> {
-  final _beautyPanel = BeautyPanelController();
   final DebouncedClick _debouncedClick = DebouncedClick();
   bool _openedPreviewCamera = false;
   int _previewViewID = 0;
   int _previewRequestID = 0;
   bool _previewStarting = false;
+  MirrorType? _frontMirrorBeforeFlip;
 
   @override
   void initState() {
@@ -59,7 +60,6 @@ class _SettingsPanelState extends State<SettingsPanel> {
     DeviceStore.shared.state.localMirrorType.removeListener(_refresh);
     DeviceStore.shared.state.isFrontCamera.removeListener(_refresh);
     _stopPreview();
-    _beautyPanel.dispose();
     super.dispose();
   }
 
@@ -155,7 +155,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   _SettingCap(
                     assetName: 'livekit_living_setting_beauty',
                     title: _text('美化', 'Beauty'),
-                    onTap: () => _debouncedClick.perform('beauty', () => _beautyPanel.show(context)),
+                    onTap: () => _debouncedClick.perform('beauty', widget.onShowBeauty),
                   ),
                   _SettingCap(
                     assetName: DeviceStore.shared.state.localMirrorType.value == MirrorType.disable
@@ -225,7 +225,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
       if (requestID == _previewRequestID) _previewStarting = false;
       return;
     }
-    DeviceStore.shared.switchCamera(true);
+    _frontMirrorBeforeFlip = null;
+    DeviceStore.shared.setCurrentCamera(const DeviceInfo(deviceId: 'camera_0', deviceName: 'front_camera'));
     DeviceStore.shared.switchMirror(MirrorType.enable);
     final CompletionHandler result = await DeviceStore.shared.startCameraTest(_previewViewID);
     if (requestID != _previewRequestID || !mounted || widget.mode != SettingsPanelMode.preview) {
@@ -265,10 +266,22 @@ class _SettingsPanelState extends State<SettingsPanel> {
 
   void _flipCamera() {
     final bool nextFront = !DeviceStore.shared.state.isFrontCamera.value;
-    if (!nextFront && DeviceStore.shared.state.localMirrorType.value != MirrorType.disable) {
-      DeviceStore.shared.switchMirror(MirrorType.disable);
+    if (!nextFront) {
+      _frontMirrorBeforeFlip = DeviceStore.shared.state.localMirrorType.value;
+      if (_frontMirrorBeforeFlip != MirrorType.disable) {
+        DeviceStore.shared.switchMirror(MirrorType.disable);
+      }
+    } else {
+      final MirrorType? frontMirror = _frontMirrorBeforeFlip;
+      if (frontMirror != null) {
+        DeviceStore.shared.switchMirror(frontMirror);
+      }
+      _frontMirrorBeforeFlip = null;
     }
-    DeviceStore.shared.switchCamera(nextFront);
+    DeviceStore.shared.setCurrentCamera(DeviceInfo(
+      deviceId: nextFront ? 'camera_0' : 'camera_1',
+      deviceName: nextFront ? 'front_camera' : 'back_camera',
+    ));
   }
 
   void _refresh() {

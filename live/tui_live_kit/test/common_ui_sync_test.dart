@@ -1,16 +1,32 @@
 import 'dart:convert';
 
+import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tencent_live_uikit/src/common/audience/audience_welcome_view.dart';
+import 'package:tencent_live_uikit/src/common/barrage/audience_welcome_view.dart';
 import 'package:tencent_live_uikit/src/common/barrage/barrage_stream_view.dart';
-import 'package:tencent_live_uikit/src/common/gift/gift_barrage_store.dart';
+import 'package:tencent_live_uikit/src/common/barrage/barrage_ui_store.dart';
 import 'package:tencent_live_uikit/src/common/live_kit_resources.dart';
 import 'package:tencent_live_uikit/src/common/theme/bottom_sheet_background_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/bottom_sheet_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/level_badge_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/live_text_input_view.dart';
 import 'package:tencent_live_uikit/src/common/theme/live_toast_view.dart';
+
+class _WelcomeAudienceSDK implements LiveAudienceStore {
+  final listeners = <LiveAudienceListener>[];
+
+  @override
+  void addLiveAudienceListener(LiveAudienceListener listener) =>
+      listeners.add(listener);
+
+  @override
+  void removeLiveAudienceListener(LiveAudienceListener listener) =>
+      listeners.remove(listener);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   testWidgets(
@@ -218,6 +234,71 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'welcome audience events normalize levels and honor presentation lifecycle gates',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final sdk = _WelcomeAudienceSDK();
+    var canPresent = false;
+    final controller =
+        AudienceWelcomeController(audienceStoreFactory: (liveID) {
+      expect(liveID, 'room');
+      return sdk;
+    });
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      controller.dispose();
+    });
+    controller.bind('room', canPresent: () => canPresent);
+    final initialListener = sdk.listeners.single;
+    initialListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'blocked', userName: 'Blocked', level: 10));
+    expect(controller.active, isNull);
+    canPresent = true;
+    initialListener.onAudienceJoined!(
+        LiveUserInfo(userID: '', userName: 'Nobody', level: 10));
+    expect(controller.active, isNull);
+
+    initialListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'fallback', userName: '', level: -1));
+    expect(controller.active!.userName, 'fallback');
+    expect(controller.active!.level, 0);
+    initialListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'named', userName: 'Named', level: 25));
+    controller.finishActive(controller.token);
+    expect(controller.active!.userID, 'named');
+    expect(controller.active!.level, 25);
+
+    controller.setSuspended(true);
+    expect(sdk.listeners, isEmpty);
+    expect(controller.active, isNull);
+    initialListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'late', userName: 'Late', level: 40));
+    expect(controller.active, isNull);
+    controller.setSuspended(false);
+    final interruptedListener = sdk.listeners.single;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(sdk.listeners, isEmpty);
+    interruptedListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'background', userName: 'Background', level: 40));
+    expect(controller.active, isNull);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    interruptedListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'stale', userName: 'Stale', level: 40));
+    expect(controller.active, isNull);
+    final unboundListener = sdk.listeners.single;
+    unboundListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'fresh', userName: 'Fresh', level: 40));
+    expect(controller.active!.level, 40);
+    controller.unbind();
+    expect(sdk.listeners, isEmpty);
+    expect(controller.active, isNull);
+    unboundListener.onAudienceJoined!(
+        LiveUserInfo(userID: 'unbound', userName: 'Unbound', level: 40));
+    expect(controller.active, isNull);
   });
 
   testWidgets(

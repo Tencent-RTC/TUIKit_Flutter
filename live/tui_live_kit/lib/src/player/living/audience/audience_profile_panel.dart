@@ -1,10 +1,10 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
+import '../../../common/follow_service.dart';
 import '../../../common/live_avatar_image.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../../common/theme/bottom_sheet_view.dart';
-import '../follow_service.dart';
 
 class AudienceProfilePanel extends StatefulWidget {
   const AudienceProfilePanel({
@@ -143,7 +143,7 @@ class AudienceProfilePanelState extends State<AudienceProfilePanel> {
                   margin: const EdgeInsets.symmetric(horizontal: 20),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: following ? Colors.white.withOpacity(0.07) : null,
+                    color: following ? Colors.white.withValues(alpha: 0.07) : null,
                     gradient: following
                         ? null
                         : const LinearGradient(
@@ -156,7 +156,7 @@ class AudienceProfilePanelState extends State<AudienceProfilePanel> {
                           ),
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: following ? Colors.white.withOpacity(0.1) : _AudienceProfileStyle.followBorder,
+                      color: following ? Colors.white.withValues(alpha: 0.1) : _AudienceProfileStyle.followBorder,
                     ),
                     boxShadow: following
                         ? null
@@ -173,7 +173,7 @@ class AudienceProfilePanelState extends State<AudienceProfilePanel> {
                       following ? 'tuilivekit.player.unfollow' : 'tuilivekit.player.follow',
                     ),
                     style: TextStyle(
-                      color: following ? Colors.white.withOpacity(0.72) : Colors.white,
+                      color: following ? Colors.white.withValues(alpha: 0.72) : Colors.white,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),

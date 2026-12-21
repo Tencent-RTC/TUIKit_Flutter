@@ -39,9 +39,8 @@ void main() {
   });
 
   VoiceLoungeSession sessionFor({bool host = true}) => VoiceLoungeSession(
-        mode: host
-            ? const VoiceLoungeMode.create('voice_42')
-            : const VoiceLoungeMode.join('voice_42'),
+        liveID: 'voice_42',
+        role: host ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
         lounge: lounge,
         stores: stores,
         identity: const FakeIdentity(),
@@ -54,7 +53,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     try {
       await tester.pumpWidget(MaterialApp(
-          home: VoiceLoungeView(mode: session.mode, session: session)));
+          home: VoiceLoungeView(
+              liveID: session.liveID, role: session.role, session: session)));
       await tester.pump();
       await assertions();
     } finally {
@@ -384,11 +384,11 @@ void main() {
           putSeats(locked: <int>[guestIndex]);
           await tester.pump();
           expect(find.descendant(of: guest, matching: find.byType(Image)),
-              findsNothing);
+              findsOneWidget);
           expect(
               find.descendant(
                   of: guest, matching: find.byIcon(Icons.lock_outline)),
-              findsOneWidget);
+              findsNothing);
           expect(find.descendant(of: guest, matching: find.text('')),
               findsOneWidget);
           putSeats(locked: <int>[

@@ -136,7 +136,7 @@ class _AudioEffectViewState extends State<AudioEffectView> {
                     scale: .81,
                     child: CupertinoSwitch(
                       value: state.isEarMonitorOpened.value,
-                      activeColor: const Color(0xFF2E85F2),
+                      activeTrackColor: const Color(0xFF2E85F2),
                       onChanged: (value) {
                         if (_subscribed) _store.setVoiceEarMonitorEnable(value);
                       },

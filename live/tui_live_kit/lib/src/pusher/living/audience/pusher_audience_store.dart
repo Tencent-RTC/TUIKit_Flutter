@@ -14,10 +14,6 @@ import 'package:tencent_cloud_chat_sdk/models/v2_tim_user_full_info.dart';
 import 'package:tencent_cloud_chat_sdk/models/v2_tim_value_callback.dart';
 import 'package:tencent_cloud_chat_sdk/tencent_im_sdk_plugin.dart';
 
-import '../../../common/audience/audience_welcome_view.dart';
-
-export '../../../common/audience/audience_welcome_view.dart' show AudienceWelcome;
-
 class AudienceUser {
   const AudienceUser({
     required this.userID,
@@ -98,14 +94,12 @@ class PusherAudienceStore extends ChangeNotifier {
   final Map<String, int> _operationIDs = <String, int>{};
   final Map<String, int> _followQueryIDs = <String, int>{};
 
-  LiveAudienceListener? _audienceListener;
   V2TimFriendshipListener? _friendshipListener;
   int _nextOperationID = 0;
   int _activationID = 0;
   bool _isActive = false;
   bool _isRefreshing = false;
 
-  void Function(AudienceWelcome welcome)? onAudienceEntered;
   void Function(String userID, AudienceAction action, bool succeeded)? onActionCompleted;
 
   AudienceState get state => _state;
@@ -129,23 +123,6 @@ class PusherAudienceStore extends ChangeNotifier {
     _bind(sdkState.audienceCount, onAudienceStateChanged);
     _bind(sdkState.messageBannedUserList, onAudienceStateChanged);
     _applySDKState(sdkState);
-
-    final LiveAudienceListener audienceListener = LiveAudienceListener(
-      onAudienceJoined: (LiveUserInfo user) {
-        if (!_isCurrentActivation(activationID)) {
-          return;
-        }
-        onAudienceEntered?.call(
-          AudienceWelcome(
-            userID: user.userID,
-            userName: user.userName.isEmpty ? user.userID : user.userName,
-            level: user.level < 0 ? 0 : user.level,
-          ),
-        );
-      },
-    );
-    _audienceListener = audienceListener;
-    _audienceStore.addLiveAudienceListener(audienceListener);
 
     final V2TimFriendshipListener friendshipListener = V2TimFriendshipListener(
       onMyFollowingListChanged: (List<V2TimUserFullInfo> users, bool isAdd) {
@@ -178,11 +155,6 @@ class PusherAudienceStore extends ChangeNotifier {
       listenable.removeListener(callback);
     }
     _stateListeners.clear();
-    final LiveAudienceListener? audienceListener = _audienceListener;
-    if (audienceListener != null) {
-      _audienceStore.removeLiveAudienceListener(audienceListener);
-      _audienceListener = null;
-    }
     final V2TimFriendshipListener? friendshipListener = _friendshipListener;
     if (friendshipListener != null) {
       unawaited(
