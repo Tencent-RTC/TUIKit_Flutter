@@ -398,6 +398,7 @@ class _MusicStepButton extends StatelessWidget {
         child: Container(
             width: 26,
             height: 26,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
                 color: const Color(0x0DFFFFFF),
                 shape: BoxShape.circle,
@@ -439,17 +440,18 @@ class _MusicTrackRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: current ? accent.withAlpha(82) : Colors.transparent)),
             child: Stack(children: <Widget>[
-              if (!current)
-                Positioned(
-                  left: 6,
-                  top: 0,
-                  bottom: 0,
-                  width: 22,
-                  child: Center(
-                    child: Text('${index + 1}'.padLeft(2, '0'),
-                        style: const TextStyle(color: Color(0x73FFFFFF), fontSize: 11)),
-                  ),
+              Positioned(
+                left: 6,
+                top: 0,
+                bottom: 0,
+                width: 22,
+                child: Center(
+                  child: current
+                      ? _MusicEqualizer(playing: playing, color: accent)
+                      : Text('${index + 1}'.padLeft(2, '0'),
+                          style: const TextStyle(color: Color(0x73FFFFFF), fontSize: 11)),
                 ),
+              ),
               Positioned(
                 left: 36,
                 top: 6,
@@ -496,6 +498,7 @@ class _MusicTrackRow extends StatelessWidget {
                       child: Container(
                           width: 36,
                           height: 36,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: LinearGradient(
@@ -509,4 +512,110 @@ class _MusicTrackRow extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _MusicEqualizer extends StatefulWidget {
+  const _MusicEqualizer({required this.playing, required this.color});
+
+  final bool playing;
+  final Color color;
+
+  @override
+  State<_MusicEqualizer> createState() => _MusicEqualizerState();
+}
+
+class _MusicEqualizerState extends State<_MusicEqualizer> with TickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+  late final AnimationController _blend =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) {
+      _blend.value = 1;
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_MusicEqualizer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playing == widget.playing) return;
+    if (widget.playing) {
+      _controller.repeat();
+      _blend.forward();
+    } else {
+      _controller.stop();
+      _blend.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _blend.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        key: const ValueKey<String>('voice_lounge_music_equalizer'),
+        width: 14,
+        height: 16,
+        child: AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[_controller, _blend]),
+          builder: (context, child) => CustomPaint(
+            painter: _MusicEqualizerPainter(
+              color: widget.color,
+              progress: _controller.value,
+              blend: _blend.value,
+            ),
+          ),
+        ),
+      );
+}
+
+class _MusicEqualizerPainter extends CustomPainter {
+  const _MusicEqualizerPainter({required this.color, required this.progress, required this.blend});
+
+  static const double _barWidth = 3;
+  static const double _barGap = 2.5;
+  static const double _maxHeight = 15;
+  static const double _minScale = 5 / _maxHeight;
+  static const double _halfCycle = 400;
+  static const double _period = _halfCycle * 2;
+  static const double _barDelay = 150;
+  static const List<double> _restScales = <double>[6 / _maxHeight, 11 / _maxHeight, 8 / _maxHeight];
+
+  final Color color;
+  final double progress;
+  final double blend;
+
+  double _scaleFor(int index) {
+    final double rest = _restScales[index];
+    if (blend <= 0) return rest;
+    final double local = (progress * _period - _barDelay * index) % _period;
+    final double linear = local < _halfCycle ? local / _halfCycle : 1 - (local - _halfCycle) / _halfCycle;
+    final double animated = _minScale + (1 - _minScale) * Curves.easeInOut.transform(linear);
+    return rest + (animated - rest) * blend;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()..color = color;
+    const double totalWidth = 3 * _barWidth + 2 * _barGap;
+    double x = (size.width - totalWidth) / 2;
+    for (int index = 0; index < 3; index++) {
+      final double height = _maxHeight * _scaleFor(index);
+      final Rect rect = Rect.fromLTRB(x, size.height - height, x + _barWidth, size.height);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(1.5)), paint);
+      x += _barWidth + _barGap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MusicEqualizerPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.progress != progress || oldDelegate.blend != blend;
 }

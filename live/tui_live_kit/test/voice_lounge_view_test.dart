@@ -53,9 +53,8 @@ void main() {
       FakeStoreBinding? stores,
       DateTime Function()? now}) {
     return VoiceLoungeSession(
-      mode: isCreate
-          ? const VoiceLoungeMode.create('voice_42')
-          : const VoiceLoungeMode.join('voice_42'),
+      liveID: 'voice_42',
+      role: isCreate ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
       lounge: lounge,
       stores: stores ?? FakeStoreBinding(),
       identity: const FakeIdentity(),
@@ -74,7 +73,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: VoiceLoungeView(
-          mode: const VoiceLoungeMode.create('voice_42'),
+          liveID: 'voice_42',
+          role: VoiceLoungeRole.host,
           session: session,
         ),
       ),
@@ -96,7 +96,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: VoiceLoungeView(
-          mode: const VoiceLoungeMode.create('voice_42'),
+          liveID: 'voice_42',
+          role: VoiceLoungeRole.host,
           session: session,
         ),
       ),
@@ -120,7 +121,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: VoiceLoungeView(
-          mode: const VoiceLoungeMode.create('voice_42'),
+          liveID: 'voice_42',
+          role: VoiceLoungeRole.host,
           session: session,
         ),
       ),
@@ -145,7 +147,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: VoiceLoungeView(
-          mode: const VoiceLoungeMode.create('voice_42'),
+          liveID: 'voice_42',
+          role: VoiceLoungeRole.host,
           session: session,
         ),
       ),
@@ -171,7 +174,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: VoiceLoungeView(
-          mode: const VoiceLoungeMode.join('voice_42'),
+          liveID: 'voice_42',
+          role: VoiceLoungeRole.audience,
           session: session,
         ),
       ),
@@ -202,7 +206,8 @@ void main() {
         session.updateConfig(session.config.copyWith(seatLayout: layout));
         await tester.pumpWidget(MaterialApp(
             home: VoiceLoungeView(
-                mode: const VoiceLoungeMode.create('voice_42'),
+                liveID: 'voice_42',
+                role: VoiceLoungeRole.host,
                 session: session)));
         await tester.pump(const Duration(milliseconds: 50));
         expect(tester.takeException(), isNull);
@@ -253,7 +258,9 @@ void main() {
     final VoiceLoungeSession session = makeSession(FakeVoiceLounge());
     await tester.pumpWidget(MaterialApp(
         home: VoiceLoungeView(
-            mode: const VoiceLoungeMode.create('voice_42'), session: session)));
+            liveID: 'voice_42',
+            role: VoiceLoungeRole.host,
+            session: session)));
     await tester.pump();
     await tester
         .tap(find.text(vl('tuilivekit.voicelounge.prepare.background')));
@@ -293,7 +300,9 @@ void main() {
     final VoiceLoungeSession session = makeSession(FakeVoiceLounge());
     await tester.pumpWidget(MaterialApp(
         home: VoiceLoungeView(
-            mode: const VoiceLoungeMode.create('voice_42'), session: session)));
+            liveID: 'voice_42',
+            role: VoiceLoungeRole.host,
+            session: session)));
     await tester.pump();
     await tester.tap(find.text(vl('tuilivekit.voicelounge.common.more')));
     await tester.pump();
@@ -341,7 +350,9 @@ void main() {
     lounge.emitConnected();
     await tester.pumpWidget(MaterialApp(
         home: VoiceLoungeView(
-            mode: const VoiceLoungeMode.join('voice_42'), session: session)));
+            liveID: 'voice_42',
+            role: VoiceLoungeRole.audience,
+            session: session)));
     await tester.pump();
 
     final Finder reactions = find.descendant(
@@ -361,9 +372,10 @@ void main() {
         find.descendant(
             of: likeButton,
             matching: find.byWidgetPredicate((Widget widget) =>
-                widget is Icon &&
-                widget.icon == Icons.thumb_up_rounded &&
-                widget.color == Colors.white)),
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/livekit_voicelounge_like_thumb.png')),
         findsOneWidget);
     expect(reactions, findsNothing);
     await tester.tap(find.byType(VoiceLoungeLikeButton));
@@ -372,19 +384,19 @@ void main() {
     expect(reactions, findsWidgets);
     final Image image = tester.widget<Image>(reactions.first);
     expect(
-        LikeAnimationController.reactionAssetNames.any((name) =>
+        LikeAnimationController.likeDrawables.any((name) =>
             (image.image as AssetImage).assetName == 'assets/$name.png'),
         isTrue);
     final Positioned reaction = tester.widget<Positioned>(find.descendant(
         of: find.byType(LikeAnimationView),
         matching: find.byWidgetPredicate((widget) =>
             widget is Positioned &&
-            widget.width == LikeAnimationController.buttonSize)));
+            widget.width == LikeAnimationController.buttonClickIconSize)));
     final Offset origin = tester.getCenter(find.byType(VoiceLoungeLikeButton)) -
         tester.getTopLeft(find.byType(LikeAnimationView));
-    expect(reaction.left! + LikeAnimationController.buttonSize / 2,
+    expect(reaction.left! + LikeAnimationController.buttonClickIconSize / 2,
         closeTo(origin.dx, 5.1));
-    expect(reaction.top! + LikeAnimationController.buttonSize / 2,
+    expect(reaction.top! + LikeAnimationController.buttonClickIconSize / 2,
         closeTo(origin.dy, 0.1));
     await tester.pump(const Duration(seconds: 2));
     expect(reactions, findsNothing);
@@ -405,8 +417,8 @@ void main() {
     final VoiceLoungeSession session =
         makeSession(lounge, isCreate: false, stores: stores);
     addTearDown(session.dispose);
-    lounge.loungeState.currentLoungeValue.value = VoiceLoungeInfo(
-        loungeID: 'voice_42',
+    lounge.loungeState.currentLoungeValue.value = LoungeInfo(
+        liveID: 'voice_42',
         ownerInfo: LiveUserInfo(userID: 'host_9', userName: 'Janny'));
     stores.audienceStore.liveAudienceState.audienceList.value = <LiveUserInfo>[
       LiveUserInfo(userID: 'a'),
@@ -505,8 +517,8 @@ void main() {
       final VoiceLoungeSession session =
           makeSession(lounge, isCreate: isHost, stores: stores);
       addTearDown(session.dispose);
-      lounge.loungeState.currentLoungeValue.value = VoiceLoungeInfo(
-          loungeID: 'voice_42',
+      lounge.loungeState.currentLoungeValue.value = LoungeInfo(
+          liveID: 'voice_42',
           ownerInfo: LiveUserInfo(userID: 'host_9', userName: 'Janny'));
       stores.audienceStore.liveAudienceState.audienceList.value =
           <LiveUserInfo>[
@@ -558,9 +570,10 @@ void main() {
         lounge.emitConnected();
         await tester.pumpWidget(MaterialApp(
             home: VoiceLoungeView(
-                mode: isHost
-                    ? const VoiceLoungeMode.create('voice_42')
-                    : const VoiceLoungeMode.join('voice_42'),
+                liveID: 'voice_42',
+                role: isHost
+                    ? VoiceLoungeRole.host
+                    : VoiceLoungeRole.audience,
                 session: session)));
         await tester.pump();
         expect(tester.takeException(), isNull);
@@ -637,7 +650,8 @@ void main() {
       lounge.emitConnected();
       await tester.pumpWidget(MaterialApp(
           home: VoiceLoungeView(
-              mode: const VoiceLoungeMode.create('voice_42'),
+              liveID: 'voice_42',
+              role: VoiceLoungeRole.host,
               session: session)));
       await tester.pump();
 
@@ -807,7 +821,16 @@ void main() {
       music.playStatus.value = MusicPlayStatus.paused;
       await tester.pump();
       expect(tester.widget<Slider>(find.byType(Slider)).value, 74);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(
+                  const ValueKey<String>('voice_lounge_music_track_0')),
+              matching: find.byWidgetPredicate((Widget widget) =>
+                  widget is Image &&
+                  widget.image is AssetImage &&
+                  (widget.image as AssetImage).assetName ==
+                      'assets/livekit_voicebgm_play.png')),
+          findsOneWidget);
       await closeSheet();
 
       await openMore();
@@ -842,7 +865,9 @@ void main() {
       lounge.emitConnected();
       await tester.pumpWidget(MaterialApp(
           home: VoiceLoungeView(
-              mode: const VoiceLoungeMode.join('voice_42'), session: session)));
+              liveID: 'voice_42',
+              role: VoiceLoungeRole.audience,
+              session: session)));
       await tester.pump();
       final Finder bar = find.byType(VoiceLoungeBottomBar);
       final Finder changer = find.byKey(
@@ -951,7 +976,7 @@ void main() {
 
   for (final Size size in <Size>[const Size(320, 640), const Size(390, 844)]) {
     testWidgets(
-        'music and audio keep fixed equal heights with independently scrollable content at ${size.width}',
+        'music sizes to its tracks and audio keeps independently scrollable content at ${size.width}',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -959,11 +984,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPadding);
-      final double originalMusicHeight = VoiceLoungeMusicView.panelHeight;
       final double originalAudioHeight =
           VoiceLoungeAudioEffectPanel.panelHeight;
       addTearDown(() {
-        VoiceLoungeMusicView.panelHeight = originalMusicHeight;
         VoiceLoungeAudioEffectPanel.panelHeight = originalAudioHeight;
       });
       final FakeVoiceLounge lounge = FakeVoiceLounge();
@@ -1007,9 +1030,9 @@ void main() {
       await open('Music');
       final Finder musicPanel =
           find.byKey(const ValueKey<String>('voice_lounge_music_fixed_height'));
-      expect(tester.getSize(musicPanel).height, 440);
-      expect(VoiceLoungeAudioEffectPanel.panelHeight,
-          VoiceLoungeMusicView.panelHeight);
+      expect(tester.getSize(musicPanel).height, 364);
+      expect(VoiceLoungeMusicView.panelHeight, 364);
+      expect(VoiceLoungeAudioEffectPanel.panelHeight, 440);
       expect(
           find.descendant(of: musicPanel, matching: find.byIcon(Icons.close)),
           findsNothing);
@@ -1021,43 +1044,48 @@ void main() {
       stores.musicStore.musicState.playStatus.value = MusicPlayStatus.loading;
       stores.musicStore.musicState.musicVolume.value = 74;
       await tester.pump();
-      expect(tester.getSize(musicPanel).height, 440);
+      expect(tester.getSize(musicPanel).height, 364);
       expect(tester.getRect(musicHeader), originalHeader);
       expect(tester.widget<Slider>(find.byType(Slider)).value, 74);
       final Finder current =
           find.byKey(const ValueKey<String>('voice_lounge_music_track_2'));
       expect(
           find.descendant(
-              of: current, matching: find.byIcon(Icons.pause_rounded)),
+              of: current,
+              matching: find.byWidgetPredicate((Widget widget) =>
+                  widget is Image &&
+                  widget.image is AssetImage &&
+                  (widget.image as AssetImage).assetName ==
+                      'assets/livekit_voicebgm_pause.png')),
           findsOneWidget);
       for (int index = 0; index < 4; index++) {
         expect(find.byKey(ValueKey<String>('voice_lounge_music_track_$index')),
             findsOneWidget);
       }
       await close();
-      VoiceLoungeMusicView.panelHeight = 280;
       await open('Music');
-      expect(tester.getSize(musicPanel).height, 280);
+      expect(tester.getSize(musicPanel).height, 364);
       final Rect header = tester.getRect(musicHeader);
       final Rect toolbar = tester.getRect(
           find.byKey(const ValueKey<String>('voice_lounge_music_toolbar')));
       final Finder list =
           find.byKey(const ValueKey<String>('voice_lounge_music_list'));
       await tester.drag(list, const Offset(0, -170));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(
           tester
               .state<ScrollableState>(
                   find.descendant(of: list, matching: find.byType(Scrollable)))
               .position
               .pixels,
-          greaterThan(0));
+          0);
       expect(tester.getRect(musicHeader), header);
       expect(
           tester.getRect(
               find.byKey(const ValueKey<String>('voice_lounge_music_toolbar'))),
           toolbar);
-      expect(tester.getSize(musicPanel).height, 280);
+      expect(tester.getSize(musicPanel).height, 364);
       await close();
       await open('Audio');
       final Finder audioPanel =
@@ -1075,7 +1103,8 @@ void main() {
           .byKey(const ValueKey<String>('voice_lounge_audio_settings_card'));
       final double originalTop = tester.getTopLeft(card).dy;
       await tester.drag(scroll, const Offset(0, -170));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(tester.getTopLeft(card).dy, originalTop);
       expect(tester.getRect(audioHeader), fixedHeader);
       expect(tester.getSize(audioPanel).height, 440);
@@ -1093,11 +1122,12 @@ void main() {
       final Rect reducedHeader = tester.getRect(audioHeader);
       final double reducedTop = tester.getTopLeft(card).dy;
       await tester.drag(scroll, const Offset(0, -170));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(tester.getTopLeft(card).dy, lessThan(reducedTop));
       expect(tester.getRect(audioHeader), reducedHeader);
       expect(tester.getSize(audioPanel).height, 320);
-      expect(VoiceLoungeMusicView.panelHeight, 280);
+      expect(VoiceLoungeMusicView.panelHeight, 364);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       session.release();
@@ -1157,14 +1187,25 @@ void main() {
     expect(music.started.single.path, endsWith('PositiveHappyAdvertising.mp3'));
     expect(music.started.single.loopCount, 0);
     expect(
-        find.descendant(of: first, matching: find.byIcon(Icons.pause_rounded)),
+        find.descendant(
+            of: first,
+            matching: find.byWidgetPredicate((Widget widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/livekit_voicebgm_pause.png')),
         findsOneWidget);
     await tester.tap(first);
     await tester.pump();
     expect(music.calls.last, 'pause');
     expect(
         find.descendant(
-            of: first, matching: find.byIcon(Icons.play_arrow_rounded)),
+            of: first,
+            matching: find.byWidgetPredicate((Widget widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/livekit_voicebgm_play.png')),
         findsOneWidget);
     await tester.tap(first);
     await tester.pump();
@@ -1230,7 +1271,11 @@ void main() {
         find.descendant(
             of: find
                 .byKey(const ValueKey<String>('voice_lounge_music_track_1')),
-            matching: find.byIcon(Icons.pause_rounded)),
+            matching: find.byWidgetPredicate((Widget widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/livekit_voicebgm_pause.png')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tapAt(const Offset(8, 8));
@@ -1295,7 +1340,11 @@ void main() {
         find.descendant(
             of: find
                 .byKey(const ValueKey<String>('voice_lounge_music_track_3')),
-            matching: find.byIcon(Icons.pause_rounded)),
+            matching: find.byWidgetPredicate((Widget widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/livekit_voicebgm_pause.png')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -1343,12 +1392,5 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     session.dispose();
-  });
-
-  test('voice_ prefix is the Native room routing convention', () {
-    const String liveID = 'voice_1234567';
-    expect(liveID.startsWith('voice_'), isTrue);
-    expect(const VoiceLoungeMode.create(liveID).isCreate, isTrue);
-    expect(const VoiceLoungeMode.join(liveID).isCreate, isFalse);
   });
 }

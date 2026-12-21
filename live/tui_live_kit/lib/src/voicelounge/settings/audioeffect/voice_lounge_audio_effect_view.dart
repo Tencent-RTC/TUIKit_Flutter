@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../../common/ui/voice_lounge_ui.dart';
+import 'voice_lounge_voice_tuner.dart';
 
 class VoiceLoungeAudioEffectView extends StatelessWidget {
   const VoiceLoungeAudioEffectView({
@@ -63,7 +64,8 @@ class VoiceLoungeAudioEffectView extends StatelessWidget {
                         color: color,
                         width: 40,
                         height: 24,
-                        onChanged: audioEffectStore.setVoiceEarMonitorEnable,
+                        onChanged: (bool value) =>
+                            VoiceLoungeVoiceTuner.setVoiceEarMonitorEnable(audioEffectStore, value),
                       ),
                     ]),
                   ),

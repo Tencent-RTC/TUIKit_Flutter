@@ -47,6 +47,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('connection entries keep normal style and forward taps when callbacks exist', (tester) async {
+    var coHostTaps = 0;
+    var coGuestTaps = 0;
+    Widget view({bool withCallbacks = false}) {
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(size: Size(390, 100)),
+          child: LiveBottomToolbarView(
+            onCoHost: withCallbacks ? () => coHostTaps++ : null,
+            onCoGuest: withCallbacks ? () => coGuestTaps++ : null,
+          ),
+        ),
+      );
+    }
+
+    void expectEntry(String key, bool enabled) {
+      final label = find.text(LiveKitResources.localizedString(key));
+      final control = find.ancestor(of: label, matching: find.byType(GestureDetector));
+      expect(tester.widget<GestureDetector>(control).onTap, enabled ? isNotNull : isNull);
+      final opacity = find.ancestor(of: control, matching: find.byType(Opacity));
+      expect(opacity, findsOneWidget);
+      expect(tester.widget<Opacity>(opacity).opacity, enabled ? 1.0 : 0.46);
+    }
+
+    await tester.pumpWidget(view());
+    for (final key in ['tuilivekit.pusher.cohost.title', 'tuilivekit.pusher.living.coguest']) {
+      expectEntry(key, false);
+      await tester.tap(find.text(LiveKitResources.localizedString(key)));
+      expect(tester.takeException(), isNull);
+    }
+
+    await tester.pumpWidget(view(withCallbacks: true));
+    for (final key in ['tuilivekit.pusher.cohost.title', 'tuilivekit.pusher.living.coguest']) {
+      expectEntry(key, true);
+      await tester.tap(find.text(LiveKitResources.localizedString(key)));
+      expect(tester.takeException(), isNull);
+    }
+    expect(coHostTaps, 1);
+    expect(coGuestTaps, 1);
+  });
+
   testWidgets('countdown leaves stage undimmed and keeps geometry across safe areas', (tester) async {
     for (final height in [844.0, 960.0]) {
       for (final safeBottom in [0.0, 16.0, 34.0]) {

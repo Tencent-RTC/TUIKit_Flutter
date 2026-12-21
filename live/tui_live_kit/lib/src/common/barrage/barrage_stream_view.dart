@@ -1,16 +1,19 @@
-/// 评论列表：等级徽章、主播徽章、气泡行、顶部渐隐、跟随最新与未读提示。
-///
-/// 视图只消费消息模型，不持有房间 Store。
+/// 弹幕时间线、入场横幅和即时礼物的布局及阅读锚点。
 library;
 
 import '../theme/live_theme.dart';
 import 'dart:math' as math;
 
+import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/widgets.dart';
 
+import 'audience_welcome_view.dart';
+import 'barrage_input_view.dart';
+import 'barrage_ui_store.dart';
+import 'barrage_gift_notice_view.dart';
 import 'emoji/barrage_emoji_converter.dart';
 
-import '../gift/gift_barrage_store.dart';
+import '../gift/display/gift_display_view.dart';
 import '../live_image_loader.dart';
 import '../live_kit_resources.dart';
 import '../theme/level_badge_view.dart';
@@ -77,7 +80,372 @@ class LiveMessage {
   int get hashCode => Object.hash(id, userName, content, level, isHost, gift, isSystemAnnouncement);
 }
 
+enum BarrageScene { playerPortrait, playerLandscape, pusher, voiceLounge }
+
+/// Barrage 组件统一持有评论、礼物评论、即时提示和入场欢迎的生命周期。
+class BarrageStreamController extends ChangeNotifier {
+  BarrageStreamController(
+    this.scene, {
+    BarrageStore Function(String liveID)? barrageStoreFactory,
+    GiftStore Function(String liveID)? giftStoreFactory,
+    LiveAudienceStore Function(String liveID)? audienceStoreFactory,
+    bool Function()? isMessageBanned,
+    AtomicPusher? pusher,
+    bool showsSystemAnnouncementOnConnect = true,
+    List<LiveMessage> Function(List<LiveMessage> messages)? messageTransform,
+  })  : _store = BarrageUIStore(
+          storeFactory: barrageStoreFactory,
+          giftStoreFactory: giftStoreFactory,
+          isMessageBanned: isMessageBanned,
+        ),
+        _pusher = pusher ?? (scene == BarrageScene.pusher ? AtomicPusher.shared : null),
+        _showsSystemAnnouncementOnConnect = showsSystemAnnouncementOnConnect,
+        _messageTransform = messageTransform,
+        giftNotices = GiftNoticeController(giftStoreFactory: giftStoreFactory),
+        _welcomes = AudienceWelcomeController(audienceStoreFactory: audienceStoreFactory) {
+    composer = BarrageInputController(
+      _store,
+      checkBanOnOpen: scene == BarrageScene.playerPortrait,
+      landscape: scene == BarrageScene.playerLandscape,
+    );
+    _store.onStateChanged = _updateMessages;
+    _store.onSendError = _handleSendError;
+    composer.addListener(_onEditingChanged);
+    GiftDisplayConfig.landscapeGiftAnimationEnabledListenable.addListener(_updateGiftNoticeSuspension);
+    _updateMessages();
+  }
+
+  final BarrageScene scene;
+  final BarrageUIStore _store;
+  final AtomicPusher? _pusher;
+  final bool _showsSystemAnnouncementOnConnect;
+  final GiftNoticeController giftNotices;
+  final AudienceWelcomeController _welcomes;
+  late final BarrageInputController composer;
+  List<LiveMessage> Function(List<LiveMessage> messages)? _messageTransform;
+  void Function(String message)? onSendError;
+  List<LiveMessage> _messages = const [];
+  bool _showsAnnouncement = false;
+  bool _hasConnectedForSystemAnnouncement = false;
+  bool _isSystemAnnouncementListening = false;
+  bool _isPresentationSuspended = false;
+  bool _isLandscapeMode = false;
+  double _contentHeight = 0;
+  double _visibleHeight = 184;
+  double? _editingHeight;
+  double? _contentBeforeEditing;
+  double? _panelHeight;
+
+  List<LiveMessage> get messages => _messages;
+  AudienceWelcomeController get welcomes => _welcomes;
+  String? get selfMessageBanError => _store.isSelfMessageBanned() ? BarrageUIStore.sendErrorMessage(10017) : null;
+
+  set messageTransform(List<LiveMessage> Function(List<LiveMessage> messages)? transform) {
+    _messageTransform = transform;
+  }
+
+  set ordersByArrival(bool value) => _store.ordersByArrival = value;
+
+  set giftNameFilter(bool Function(String giftName)? value) {
+    _store.giftNameFilter = value;
+    giftNotices.giftNameFilter = value;
+  }
+
+  set giftNoticeShowsAvatarBorder(bool value) => giftNotices.showsAvatarBorder = value;
+
+  void _handleSendError(String message) {
+    if (_store.liveID.isNotEmpty) onSendError?.call(message);
+  }
+
+  void _updateMessages() {
+    final isPusher = scene == BarrageScene.pusher;
+    final isPlayer = scene == BarrageScene.playerPortrait || scene == BarrageScene.playerLandscape;
+    final source = isPusher ? 'pusher' : 'player';
+    if (_store.liveID.isEmpty) _showsAnnouncement = false;
+    final messages = <LiveMessage>[
+      if (_store.liveID.isNotEmpty && (isPlayer || (isPusher && _showsAnnouncement)))
+        LiveMessage(
+          id: '$source-system-${_store.liveID}',
+          userName: '',
+          content: LiveKitResources.localizedString('tuilivekit.$source.system_announcement'),
+          level: 0,
+          isSystemAnnouncement: true,
+        ),
+      ..._store.comments,
+    ];
+    _messages = _messageTransform?.call(messages) ?? messages;
+    notifyListeners();
+  }
+
+  void refreshMessages() {
+    if (_store.liveID.isNotEmpty) _updateMessages();
+  }
+
+  Future<void> sendComment(String text) => _store.sendComment(text);
+
+  void bind({
+    required String liveID,
+    String hostUserID = '',
+    bool? bindsGiftBarrage = true,
+    bool presentationSuspended = false,
+    bool Function()? canPresentWelcome,
+  }) {
+    if (liveID.isEmpty) {
+      unbind();
+      return;
+    }
+    _isPresentationSuspended = presentationSuspended;
+    _store.bind(
+      liveID: liveID,
+      hostUserID: hostUserID,
+      usesGiftReceiverEvents: scene == BarrageScene.voiceLounge,
+    );
+    _store.setGiftBarrageSuspended(presentationSuspended);
+    if (bindsGiftBarrage != null) {
+      if (bindsGiftBarrage) {
+        _store.bindGiftBarrage();
+      } else {
+        _store.unbindGiftBarrage();
+      }
+    }
+    giftNotices.bind(
+      liveID: liveID,
+      hostUserID: hostUserID,
+      usesGiftReceiverEvents: scene == BarrageScene.voiceLounge,
+      isSuspended: _isGiftNoticeSuspended,
+    );
+    if (scene == BarrageScene.playerLandscape) {
+      _welcomes.unbind();
+    } else {
+      _welcomes.bind(
+        liveID,
+        canPresent: canPresentWelcome,
+        isSuspended: _isWelcomeSuspended,
+      );
+    }
+    _bindSystemAnnouncementIfNeeded();
+  }
+
+  void unbind({bool keepingMessages = false}) {
+    final retainedMessages = _messages;
+    _stopSystemAnnouncementListener();
+    _hasConnectedForSystemAnnouncement = false;
+    _showsAnnouncement = false;
+    giftNotices.unbind();
+    _welcomes.unbind();
+    _store.unbind();
+    _isPresentationSuspended = false;
+    if (keepingMessages) {
+      _messages = retainedMessages;
+      notifyListeners();
+    }
+  }
+
+  void bindGiftBarrage() => _store.bindGiftBarrage();
+  void unbindGiftBarrage() => _store.unbindGiftBarrage();
+
+  void setSuspended(bool suspended) {
+    if (_isPresentationSuspended == suspended) return;
+    _isPresentationSuspended = suspended;
+    _store.setGiftBarrageSuspended(suspended);
+    _updateGiftNoticeSuspension();
+    _welcomes.setSuspended(_isWelcomeSuspended);
+  }
+
+  void setLandscapeMode(bool landscape) {
+    if (_isLandscapeMode == landscape) return;
+    _isLandscapeMode = landscape;
+    _updateGiftNoticeSuspension();
+    _welcomes.setSuspended(_isWelcomeSuspended);
+  }
+
+  bool get _isWelcomeSuspended => _isPresentationSuspended || _isLandscapeMode;
+
+  bool get _isGiftNoticeSuspended =>
+      _isPresentationSuspended || (_isLandscapeMode && !GiftDisplayConfig.isLandscapeGiftAnimationEnabled);
+
+  void _updateGiftNoticeSuspension() => giftNotices.setSuspended(_isGiftNoticeSuspended);
+
+  void _bindSystemAnnouncementIfNeeded() {
+    final pusher = _pusher;
+    if (scene != BarrageScene.pusher ||
+        pusher == null ||
+        !_showsSystemAnnouncementOnConnect ||
+        _isSystemAnnouncementListening ||
+        _hasConnectedForSystemAnnouncement) {
+      return;
+    }
+    _isSystemAnnouncementListening = true;
+    pusher.state.networkState.addListener(_onPusherStateChanged);
+    pusher.state.pusherInfo.addListener(_onPusherStateChanged);
+    _onPusherStateChanged();
+  }
+
+  void _onPusherStateChanged() {
+    final pusher = _pusher;
+    if (scene != BarrageScene.pusher ||
+        pusher == null ||
+        _store.liveID.isEmpty ||
+        pusher.state.pusherInfo.value.liveID != _store.liveID ||
+        pusher.state.networkState.value != PusherConnectState.connected ||
+        _hasConnectedForSystemAnnouncement) {
+      return;
+    }
+    _hasConnectedForSystemAnnouncement = true;
+    _showsAnnouncement = true;
+    _stopSystemAnnouncementListener();
+    _updateMessages();
+  }
+
+  void _stopSystemAnnouncementListener() {
+    final pusher = _pusher;
+    if (!_isSystemAnnouncementListening || pusher == null) return;
+    pusher.state.networkState.removeListener(_onPusherStateChanged);
+    pusher.state.pusherInfo.removeListener(_onPusherStateChanged);
+    _isSystemAnnouncementListening = false;
+  }
+
+  void updateGiftPanel(bool presented, double heightAboveSafeArea) {
+    final height = presented ? heightAboveSafeArea : null;
+    if (_panelHeight == height) return;
+    _panelHeight = height;
+    notifyListeners();
+  }
+
+  void _onEditingChanged() {
+    if (composer.isPresented) {
+      _editingHeight ??= _visibleHeight;
+      _contentBeforeEditing ??= _contentHeight;
+    } else {
+      _editingHeight = null;
+      _contentBeforeEditing = null;
+    }
+    notifyListeners();
+  }
+
+  void _measureContent(double height) {
+    if ((_contentHeight - height).abs() <= 0.5) return;
+    _contentHeight = height;
+    if (_editingHeight == null) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    unbind();
+    GiftDisplayConfig.landscapeGiftAnimationEnabledListenable.removeListener(_updateGiftNoticeSuspension);
+    _store.onStateChanged = null;
+    _store.onSendError = null;
+    composer.dispose();
+    _welcomes.dispose();
+    giftNotices.dispose();
+    super.dispose();
+  }
+}
+
 class BarrageStreamView extends StatefulWidget {
+  /// 独立的通知视口保持在滚动区外。竖屏滑动仅作用于评论和横幅。
+  static Widget bound(
+    BarrageStreamController stream, {
+    double toolbarHeight = 0,
+    double safeBottom = 0,
+    List<Rect> Function()? seatRegions,
+    List<Rect> Function()? smallWindows,
+    double translation = 0,
+    double opacity = 1,
+    bool enabled = true,
+  }) {
+    if (stream.scene == BarrageScene.playerLandscape) {
+      return Offstage(
+          offstage: !enabled,
+          child: ListenableBuilder(
+              listenable: stream,
+              builder: (context, _) => BarrageStreamView(key: ObjectKey(stream), messages: stream._messages)));
+    }
+    return ListenableBuilder(
+      key: ObjectKey(stream),
+      listenable: Listenable.merge([stream, stream.composer.barTopInset, stream._welcomes, stream.giftNotices]),
+      builder: (context, _) => LayoutBuilder(builder: (context, constraints) {
+        final size = constraints.biggest;
+        final box = context.findRenderObject() as RenderBox?;
+        final bounds = Offset.zero & size;
+        Iterable<Rect> localRegions(List<Rect> Function()? query) {
+          if (box == null || !box.attached) return const [];
+          return (query?.call() ?? const <Rect>[])
+              .map((rect) => box.globalToLocal(rect.topLeft) & rect.size)
+              .where((rect) => !rect.isEmpty && rect.overlaps(bounds));
+        }
+
+        final pusher = stream.scene == BarrageScene.pusher;
+        final normalBottom = size.height - safeBottom - toolbarHeight - 14;
+        final seats = localRegions(seatRegions).toList();
+        double? top;
+        if (seats.isNotEmpty) {
+          final edge = math.min(size.height, seats.map((r) => r.bottom).reduce(math.max) + 8);
+          if (pusher || normalBottom - edge >= 184) top = edge;
+        } else if (pusher && stream._store.isGridActive) {
+          top = size.height;
+        }
+        final panel = stream._panelHeight;
+        final bottom = panel == null ? normalBottom : math.min(normalBottom, size.height - safeBottom - panel - 4);
+        final layout = LiveInteractionLayout(
+            topBoundary: top,
+            bottom: bottom,
+            contentHeight: stream._contentBeforeEditing ?? stream._contentHeight,
+            isWelcomeVisible: stream._welcomes.active != null,
+            giftNoticeHeight: stream.giftNotices.contentHeight,
+            safeBottom: size.height - safeBottom);
+        final editing = stream._editingHeight != null;
+        if (!editing) stream._visibleHeight = layout.visibleCommentHeight ?? layout.commentHeight;
+        final height = stream._editingHeight ?? layout.commentHeight;
+        final input = stream.composer.barTopInset.value ??
+            math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom) +
+                BarrageInputView.inputBarHeight +
+                20 +
+                BarrageInputView.keyboardGap;
+        final inset = editing ? input + 6 : size.height - bottom;
+        var width = math.min(size.width * defaultWidthRatio, size.width - 24);
+        final viewportBottom = size.height - inset;
+        for (final rect in localRegions(smallWindows)) {
+          if (rect.bottom > viewportBottom - height && rect.top < viewportBottom) {
+            width = math.min(width, rect.left - 8 - 12);
+          }
+        }
+        return Stack(children: [
+          Positioned.fill(
+              child: Transform.translate(
+                  offset: Offset(translation, 0),
+                  child: IgnorePointer(
+                      ignoring: opacity == 0,
+                      child: Opacity(
+                          opacity: opacity,
+                          child: Stack(children: [
+                            Positioned(
+                                left: 12,
+                                bottom: inset,
+                                width: math.max(17, width),
+                                height: height,
+                                child: BarrageStreamView(
+                                    key: ObjectKey(stream),
+                                    messages: stream._messages,
+                                    maximumVisibleHeight: editing ? null : layout.visibleCommentHeight,
+                                    onContentHeightChanged: stream._measureContent)),
+                            Positioned(
+                                left: 0,
+                                right: 0,
+                                top: layout.welcomeTop,
+                                height: AudienceWelcomeView.bannerSize.height,
+                                child: IgnorePointer(
+                                    child: ClipRect(
+                                        clipper: _WelcomeClipper(math.max(0, (top ?? 0) - layout.welcomeTop)),
+                                        child: AudienceWelcomeView(controller: stream._welcomes)))),
+                          ]))))),
+          BarrageGiftNoticeView.positioned(stream.giftNotices,
+              bottom: size.height - layout.giftNoticeBottom, availableHeight: layout.giftNoticeBottom - (top ?? 0)),
+        ]);
+      }),
+    );
+  }
+
   const BarrageStreamView({
     super.key,
     required this.messages,
@@ -125,6 +493,7 @@ class _BarrageStreamViewState extends State<BarrageStreamView> {
 
   double _lastVisibleContentHeight = -1;
   bool _contentSizeRefreshScheduled = false;
+  int _measurementGeneration = 0;
 
   @override
   void initState() {
@@ -386,23 +755,13 @@ class _BarrageStreamViewState extends State<BarrageStreamView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_messages.isEmpty) {
-      // 评论清空后同样要上报 0，避免横幅停在旧高度上。
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) {
-          return;
-        }
-        _notifyVisibleContentHeightIfNeeded();
-      });
-      return const SizedBox.shrink();
-    }
-    _pruneRowKeys();
+    final generation = ++_measurementGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted || generation != _measurementGeneration) return;
       _notifyVisibleContentHeightIfNeeded();
     });
+    if (_messages.isEmpty) return const SizedBox.shrink();
+    _pruneRowKeys();
 
     return Stack(
       children: <Widget>[
@@ -529,6 +888,15 @@ class _BarrageStreamViewState extends State<BarrageStreamView> {
       ],
     );
   }
+}
+
+class _WelcomeClipper extends CustomClipper<Rect> {
+  const _WelcomeClipper(this.top);
+  final double top;
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, top.clamp(0, size.height), size.width, size.height);
+  @override
+  bool shouldReclip(_WelcomeClipper oldClipper) => oldClipper.top != top;
 }
 
 class _VisibleAnchor {

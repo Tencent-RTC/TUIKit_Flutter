@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
+import '../../../common/follow_service.dart';
 import '../../../common/live_avatar_image.dart';
 import '../../../common/live_kit_resources.dart';
-import '../follow_service.dart';
 
 class HostInfoView extends StatefulWidget {
   const HostInfoView({
@@ -39,21 +39,16 @@ class HostInfoViewState extends State<HostInfoView> {
 
   @override
   void dispose() {
-    _detachLikeStore();
+    deactivateLikeCount();
     _followService.removeListener(_handleFollowStateChanged);
     unawaited(_followService.stopListening());
     super.dispose();
   }
 
-  void bind(
-    LiveInfo liveInfo, {
-    LikeStore? likeStore,
-    int? likeCount,
-  }) {
+  void bind(LiveInfo liveInfo, {int? likeCount}) {
     final bool userChanged = _liveInfo?.liveOwner.userID != liveInfo.liveOwner.userID;
     _liveInfo = liveInfo;
     if (likeCount != null) _likeCount = likeCount;
-    if (likeStore != null) _attachLikeStore(likeStore);
     final String selfUserID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
     _followButtonHidden = liveInfo.liveOwner.userID.isEmpty || liveInfo.liveOwner.userID == selfUserID;
     if (mounted) setState(() {});
@@ -65,7 +60,7 @@ class HostInfoViewState extends State<HostInfoView> {
   }
 
   void prepareForReuse() {
-    _detachLikeStore();
+    deactivateLikeCount();
     _liveInfo = null;
     _likeCount = 0;
     _followButtonHidden = false;
@@ -89,18 +84,24 @@ class HostInfoViewState extends State<HostInfoView> {
     if (mounted) setState(() {});
   }
 
-  void _attachLikeStore(LikeStore store) {
+  void activateLikeCount(String liveID) {
+    if (liveID.isEmpty) {
+      deactivateLikeCount();
+      return;
+    }
+    final LikeStore store = LikeStore.create(liveID);
     if (identical(_likeStore, store)) return;
-    _detachLikeStore();
+    deactivateLikeCount();
     _likeStore = store;
     _likeCount = store.likeState.totalLikeCount.value;
     _likeListener = () {
       setLikeCount(store.likeState.totalLikeCount.value);
     };
     store.likeState.totalLikeCount.addListener(_likeListener!);
+    if (mounted) setState(() {});
   }
 
-  void _detachLikeStore() {
+  void deactivateLikeCount() {
     final LikeStore? store = _likeStore;
     final VoidCallback? listener = _likeListener;
     if (store != null && listener != null) {
@@ -108,6 +109,8 @@ class HostInfoViewState extends State<HostInfoView> {
     }
     _likeStore = null;
     _likeListener = null;
+    _likeCount = 0;
+    if (mounted) setState(() {});
   }
 
   void _handleFollowStateChanged() {
@@ -198,7 +201,7 @@ class HostInfoViewState extends State<HostInfoView> {
                     maxLines: 1,
                     overflow: TextOverflow.clip,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 10,
                       height: 1.15,
                     ),

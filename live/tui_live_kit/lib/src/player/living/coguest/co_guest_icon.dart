@@ -4,6 +4,7 @@ import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../common/beauty/beauty_panel.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../../common/platform/audio_foreground_service_channel.dart';
 import 'co_guesting_panel.dart';
@@ -49,6 +50,7 @@ class CoGuestIconState extends State<CoGuestIcon> with WidgetsBindingObserver {
   String? _subscribedLiveID;
   LiveInfo? _liveInfo;
   List<SeatUserInfo> _connected = <SeatUserInfo>[];
+  final BeautyPanelController _beautyPanel = BeautyPanelController();
   OverlayEntry? _overlayEntry;
   _VisiblePanel _visiblePanel = _VisiblePanel.none;
   CoGuestStatus _lastUiState = CoGuestStatus.idle;
@@ -139,6 +141,7 @@ class CoGuestIconState extends State<CoGuestIcon> with WidgetsBindingObserver {
     _overlayEntry?.remove();
     _overlayEntry = null;
     _unbind();
+    _beautyPanel.dispose();
     _uiState.dispose();
     _openCameraAfterAccept.dispose();
     super.dispose();
@@ -398,8 +401,18 @@ class CoGuestIconState extends State<CoGuestIcon> with WidgetsBindingObserver {
   }
 
   void _removeOverlay() {
+    _beautyPanel.dismiss();
     _overlayEntry?.remove();
     _overlayEntry = null;
+  }
+
+  void _showBeauty() {
+    if (!mounted) return;
+    if (_visiblePanel == _VisiblePanel.connectedSettings) {
+      _visiblePanel = _VisiblePanel.none;
+      _removeOverlay();
+    }
+    _beautyPanel.show(context);
   }
 
   Widget _buildOverlay(BuildContext context) {
@@ -453,6 +466,7 @@ class CoGuestIconState extends State<CoGuestIcon> with WidgetsBindingObserver {
                       _lastUiState == CoGuestStatus.coGuesting ? _VisiblePanel.connected : _VisiblePanel.apply;
                   _overlayEntry?.markNeedsBuild();
                 },
+                onShowBeauty: _showBeauty,
                 onRequestCoGuest: () {
                   _applyForSeat(true);
                   _visiblePanel = _VisiblePanel.apply;

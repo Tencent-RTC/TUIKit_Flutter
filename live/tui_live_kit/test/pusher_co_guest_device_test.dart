@@ -51,9 +51,24 @@ class Guests implements CoGuestStore {
   @override
   final GuestsState coGuestState = GuestsState();
   final layouts = <int>[];
+  final hostListeners = <HostListener>[];
+  final rejectedUserIDs = <String>[];
+
   @override
   Future<CompletionHandler> setLayoutTemplate({required CoGuestLayoutTemplate template}) async {
     layouts.add(template.templateId);
+    return CompletionHandler();
+  }
+
+  @override
+  void addHostListener(HostListener listener) => hostListeners.add(listener);
+
+  @override
+  void removeHostListener(HostListener listener) => hostListeners.remove(listener);
+
+  @override
+  Future<CompletionHandler> rejectApplication(String userID) async {
+    rejectedUserIDs.add(userID);
     return CompletionHandler();
   }
 
@@ -115,6 +130,53 @@ void main() {
     expect(notifications, beforeSignal + 1);
     guests.coGuestState.connected.value = [];
     expect(notifications, beforeSignal + 1);
+  });
+
+  test('host application events are exposed only by SDK callbacks while active', () async {
+    final guests = Guests();
+    final store =
+        PusherCoGuestStore(liveID: 'room', localUserID: () => 'host', seatStore: Seats(), coGuestStore: guests);
+    final received = <String>[];
+    store.activate();
+    expect(guests.hostListeners, hasLength(1));
+    final dynamic dynamicStore = store;
+    dynamicStore.onApplicationReceived = received.add;
+    final listener = guests.hostListeners.single;
+
+    guests.coGuestState.applicants.value = [LiveUserInfo(userID: 'guest')];
+    guests.coGuestState.candidates.value = [LiveUserInfo(userID: 'candidate')];
+    expect(received, isEmpty, reason: 'full state refreshes must not be treated as new applications');
+    listener.onGuestApplicationReceived?.call(LiveUserInfo(userID: 'guest'));
+    expect(received, ['guest']);
+
+    store.deactivate();
+    expect(guests.hostListeners, isEmpty);
+    listener.onGuestApplicationReceived?.call(LiveUserInfo(userID: 'stale'));
+    expect(received, ['guest']);
+
+    store.activate();
+    final activeListener = guests.hostListeners.single;
+    store.dispose();
+    expect(guests.hostListeners, isEmpty);
+    activeListener.onGuestApplicationReceived?.call(LiveUserInfo(userID: 'disposed'));
+    expect(received, ['guest']);
+  });
+
+  test('bulk CoGuest rejection reuses pending guards without a rejected-ID cache', () async {
+    final guests = Guests();
+    final store =
+        PusherCoGuestStore(liveID: 'room', localUserID: () => 'host', seatStore: Seats(), coGuestStore: guests);
+    store.activate();
+    final dynamic dynamicStore = store;
+    dynamicStore.rejectApplications(['guest', 'guest', 'other']);
+    expect(guests.rejectedUserIDs, ['guest', 'other']);
+    await Future<void>.delayed(Duration.zero);
+    expect(store.state.pendingUserIDs, isEmpty);
+
+    dynamicStore.rejectApplications(['guest']);
+    await Future<void>.delayed(Duration.zero);
+    expect(guests.rejectedUserIDs, ['guest', 'other', 'guest']);
+    store.dispose();
   });
 
   test('layout connection is latched until the live session deactivates', () async {

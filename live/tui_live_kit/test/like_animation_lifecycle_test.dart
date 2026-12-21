@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tencent_live_uikit/src/common/like/like_animation_view.dart';
@@ -13,14 +15,14 @@ void main() {
     final second = LikeAnimationController();
     Widget view(LikeAnimationController controller) => MaterialApp(home: LikeAnimationView(controller: controller));
     await tester.pumpWidget(view(first));
-    first.showStageLike(point: const Offset(80, 100), auxiliaryOrigin: const Offset(200, 300));
+    first.showStageLike(point: const Offset(80, 100));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    second.showStageLike(point: const Offset(80, 100), auxiliaryOrigin: const Offset(200, 300));
+    second.showStageLike(point: const Offset(80, 100));
     await tester.pumpWidget(view(second));
     await tester.pump(const Duration(milliseconds: 180));
     final mainImage =
-        find.byWidgetPredicate((widget) => widget is Positioned && widget.width == 52 && widget.height == 52);
+        find.byWidgetPredicate((widget) => widget is Positioned && widget.width == 40 && widget.height == 40);
     expect(mainImage, findsWidgets);
     await tester.pump(const Duration(milliseconds: 500));
     expect(mainImage, findsNothing);
@@ -34,7 +36,7 @@ void main() {
     final controller = LikeAnimationController();
     Widget view() => MaterialApp(home: LikeAnimationView(controller: controller));
     await tester.pumpWidget(view());
-    controller.showReceivedLikes(count: 6, auxiliaryOrigin: const Offset(200, 300));
+    controller.handleReceiveLikesMessage(6);
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.byType(Image), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -45,35 +47,22 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('replacing incoming stream cancels the previous pending burst', (tester) async {
-    final controller = LikeAnimationController();
-    final oldCounts = StreamController<int>();
-    final newCounts = StreamController<int>();
-    Widget view(Stream<int> counts) => MaterialApp(
-          home: LikeAnimationView(
-            controller: controller,
-            receivedLikeCounts: counts,
-            auxiliaryOriginProvider: () => const Offset(200, 300),
-          ),
-        );
-    await tester.pumpWidget(view(oldCounts.stream));
-    oldCounts.add(6);
-    await tester.pump();
+  testWidgets('unbind cancels the previous pending burst and rebind starts a new one', (tester) async {
+    final controller = LikeAnimationController(storeFactory: (String liveID) => _FakeLikeStore(liveID));
+    Widget view() => MaterialApp(home: LikeAnimationView(controller: controller));
+    await tester.pumpWidget(view());
+    controller.bind('room-a');
+    controller.handleReceiveLikesMessage(6);
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.byType(Image), findsWidgets);
-    await tester.pumpWidget(view(newCounts.stream));
-    oldCounts.add(6);
+    controller.unbind();
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byType(Image), findsNothing);
-    newCounts.add(1);
-    await tester.pump();
+    controller.bind('room-b');
+    controller.handleReceiveLikesMessage(1);
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.byType(Image), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await oldCounts.close();
-      await newCounts.close();
-    });
     controller.dispose();
     expect(tester.takeException(), isNull);
   });
@@ -81,18 +70,18 @@ void main() {
   testWidgets('Clearing likes cancels delayed reactions before and during burst', (tester) async {
     final controller = LikeAnimationController();
     await tester.pumpWidget(MaterialApp(home: LikeAnimationView(controller: controller)));
-    controller.showReceivedLikes(count: 6, auxiliaryOrigin: const Offset(200, 300));
+    controller.handleReceiveLikesMessage(6);
     controller.removeAllAnimations();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(Image), findsNothing);
-    controller.showReceivedLikes(count: 6, auxiliaryOrigin: const Offset(200, 300));
+    controller.handleReceiveLikesMessage(6);
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.byType(Image), findsWidgets);
     controller.removeAllAnimations();
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(Image), findsNothing);
-    controller.showLocalLike(point: const Offset(100, 100), auxiliaryOrigin: const Offset(200, 300));
+    controller.showStageLike(point: const Offset(100, 100));
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
@@ -124,7 +113,11 @@ class _ScheduledTimer implements Timer {
 class _Clock {
   Duration now = Duration.zero;
   final timers = <_ScheduledTimer>[];
-  LikeSender sender() => LikeSender(now: () => now);
+  final stores = <String, _FakeLikeStore>{};
+  LikeAnimationController controller() => LikeAnimationController(
+        now: () => now,
+        storeFactory: (String liveID) => stores.putIfAbsent(liveID, () => _FakeLikeStore(liveID)),
+      );
   void run(void Function() body) =>
       runZoned(body, zoneSpecification: ZoneSpecification(createTimer: (self, parent, zone, delay, callback) {
         final timer = _ScheduledTimer(now + delay, callback);
@@ -133,129 +126,152 @@ class _Clock {
       }));
 }
 
+class _FakeLikeState extends LikeState {
+  @override
+  ValueListenable<int> get totalLikeCount => _totalLikeCount;
+  final ValueNotifier<int> _totalLikeCount = ValueNotifier<int>(0);
+}
+
+class _FakeLikeStore extends LikeStore {
+  _FakeLikeStore(this.liveID);
+
+  final String liveID;
+  final List<int> sent = <int>[];
+  final Set<LikeListener> listeners = <LikeListener>{};
+  final LikeState _state = _FakeLikeState();
+
+  @override
+  LikeState get likeState => _state;
+
+  @override
+  Future<CompletionHandler> sendLike(int count) async {
+    sent.add(count);
+    return CompletionHandler();
+  }
+
+  @override
+  void addLikeListener(LikeListener listener) {
+    listeners.add(listener);
+  }
+
+  @override
+  void removeLikeListener(LikeListener listener) {
+    listeners.remove(listener);
+  }
+}
+
 void _testLikeSending() {
   test('first send is immediate; bursts share the original six-second deadline', () {
     final clock = _Clock();
     clock.run(() {
-      final sent = <int>[];
-      final sender = clock.sender();
-      sender.sendLike();
-      sender.activate(sent.add);
-      sender.sendLike();
+      final controller = clock.controller()..bind('room-a');
+      final sent = clock.stores['room-a']!.sent;
+      controller.sendLike();
       expect(sent, [1]);
       clock.now = const Duration(seconds: 1);
-      sender.sendLike();
+      controller.sendLike();
       clock.now = const Duration(seconds: 5);
-      sender.sendLike();
+      controller.sendLike();
       expect(clock.timers, hasLength(1));
       expect(clock.timers.single.deadline, const Duration(seconds: 6));
       clock.now = const Duration(seconds: 6);
       clock.timers.single.deliver();
       expect(sent, [1, 2]);
-      sender.deactivate();
+      controller.unbind();
+      controller.dispose();
     });
   });
 
   test('exact boundary sends immediately and invalidates a queued timer in the same activation', () {
     final clock = _Clock();
     clock.run(() {
-      final sent = <int>[];
-      final sender = clock.sender()..activate(sent.add);
-      sender.sendLike();
+      final controller = clock.controller()..bind('room-a');
+      final sent = clock.stores['room-a']!.sent;
+      controller.sendLike();
       clock.now = const Duration(seconds: 1);
-      sender.sendLike();
+      controller.sendLike();
       final queued = clock.timers.single;
       clock.now = const Duration(seconds: 6);
-      sender.sendLike();
+      controller.sendLike();
       expect(sent, [1, 2]);
-      sender.sendLike();
+      controller.sendLike();
       queued.deliver();
       expect(sent, [1, 2]);
       expect(clock.timers.last.deadline, const Duration(seconds: 12));
       clock.now = const Duration(seconds: 12);
       clock.timers.last.deliver();
       expect(sent, [1, 2, 1]);
-      sender.deactivate();
+      controller.unbind();
+      controller.dispose();
     });
   });
 
-  test('switching rooms flushes only the old room and ordinary exit flushes once', () {
+  test('switching rooms discards the window remainder and removes the old listener', () {
     final clock = _Clock();
     clock.run(() {
-      final oldRoom = <int>[];
-      final newRoom = <int>[];
-      final sender = clock.sender()..activate(oldRoom.add);
-      sender.sendLike();
-      sender.sendLike();
-      sender.activate(newRoom.add);
-      expect(oldRoom, [1, 1]);
-      sender.sendLike();
-      sender.sendLike();
-      sender.deactivate();
-      sender.deactivate();
-      sender.sendLike();
+      final controller = clock.controller()..bind('room-a');
+      final oldRoom = clock.stores['room-a']!;
+      controller.sendLike();
+      clock.now = const Duration(seconds: 1);
+      controller.sendLike();
+      controller.bind('room-b');
+      final newRoom = clock.stores['room-b']!;
+      expect(oldRoom.listeners, isEmpty);
+      expect(newRoom.listeners, hasLength(1));
+      controller.sendLike();
+      controller.sendLike();
+      clock.now = const Duration(seconds: 7);
       for (final timer in clock.timers) {
         timer.deliver();
       }
-      expect(newRoom, [1, 1]);
-      expect(oldRoom, [1, 1]);
+      expect(oldRoom.sent, [1]);
+      expect(newRoom.sent, [1, 1]);
+      controller.unbind();
+      controller.dispose();
     });
   });
 
-  test('start failure discards pending likes and stale callbacks cannot affect reactivation', () {
+  test('unbind discards pending likes and stale callbacks cannot affect rebinding', () {
     final clock = _Clock();
     clock.run(() {
-      final sent = <int>[];
-      final sender = clock.sender()..activate(sent.add);
-      sender.sendLike();
-      sender.sendLike();
+      final controller = clock.controller()..bind('room-a');
+      final sent = clock.stores['room-a']!.sent;
+      controller.sendLike();
+      clock.now = const Duration(seconds: 1);
+      controller.sendLike();
       final oldTask = clock.timers.single;
-      sender.deactivate(discardPending: true);
-      sender.activate(sent.add); // Same room and same action, different activation.
-      sender.sendLike();
-      sender.sendLike();
+      controller.unbind();
+      controller.bind('room-a');
+      controller.sendLike();
+      controller.sendLike();
       oldTask.deliver();
       expect(sent, [1, 1]);
-      clock.now = const Duration(seconds: 6);
+      clock.now = const Duration(seconds: 7);
       clock.timers.last.deliver();
       expect(sent, [1, 1, 1]);
-      sender.deactivate();
-    });
-  });
-
-  test('exit clears state before invoking SDK action, including reentrant deactivation', () {
-    final clock = _Clock();
-    clock.run(() {
-      final sent = <int>[];
-      final sender = clock.sender();
-      sender.activate((count) {
-        sent.add(count);
-        if (sent.length > 1) sender.deactivate();
-      });
-      sender.sendLike();
-      sender.sendLike();
-      sender.deactivate();
-      expect(sent, [1, 1]);
+      controller.unbind();
+      controller.dispose();
     });
   });
 
   test('Pusher and Player instances have independent counts and windows', () {
     final clock = _Clock();
     clock.run(() {
-      final host = <int>[];
-      final viewer = <int>[];
-      final pusher = clock.sender()..activate(host.add);
-      final player = clock.sender()..activate(viewer.add);
-      pusher.sendLike();
-      pusher.sendLike();
+      final host = clock.controller()..bind('room-a');
+      final viewer = clock.controller()..bind('room-b');
+      host.sendLike();
+      clock.now = const Duration(seconds: 1);
+      host.sendLike();
       clock.now = const Duration(seconds: 2);
-      player.sendLike();
-      player.sendLike();
+      viewer.sendLike();
+      viewer.sendLike();
       expect(clock.timers.map((timer) => timer.deadline), [const Duration(seconds: 6), const Duration(seconds: 8)]);
-      pusher.deactivate(discardPending: true);
-      player.deactivate();
-      expect(host, [1]);
-      expect(viewer, [1, 1]);
+      host.unbind();
+      viewer.unbind();
+      expect(clock.stores['room-a']!.sent, [1]);
+      expect(clock.stores['room-b']!.sent, [1]);
+      host.dispose();
+      viewer.dispose();
     });
   });
 }

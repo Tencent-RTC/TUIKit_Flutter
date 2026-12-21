@@ -99,6 +99,7 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
   final PusherCoGuestState _state = PusherCoGuestState();
 
   final List<(Listenable, VoidCallback)> _stateListeners = <(Listenable, VoidCallback)>[];
+  HostListener? _hostListener;
   bool _isActive = false;
   bool _isConnected = false;
   int _activationID = 0;
@@ -107,6 +108,7 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
   Set<String> _seenApplicantIDs = <String>{};
 
   PusherCoGuestState get state => _state;
+  ValueChanged<String>? onApplicationReceived;
   ValueChanged<String>? onToast;
 
   void activate() {
@@ -115,7 +117,14 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
     }
     _isActive = true;
     _pendingDesiredLayout = _state.layout;
-    _activationID++;
+    final int activationID = ++_activationID;
+    _hostListener = HostListener(
+      onGuestApplicationReceived: (guestUser) {
+        if (!_isActive || _activationID != activationID) return;
+        onApplicationReceived?.call(guestUser.userID);
+      },
+    );
+    _sdkStore.addHostListener(_hostListener!);
     final CoGuestState sdkState = _sdkStore.coGuestState;
     for (final Listenable listenable in <Listenable>[
       sdkState.connected,
@@ -157,6 +166,9 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
     _isActive = false;
     _activationID++;
     _layoutOperationID++;
+    final hostListener = _hostListener;
+    if (hostListener != null) _sdkStore.removeHostListener(hostListener);
+    _hostListener = null;
     for (final (Listenable listenable, VoidCallback callback) in _stateListeners) {
       listenable.removeListener(callback);
     }
@@ -176,10 +188,6 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
   @override
   void selectLayout(CoGuestLayoutTemplate layout) {
     if (!_isActive || !pusherCoGuestLayouts.contains(layout) || layout == _state.layout || _state.isUpdatingLayout) {
-      return;
-    }
-    if (_state.connected.length > layout.guestCapacity) {
-      onToast?.call(LiveKitResources.localizedString('tuilivekit.pusher.coguest.error.capacity'));
       return;
     }
     final CoGuestLayoutTemplate previousLayout = _state.layout;
@@ -254,6 +262,12 @@ class PusherCoGuestStore extends ChangeNotifier implements PusherCoGuestActionHa
       _ => 'failed',
     };
     return LiveKitResources.localizedString('tuilivekit.pusher.coguest.error.layout_$suffix');
+  }
+
+  void rejectApplications(List<String> userIDs) {
+    for (final userID in userIDs) {
+      _perform(userID, () => _sdkStore.rejectApplication(userID));
+    }
   }
 
   @override

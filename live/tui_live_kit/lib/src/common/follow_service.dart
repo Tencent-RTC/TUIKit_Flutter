@@ -20,8 +20,7 @@ class PlayerFollowService extends ChangeNotifier {
   Future<void> startListening() async {
     if (_friendshipListener != null) return;
     final V2TimFriendshipListener listener = V2TimFriendshipListener(
-      onMyFollowingListChanged:
-          (List<V2TimUserFullInfo> userInfoList, bool isAdd) {
+      onMyFollowingListChanged: (List<V2TimUserFullInfo> userInfoList, bool isAdd) {
         final List<String> userIDs = userInfoList
             .map((V2TimUserFullInfo info) => info.userID ?? '')
             .where((String userID) => userID.isNotEmpty)
@@ -32,9 +31,7 @@ class PlayerFollowService extends ChangeNotifier {
     );
     _friendshipListener = listener;
     try {
-      await TencentImSDKPlugin.v2TIMManager
-          .getFriendshipManager()
-          .addFriendListener(listener: listener);
+      await TencentImSDKPlugin.v2TIMManager.getFriendshipManager().addFriendListener(listener: listener);
     } on Object {
       _friendshipListener = null;
     }
@@ -45,9 +42,7 @@ class PlayerFollowService extends ChangeNotifier {
     if (listener == null) return;
     _friendshipListener = null;
     try {
-      await TencentImSDKPlugin.v2TIMManager
-          .getFriendshipManager()
-          .removeFriendListener(listener: listener);
+      await TencentImSDKPlugin.v2TIMManager.getFriendshipManager().removeFriendListener(listener: listener);
     } on Object {
       // 监听器移除失败不改变本端已缓存的关注展示。
     }
@@ -55,15 +50,12 @@ class PlayerFollowService extends ChangeNotifier {
 
   Future<void> _refreshFollowTypes(List<String> userIDs) async {
     try {
-      final result = await TencentImSDKPlugin.v2TIMManager
-          .getFriendshipManager()
-          .checkFollowType(userIDList: userIDs);
+      final result = await TencentImSDKPlugin.v2TIMManager.getFriendshipManager().checkFollowType(userIDList: userIDs);
       if (result.code != 0 || result.data == null) return;
       for (final item in result.data!) {
         final String? userID = item.userID;
         if (userID == null || userID.isEmpty) continue;
-        final int type =
-            item.followType ?? FollowType.V2TIM_FOLLOW_TYPE_NONE;
+        final int type = item.followType ?? FollowType.V2TIM_FOLLOW_TYPE_NONE;
         _following[userID] = _isFollowed(type);
       }
       notifyListeners();
@@ -86,14 +78,12 @@ class PlayerFollowService extends ChangeNotifier {
     _loading.add(userID);
     notifyListeners();
     try {
-      final result = await TencentImSDKPlugin.v2TIMManager
-          .getFriendshipManager()
-          .checkFollowType(userIDList: <String>[userID]);
+      final result =
+          await TencentImSDKPlugin.v2TIMManager.getFriendshipManager().checkFollowType(userIDList: <String>[userID]);
       if (result.code != 0 || result.data == null || result.data!.isEmpty) {
         return result.desc;
       }
-      _following[userID] =
-          _isFollowed(result.data!.first.followType ?? FollowType.V2TIM_FOLLOW_TYPE_NONE);
+      _following[userID] = _isFollowed(result.data!.first.followType ?? FollowType.V2TIM_FOLLOW_TYPE_NONE);
       return null;
     } catch (error) {
       return error.toString();
@@ -113,9 +103,8 @@ class PlayerFollowService extends ChangeNotifier {
       final result = nextValue
           ? await manager.followUser(userIDList: <String>[userID])
           : await manager.unfollowUser(userIDList: <String>[userID]);
-      final bool itemSucceeded = result.data == null ||
-          result.data!.isEmpty ||
-          (result.data!.first.resultCode ?? 0) == 0;
+      final bool itemSucceeded =
+          result.data == null || result.data!.isEmpty || (result.data!.first.resultCode ?? 0) == 0;
       if (result.code != 0 || !itemSucceeded) {
         final String itemMessage = result.data?.first.resultInfo ?? '';
         return itemMessage.isEmpty ? result.desc : itemMessage;

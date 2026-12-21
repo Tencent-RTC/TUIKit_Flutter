@@ -110,6 +110,7 @@ class LiveBottomToolbarView extends StatelessWidget {
                       : i < 4
                           ? 0.5
                           : 0,
+                  isEnabled: callbacks[i] != null,
                   onPressed: callbacks[i],
                 ),
               ],
@@ -130,6 +131,7 @@ class _LivingActionControl extends StatelessWidget {
     required this.width,
     required this.labelStyle,
     this.iconTop = 0,
+    this.isEnabled = true,
     this.onPressed,
   });
 
@@ -139,47 +141,51 @@ class _LivingActionControl extends StatelessWidget {
   final double width;
   final TextStyle labelStyle;
   final double iconTop;
+  final bool isEnabled;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onPressed,
-      child: SizedBox(
-        width: width,
-        height: 46,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Positioned(
-              top: iconTop,
-              left: (width - iconSize.width) / 2,
-              width: iconSize.width,
-              height: iconSize.height,
-              child: Image(
-                image: LiveKitResources.image(assetName),
-                fit: BoxFit.contain,
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 30,
-              height: 16,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  softWrap: false,
-                  locale: Localizations.maybeLocaleOf(context),
-                  style: labelStyle,
+    return Opacity(
+      opacity: isEnabled ? 1 : 0.46,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: isEnabled ? onPressed : null,
+        child: SizedBox(
+          width: width,
+          height: 46,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned(
+                top: iconTop,
+                left: (width - iconSize.width) / 2,
+                width: iconSize.width,
+                height: iconSize.height,
+                child: Image(
+                  image: LiveKitResources.image(assetName),
+                  fit: BoxFit.contain,
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 30,
+                height: 16,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    softWrap: false,
+                    locale: Localizations.maybeLocaleOf(context),
+                    style: labelStyle,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

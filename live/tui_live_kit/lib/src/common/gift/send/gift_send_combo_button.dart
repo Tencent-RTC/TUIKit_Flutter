@@ -362,8 +362,8 @@ class _ComboFacePainter extends CustomPainter {
         // axis. Flutter's radius is the circle radius, not its diameter.
         radius: 0.55,
         colors: <Color>[
-          Colors.white.withOpacity(0.28),
-          Colors.white.withOpacity(0),
+          Colors.white.withValues(alpha: 0.28),
+          Colors.white.withValues(alpha: 0),
         ],
         stops: const <double>[0, 1],
       ).createShader(faceRect);
@@ -384,7 +384,7 @@ class _ComboFacePainter extends CustomPainter {
     if (activeSweep <= 0) return;
 
     final Paint glowPaint = Paint()
-      ..color = _brandBlue.withOpacity(0.72)
+      ..color = _brandBlue.withValues(alpha: 0.72)
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.butt
       ..style = PaintingStyle.stroke

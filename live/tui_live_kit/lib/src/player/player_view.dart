@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 
 import '../common/key_metrics.dart';
 import '../common/platform/screen_awake_channel.dart';
-import '../common/beauty/beauty_panel.dart';
 import '../common/live_kit_resources.dart';
 import '../common/theme/live_theme.dart';
 import '../common/theme/live_toast_view.dart';
@@ -16,7 +15,9 @@ import 'summary/summary_view.dart';
 import 'videoview/player_video_view.dart';
 import 'preview/preview_view.dart';
 import 'living/coguest/co_guest_icon.dart';
-import 'living/living_view.dart';
+import '../common/landscape_manager.dart';
+import 'living/portrait_living_view.dart';
+import 'living/landscape_living_view.dart';
 
 part 'player_controller.dart';
 
@@ -45,7 +46,8 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
   bool _screenAwakeAttached = true;
   AppLifecycleState? _lifecycle = WidgetsBinding.instance.lifecycleState;
   LiveInfo liveInfo = LiveInfo();
-  final GlobalKey<LivingViewState> livingKey = GlobalKey<LivingViewState>();
+  final GlobalKey<PortraitLivingViewState> livingKey = GlobalKey<PortraitLivingViewState>();
+  PlayerOrientation _orientation = PlayerOrientation.portrait;
 
   @override
   void initState() {
@@ -57,6 +59,7 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
     controller.setLiveInfo(widget.liveInfo);
     controller.status.addListener(refresh);
     controller._joinLiveEntranceEnabled.addListener(refresh);
+    controller._landscapeAvailable.addListener(_onLandscapeAvailabilityChanged);
     WidgetsBinding.instance.addObserver(this);
     _updateScreenAwake();
   }
@@ -105,6 +108,26 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  void _onLandscapeAvailabilityChanged() {
+    if (!controller._landscapeAvailable.value && _orientation == PlayerOrientation.landscape) {
+      _applyOrientation(PlayerOrientation.portrait);
+    }
+    refresh();
+  }
+
+  void _applyOrientation(PlayerOrientation next) {
+    if (next == PlayerOrientation.landscape && !controller._landscapeAvailable.value) {
+      return;
+    }
+    if (_orientation == next) {
+      return;
+    }
+    setState(() => _orientation = next);
+    controller._setLandscape(next == PlayerOrientation.landscape);
+    unawaited(LandscapeManager.apply(next));
+    livingKey.currentState?.setLandscapeMode(next == PlayerOrientation.landscape);
+  }
+
   void _updateScreenAwake() {
     final status = controller.status.value;
     final playing = status == PlayerStatus.playing || status == PlayerStatus.inRoom || status == PlayerStatus.coGuest;
@@ -140,6 +163,7 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     controller.status.removeListener(refresh);
     controller._joinLiveEntranceEnabled.removeListener(refresh);
+    controller._landscapeAvailable.removeListener(_onLandscapeAvailabilityChanged);
     controller._detach(this);
     if (ownsController) controller.dispose();
     super.dispose();
@@ -166,13 +190,14 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
               reason: controller.endedReason,
             ),
           if (showsOverlay)
-            LivingView(
+            PortraitLivingView(
               key: livingKey,
               videoGeometryChanges: controller._videoController.geometryChanges,
               videoSeatRegions: controller._videoController.seatRegions,
               isCoHostConnected: () => controller._videoController.coHostConnected.value,
               adminDeviceRequestsEnabled: controller._adminDeviceRequestsEnabled,
               liveInfo: liveInfo,
+              player: controller._videoController.player,
               safeAreaInsets: controller._contentSafeAreaInsets,
               onCoGuestUiStateChanged: controller._handleCoGuestUiState,
               onToast: (message) {
@@ -185,12 +210,44 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
                 }
               },
             ),
+          if (showsOverlay && _orientation == PlayerOrientation.portrait && controller._landscapeAvailable.value)
+            Positioned(
+              right: 20,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Transform.translate(
+                  offset: const Offset(0, 70),
+                  child: Semantics(
+                    button: true,
+                    label: '切换横屏',
+                    child: GestureDetector(
+                      onTap: () => _applyOrientation(PlayerOrientation.landscape),
+                      child: Image(
+                        image: LiveKitResources.image('livekit_landscape_switch'),
+                        width: 28,
+                        height: 28,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (showsOverlay && _orientation == PlayerOrientation.landscape)
+            Positioned.fill(
+              child: LandscapeLivingView(
+                onExitLandscape: () => _applyOrientation(PlayerOrientation.portrait),
+                liveInfo: liveInfo,
+                player: controller._videoController.player,
+              ),
+            ),
           if (showsEntrance)
             PreviewView(
               liveInfo: liveInfo,
               onTapEnter: handleJoinLiveEntranceTap,
             ),
-          if (showsOverlay)
+          if (showsOverlay && _orientation == PlayerOrientation.portrait)
             Positioned(
               right: 12,
               top: math.max(MediaQuery.paddingOf(context).top, controller._contentSafeAreaInsets.top) + 13,
@@ -267,9 +324,42 @@ class _PlayerViewControllerImpl implements PlayerViewController {
   final ValueNotifier<bool> _adminDeviceRequests = ValueNotifier<bool>(false);
   final PlayerVideoViewController _video = PlayerVideoViewController();
   final LiveToastController _toast = LiveToastController();
+  final ValueNotifier<bool> _landscapeAvailableValue = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isLandscapeValue = ValueNotifier<bool>(false);
+  bool _isLandscapeAvailable = false;
+
+  bool get isLandscapeAvailable => _isLandscapeAvailable;
 
   _PlayerViewControllerImpl() {
     _status.addListener(_syncPlayerStatusToVideo);
+    _video.player.state.statistics.addListener(_onStatisticsChanged);
+  }
+
+  void _onStatisticsChanged() {
+    final PlayerStatistics statistics = _video.player.state.statistics.value;
+    if (update(statistics.videoWidth, statistics.videoHeight)) {
+      _landscapeAvailableValue.value = isLandscapeAvailable;
+    }
+  }
+
+  /// Returns true when the landscape capability changed.
+  bool update(int videoWidth, int videoHeight) {
+    print('Landscape update width =$videoWidth, height = $videoHeight');
+    final bool value = videoWidth > 0 && videoHeight > 0 && videoWidth > videoHeight;
+    if (value == _isLandscapeAvailable) {
+      return false;
+    }
+    _isLandscapeAvailable = value;
+    return true;
+  }
+
+  void reset() {
+    _isLandscapeAvailable = false;
+  }
+
+  void _resetOrientation() {
+    reset();
+    _landscapeAvailableValue.value = false;
   }
 
   void _syncPlayerStatusToVideo() {
@@ -323,6 +413,17 @@ class _PlayerViewControllerImpl implements PlayerViewController {
 
   @override
   ValueListenable<bool> get _adminDeviceRequestsEnabled => _adminDeviceRequests;
+
+  @override
+  ValueListenable<bool> get _landscapeAvailable => _landscapeAvailableValue;
+
+  @override
+  ValueListenable<bool> get isLandscape => _isLandscapeValue;
+
+  @override
+  void _setLandscape(bool value) {
+    _isLandscapeValue.value = value;
+  }
 
   @override
   PlayerVideoViewController get _videoController => _video;
@@ -382,6 +483,7 @@ class _PlayerViewControllerImpl implements PlayerViewController {
   @override
   void stopPlay() {
     _video.stopPreview();
+    _resetOrientation();
     _isPlaying = false;
     if (_status.value == PlayerStatus.playing) {
       _status.value = PlayerStatus.idle;
@@ -526,14 +628,11 @@ class _PlayerViewControllerImpl implements PlayerViewController {
     endedReason = reason;
     _status.value = PlayerStatus.end;
     _state?.refresh();
-    if (reason != null && reason.isNotEmpty) {
-      showToast(reason);
-    }
   }
 
   /// 对应 iOS `PlayerViewImpl.suspendCapture`：退后台关闭摄像头并静音麦位。
   @override
-  void suspendCapture(GlobalKey<LivingViewState> livingKey) {
+  void suspendCapture(GlobalKey<PortraitLivingViewState> livingKey) {
     if (!_isJoinedChannel || _status.value != PlayerStatus.coGuest) return;
     final String liveID = this.liveID;
     if (liveID.isEmpty) return;
@@ -665,6 +764,9 @@ class _PlayerViewControllerImpl implements PlayerViewController {
     _joiningLiveID = null;
     _state = null;
     _toast.dispose();
+    _video.player.state.statistics.removeListener(_onStatisticsChanged);
+    _landscapeAvailableValue.dispose();
+    _isLandscapeValue.dispose();
     _video.dispose();
     _status.removeListener(_syncPlayerStatusToVideo);
     _status.dispose();

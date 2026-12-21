@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tencent_live_uikit/src/common/barrage/barrage_stream_view.dart';
-import 'package:tencent_live_uikit/src/common/gift/gift_barrage_store.dart';
+import 'package:tencent_live_uikit/src/common/barrage/barrage_ui_store.dart';
 
 void main() {
-  testWidgets('Failed gift image collapses both image and spacing',
-      (tester) async {
+  testWidgets('Failed gift image collapses both image and spacing', (tester) async {
     Widget view(String url) => MaterialApp(
         home: Center(
             child: GiftCommentRow(

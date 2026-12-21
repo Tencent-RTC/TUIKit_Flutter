@@ -53,7 +53,7 @@ void main() {
           final painter = decoration.createBoxPainter();
           painter.paint(probe, Offset.zero, const ImageConfiguration(size: Size(48, 48)));
           // The shader already contains alpha: the paint must not erase it.
-          expect(probe.paints.firstWhere((paint) => paint.shader != null).color.alpha, 255);
+          expect((probe.paints.firstWhere((paint) => paint.shader != null).color.toARGB32() >> 24) & 0xFF, 255);
           painter.dispose();
         } else {
           expect(decoration.gradient, isNull);

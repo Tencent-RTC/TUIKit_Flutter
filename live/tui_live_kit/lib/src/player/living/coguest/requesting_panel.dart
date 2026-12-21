@@ -78,7 +78,7 @@ class _RequestingPanelState extends State<RequestingPanel> {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: _CoGuestRequestStyle.avatarBorder),
+                    border: Border.all(color: _CoGuestRequestStyle.avatarBorder, width: 2),
                   ),
                   child: LiveAvatarImage(avatarURL: owner.avatarURL),
                 ),
@@ -218,7 +218,7 @@ String _text(String zh, String en) {
 }
 
 abstract final class _CoGuestRequestStyle {
-  static const avatarBorder = Color(0xD14A9EFF);
+  static const avatarBorder = Color(0xFF4A9EFF);
   static const cancelBackground = Color(0x12FFFFFF);
   static const cancelBorder = Color(0x1AFFFFFF);
   static const cancelForeground = Color(0xB8FFFFFF);

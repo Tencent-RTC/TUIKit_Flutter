@@ -3,7 +3,6 @@ import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tencent_live_uikit/src/common/barrage/barrage_stream_view.dart';
 import 'package:tencent_live_uikit/src/common/barrage/barrage_ui_store.dart';
-import 'package:tencent_live_uikit/src/common/gift/gift_barrage_store.dart';
 import 'package:tencent_live_uikit/src/common/theme/level_badge_view.dart';
 import 'package:tencent_live_uikit/src/common/live_kit_resources.dart';
 
@@ -11,9 +10,9 @@ void main() {
   testWidgets('comment levels use the SDK message snapshot, including zero', (tester) async {
     final source = _CommentSource();
     final store = BarrageUIStore(storeFactory: (_) => source);
-    store.activate(liveID: 'room', hostUserID: 'host');
+    store.bind(liveID: 'room', hostUserID: 'host');
     addTearDown(() {
-      store.deactivate();
+      store.unbind();
       source.messageList.dispose();
     });
     BarrageComment comment(String sender, int level) {

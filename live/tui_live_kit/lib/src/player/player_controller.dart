@@ -25,6 +25,8 @@ abstract class PlayerViewController {
 
   ValueListenable<bool> get joinInProgress;
 
+  ValueListenable<bool> get isLandscape;
+
   String get liveID;
 
   /// 结束原因，非空时由 `SummaryView` 展示。
@@ -35,7 +37,7 @@ abstract class PlayerViewController {
 
   LiveToastController get _toastController;
 
-  void suspendCapture(GlobalKey<LivingViewState> livingKey);
+  void suspendCapture(GlobalKey<PortraitLivingViewState> livingKey);
 
   Future<void> restoreCaptureIfNeeded();
 
@@ -70,6 +72,9 @@ abstract class PlayerViewController {
 
   ValueListenable<bool> get _adminDeviceRequestsEnabled;
 
+  /// True only when the SDK statistics report a landscape video stream.
+  ValueListenable<bool> get _landscapeAvailable;
+
   PlayerVideoViewController get _videoController;
 
   EdgeInsets get _contentSafeAreaInsets;
@@ -79,6 +84,8 @@ abstract class PlayerViewController {
   Future<void> _handleJoinLiveEntranceTap();
 
   Future<void> _handleCloseClick();
+
+  void _setLandscape(bool value);
 
   void _attach(_PlayerViewState state);
 

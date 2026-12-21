@@ -42,9 +42,8 @@ void main() {
     DateTime Function()? now,
   }) {
     return VoiceLoungeSession(
-      mode: isCreate
-          ? VoiceLoungeMode.create(liveID)
-          : VoiceLoungeMode.join(liveID),
+      liveID: liveID,
+      role: isCreate ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
       lounge: lounge,
       stores: stores,
       identity: const FakeIdentity(),

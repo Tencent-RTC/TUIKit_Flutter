@@ -38,8 +38,7 @@ class LiveListViewController {
   void _attach(_PagerViewState state) {
     _state = state;
     final List<LiveInfo>? pendingData = _pendingData;
-    final List<LiveInfo> pendingAppendedData =
-        List<LiveInfo>.of(_pendingAppendedData);
+    final List<LiveInfo> pendingAppendedData = List<LiveInfo>.of(_pendingAppendedData);
     _pendingData = null;
     _pendingAppendedData.clear();
     if (pendingData != null) {
@@ -111,9 +110,11 @@ class _PagerViewState extends State<PagerView> {
   bool _swipeDisabledByJoin = false;
   bool _swipeDisabledByCoGuest = false;
   bool _swipeDisabledByTransition = false;
+  bool _swipeDisabledByLandscape = false;
   PageCell? _currentPageCell;
   VoidCallback? _currentStatusListener;
   VoidCallback? _currentJoinListener;
+  VoidCallback? _currentLandscapeListener;
   EdgeInsets _safeAreaInsets = EdgeInsets.zero;
   int _currentIndex = 0;
   PageCell? _pendingSlideInPageCell;
@@ -230,8 +231,7 @@ class _PagerViewState extends State<PagerView> {
     if (deduplicated.isEmpty) return;
 
     final Map<String, int> existingIndexByID = <String, int>{
-      for (int index = 0; index < _liveList.length; index++)
-        _liveList[index].liveID: index,
+      for (int index = 0; index < _liveList.length; index++) _liveList[index].liveID: index,
     };
     final List<LiveInfo> next = List<LiveInfo>.of(_liveList);
     bool changed = false;
@@ -254,8 +254,7 @@ class _PagerViewState extends State<PagerView> {
   }
 
   bool get _isPageScrolling {
-    return _pageController.hasClients &&
-        _pageController.position.isScrollingNotifier.value;
+    return _pageController.hasClients && _pageController.position.isScrollingNotifier.value;
   }
 
   void _flushDeferredData() {
@@ -275,8 +274,7 @@ class _PagerViewState extends State<PagerView> {
   void _prependInitialLiveIDIfNeeded() {
     final String initialLiveID = widget.initialLiveID;
     if (initialLiveID.isEmpty) return;
-    final List<LiveInfo> currentList =
-        LiveListStore.shared.liveState.liveList.value;
+    final List<LiveInfo> currentList = LiveListStore.shared.liveState.liveList.value;
     LiveInfo? initialLiveInfo;
     for (final LiveInfo info in currentList) {
       if (info.liveID == initialLiveID) {
@@ -302,8 +300,7 @@ class _PagerViewState extends State<PagerView> {
   }
 
   LiveInfo _placeholderLiveInfo(String liveID) {
-    final List<LiveInfo> currentList =
-        LiveListStore.shared.liveState.liveList.value;
+    final List<LiveInfo> currentList = LiveListStore.shared.liveState.liveList.value;
     LiveInfo? initialLiveInfo;
     for (final LiveInfo info in currentList) {
       if (info.liveID == liveID) {
@@ -325,9 +322,7 @@ class _PagerViewState extends State<PagerView> {
     final Set<String> liveIDs = <String>{
       for (final LiveInfo info in _liveList) info.liveID,
     };
-    final List<String> removedLiveIDs = _pageCells.keys
-        .where((String liveID) => !liveIDs.contains(liveID))
-        .toList();
+    final List<String> removedLiveIDs = _pageCells.keys.where((String liveID) => !liveIDs.contains(liveID)).toList();
     for (final String liveID in removedLiveIDs) {
       final PageCell? pageCell = _pageCells.remove(liveID);
       if (pageCell == null) continue;
@@ -377,8 +372,7 @@ class _PagerViewState extends State<PagerView> {
         onJoinLiveClicked: () => _handleManualJoinSucceeded(pageCell),
         onCloseClicked: _handleClose,
       );
-      pageCell.setJoinLiveEntranceEnabled(
-          _swipeBehavior == _SwipeBehavior.previewOnly);
+      pageCell.setJoinLiveEntranceEnabled(_swipeBehavior == _SwipeBehavior.previewOnly);
       pageCell.updateSafeArea(_safeAreaInsets);
       return pageCell;
     });
@@ -420,33 +414,49 @@ class _PagerViewState extends State<PagerView> {
       _updateSwipeEnabled();
     }
 
+    void landscapeListener() {
+      if (!mounted || !identical(_currentPageCell, pageCell)) return;
+      final bool isLandscape = pageCell.controller.isLandscape.value;
+      if (isLandscape == _swipeDisabledByLandscape) return;
+      _swipeDisabledByLandscape = isLandscape;
+      _updateSwipeEnabled();
+    }
+
     _currentStatusListener = listener;
     _currentJoinListener = joinListener;
+    _currentLandscapeListener = landscapeListener;
     pageCell.controller.status.addListener(listener);
     pageCell.controller.joinInProgress.addListener(joinListener);
+    pageCell.controller.isLandscape.addListener(landscapeListener);
     listener();
     joinListener();
+    landscapeListener();
   }
 
   void _detachCurrentStatusListener() {
     final PageCell? pageCell = _currentPageCell;
     final VoidCallback? statusListener = _currentStatusListener;
     final VoidCallback? joinListener = _currentJoinListener;
+    final VoidCallback? landscapeListener = _currentLandscapeListener;
     if (pageCell != null && statusListener != null) {
       pageCell.controller.status.removeListener(statusListener);
     }
     if (pageCell != null && joinListener != null) {
       pageCell.controller.joinInProgress.removeListener(joinListener);
     }
+    if (pageCell != null && landscapeListener != null) {
+      pageCell.controller.isLandscape.removeListener(landscapeListener);
+    }
     _currentStatusListener = null;
     _currentJoinListener = null;
+    _currentLandscapeListener = null;
     _swipeDisabledByJoin = false;
     _swipeDisabledByCoGuest = false;
+    _swipeDisabledByLandscape = false;
   }
 
-  bool get _scrollEnabled => !(_swipeDisabledByJoin ||
-      _swipeDisabledByCoGuest ||
-      _swipeDisabledByTransition);
+  bool get _scrollEnabled =>
+      !(_swipeDisabledByJoin || _swipeDisabledByCoGuest || _swipeDisabledByTransition || _swipeDisabledByLandscape);
 
   void _updateSwipeEnabled() {
     if (mounted) setState(() {});
@@ -466,6 +476,7 @@ class _PagerViewState extends State<PagerView> {
     _swipeDisabledByJoin = false;
     _swipeDisabledByCoGuest = false;
     _swipeDisabledByTransition = false;
+    _swipeDisabledByLandscape = false;
     _swipeBehavior = _SwipeBehavior.previewOnly;
   }
 
@@ -609,8 +620,7 @@ class _PagerViewState extends State<PagerView> {
       return;
     }
     final int resolvedIndex = targetIndex.clamp(0, _liveList.length - 1);
-    if (_pageController.hasClients &&
-        _pageController.page?.round() != resolvedIndex) {
+    if (_pageController.hasClients && _pageController.page?.round() != resolvedIndex) {
       _suppressedPageChangedIndex = resolvedIndex;
       _pageController.jumpToPage(resolvedIndex);
     }
@@ -670,8 +680,7 @@ class _PagerViewState extends State<PagerView> {
     final int targetIndex = delta > 0 ? _currentIndex + 1 : _currentIndex - 1;
     if (targetIndex < 0 || targetIndex >= _liveList.length) return;
     final PageCell? targetPageCell = _pageCellAt(targetIndex);
-    if (targetPageCell == null ||
-        identical(_pendingSlideInPageCell, targetPageCell)) {
+    if (targetPageCell == null || identical(_pendingSlideInPageCell, targetPageCell)) {
       return;
     }
     _cancelPendingIfAny();
@@ -693,8 +702,7 @@ class _PagerViewState extends State<PagerView> {
       _suppressedPageChangedIndex = null;
       return;
     }
-    if (_bindingObserver != null &&
-        _bindingObserver!.appLifecycleState != AppLifecycleState.resumed) {
+    if (_bindingObserver != null && _bindingObserver!.appLifecycleState != AppLifecycleState.resumed) {
       final int previousIndex = _currentIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_pageController.hasClients) return;
@@ -759,9 +767,7 @@ class _PagerViewState extends State<PagerView> {
         child: PageView.builder(
           controller: _pageController,
           scrollDirection: Axis.vertical,
-          physics: _scrollEnabled
-              ? const PageScrollPhysics()
-              : const NeverScrollableScrollPhysics(),
+          physics: _scrollEnabled ? const PageScrollPhysics() : const NeverScrollableScrollPhysics(),
           itemCount: _liveList.length,
           onPageChanged: _handlePageChanged,
           itemBuilder: (BuildContext context, int index) {

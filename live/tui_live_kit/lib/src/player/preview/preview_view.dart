@@ -77,7 +77,7 @@ class PreviewViewState extends State<PreviewView> with SingleTickerProviderState
                 height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: 25),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.14),
+                  color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: Colors.white,
@@ -154,7 +154,7 @@ class PreviewViewState extends State<PreviewView> with SingleTickerProviderState
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.55),
+                        color: Colors.white.withValues(alpha: 0.55),
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),

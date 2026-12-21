@@ -9,12 +9,11 @@ import 'dart:math' as math;
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
-import '../../common/audience/audience_welcome_view.dart';
+import '../../common/barrage/audience_welcome_view.dart';
 import '../../common/barrage/barrage_input_view.dart';
 import '../../common/barrage/barrage_stream_view.dart';
-import '../../common/barrage/barrage_ui_store.dart';
+import '../../common/barrage/barrage_gift_notice_view.dart';
 import '../../common/gift/display/gift_display_view.dart';
-import '../../common/gift/gift_barrage_store.dart';
 import '../../common/gift/send/gift_send_panel_view.dart';
 import '../../common/like/like_animation_view.dart';
 import '../../player/living/audience/audience_list_panel.dart';
@@ -42,25 +41,16 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
   final GlobalKey _likeLayerKey = GlobalKey();
   final GlobalKey _likeButtonKey = GlobalKey();
   final LikeAnimationController _likeAnimationController = LikeAnimationController();
-  final AudienceWelcomeController _welcomeController = AudienceWelcomeController();
-  final ValueNotifier<List<LiveMessage>> _comments = ValueNotifier<List<LiveMessage>>(const <LiveMessage>[]);
   VoiceLoungeSession? _session;
   VoiceLoungeStoreBinding? _boundStores;
+  BarrageStreamController? _stream;
   GiftDisplayController? _giftDisplayController;
   VoiceLoungeGiftRankController? _giftRank;
-  BarrageUIStore? _commentStore;
-  GiftBarrageStore? _giftBarrageStore;
   VoiceLoungeSeatStore? _seatStore;
   VoiceLoungeSeatTapHandler? _seatTapHandler;
   double _visibleCommentHeight = 0;
   bool _appActive = true;
   bool _tickerEnabled = true;
-  bool _sendingComment = false;
-  bool _commentSendSucceeded = false;
-  bool _isCommentComposerVisible = false;
-  int _interactionGeneration = 0;
-
-  late final LiveAudienceListener _audienceListener = LiveAudienceListener(onAudienceJoined: _onAudienceJoined);
 
   @override
   void initState() {
@@ -88,30 +78,35 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
         onSendGift: (userID, nickname) => _presentGiftPanel(userID),
       );
       if (stores != null) {
-        _giftDisplayController = GiftDisplayController(liveID: session.liveID, giftStore: stores.gift);
+        _giftDisplayController = GiftDisplayController(
+          liveID: session.liveID,
+          giftStore: stores.gift,
+          usesGiftReceiverEvents: true,
+        )
+          ..hostUserID = session.hostUserID
+          ..giftNameFilter = _acceptsGift
+          ..setSuspended(!_interactionsVisible);
         _giftRank = VoiceLoungeGiftRankController(session: session, giftStore: stores.gift);
-        final BarrageUIStore comments = BarrageUIStore(
-          storeFactory: (_) => stores.barrage,
+        _stream = BarrageStreamController(
+          BarrageScene.voiceLounge,
+          barrageStoreFactory: (_) => stores.barrage,
+          giftStoreFactory: (_) => stores.gift,
+          audienceStoreFactory: (_) => stores.audience,
           isMessageBanned: () => stores.audience.liveAudienceState.messageBannedUserList.value
               .any((user) => user.userID == session.selfUserID),
-        );
-        _commentStore = comments;
-        comments.onStateChanged = () {
-          if (!mounted || !identical(_commentStore, comments)) return;
-          _comments.value = comments.comments
-              .where((comment) => comment.content.isNotEmpty || comment.gift != null)
-              .toList(growable: false);
-        };
-        comments.onSendError = (message) {
-          if (!mounted || !identical(_commentStore, comments)) return;
-          _commentSendSucceeded = false;
-          session.showToast(message);
-        };
-        comments.activate(liveID: session.liveID, hostUserID: session.hostUserID);
-        _giftBarrageStore = GiftBarrageStore(liveID: session.liveID, giftStore: stores.gift)
-          ..onGiftBarrageSettled = comments.appendGiftComment
-          ..activate();
-        stores.audience.addLiveAudienceListener(_audienceListener);
+          messageTransform: _transformMessages,
+        )
+          ..ordersByArrival = true
+          ..giftNameFilter = _acceptsGift
+          ..giftNoticeShowsAvatarBorder = false
+          ..onSendError = session.showToast
+          ..bind(
+            liveID: session.liveID,
+            hostUserID: session.hostUserID,
+            presentationSuspended: !_interactionsVisible,
+            canPresentWelcome: () => _interactionsVisible,
+          );
+        _likeAnimationController.bind(session.liveID, store: stores.like);
       }
       session.addListener(_onSessionChanged);
     }
@@ -129,24 +124,40 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
     if (!mounted) return;
     final VoiceLoungeSession? session = _session;
     if (session != null) {
-      _commentStore?.activate(liveID: session.liveID, hostUserID: session.hostUserID);
+      _stream?.bind(
+        liveID: session.liveID,
+        hostUserID: session.hostUserID,
+        presentationSuspended: !_interactionsVisible,
+        canPresentWelcome: () => _interactionsVisible,
+      );
+      _stream?.setSuspended(!_interactionsVisible);
+      _stream?.refreshMessages();
+      _giftDisplayController?.hostUserID = session.hostUserID;
+      _giftDisplayController?.setSuspended(!_interactionsVisible);
     }
     session?.musicPlayback?.setSuspended(!_appActive);
-    _giftBarrageStore?.setEnabled(_interactionsVisible);
-    _giftDisplayController?.setSuspended(!_interactionsVisible);
-    if (!_interactionsVisible) {
-      _welcomeController.reset();
-      _likeAnimationController.removeAllAnimations();
-    }
+    if (!_interactionsVisible) _likeAnimationController.removeAllAnimations();
   }
 
-  void _onAudienceJoined(LiveUserInfo user) {
-    if (!_interactionsVisible || user.userID.isEmpty) return;
-    _welcomeController.enqueue(AudienceWelcome(
-        userID: user.userID,
-        userName: user.userName.isEmpty ? user.userID : user.userName,
-        level: math.max(0, user.level)));
+  List<LiveMessage> _transformMessages(List<LiveMessage> messages) {
+    final String hostName = _session?.hostName ?? '';
+    return messages.where((message) => message.gift != null || message.content.isNotEmpty).map((message) {
+      if (message.gift != null || !message.isHost || hostName.isEmpty) return message;
+      return LiveMessage(
+        id: message.id,
+        userName: hostName,
+        content: message.content,
+        level: message.level,
+        isHost: message.isHost,
+        gift: message.gift,
+        isSystemAnnouncement: message.isSystemAnnouncement,
+      );
+    }).toList(growable: false);
   }
+
+  static bool _acceptsGift(String name) => !_cardGiftNames.contains(name);
+
+  static const Set<String> _cardGiftNames = <String>{'超级跑车', '为你钟情', '浪漫舟游'};
 
   void _onCommentHeightChanged(double height) {
     if (!mounted || height == _visibleCommentHeight) return;
@@ -189,24 +200,11 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
   }
 
   void _unbindInteractions() {
-    _interactionGeneration += 1;
-    _sendingComment = false;
-    _commentSendSucceeded = false;
     _session?.removeListener(_onSessionChanged);
-    _boundStores?.audience.removeLiveAudienceListener(_audienceListener);
-    _giftBarrageStore?.dispose();
-    _giftBarrageStore = null;
-    final BarrageUIStore? comments = _commentStore;
-    _commentStore = null;
-    if (comments != null) {
-      comments.onStateChanged = null;
-      comments.onSendError = null;
-      comments.deactivate();
-    }
-    _comments.value = const <LiveMessage>[];
+    _stream?.dispose();
+    _stream = null;
     _visibleCommentHeight = 0;
-    _welcomeController.reset();
-    _likeAnimationController.removeAllAnimations();
+    _likeAnimationController.unbind();
     _seatTapHandler = null;
     _seatStore?.dispose();
     _seatStore = null;
@@ -222,8 +220,6 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _unbindInteractions();
-    _comments.dispose();
-    _welcomeController.dispose();
     _likeAnimationController.dispose();
     super.dispose();
   }
@@ -243,27 +239,14 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
   }
 
   void _openCommentComposer() {
-    if (!mounted || !_interactionsVisible) return;
-    setState(() => _isCommentComposerVisible = true);
-  }
-
-  Future<bool> _sendComment(String text) async {
-    final BarrageUIStore? comments = _commentStore;
-    if (!mounted || !_interactionsVisible || comments == null || _sendingComment || text.trim().isEmpty) {
-      return false;
+    final stream = _stream;
+    if (!mounted || !_interactionsVisible || stream == null) return;
+    final banError = stream.selfMessageBanError;
+    if (banError != null) {
+      _session?.showToast(banError);
+      return;
     }
-    final int generation = _interactionGeneration;
-    _sendingComment = true;
-    _commentSendSucceeded = true;
-    try {
-      await comments.sendComment(text);
-      return mounted &&
-          generation == _interactionGeneration &&
-          identical(_commentStore, comments) &&
-          _commentSendSucceeded;
-    } finally {
-      if (generation == _interactionGeneration) _sendingComment = false;
-    }
+    stream.composer.show();
   }
 
   Offset? _likeButtonCenterInLayer() {
@@ -286,6 +269,7 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
   @override
   Widget build(BuildContext context) {
     final VoiceLoungeSession session = VoiceLoungeScope.of(context);
+    final BarrageStreamController? stream = _stream;
     return VoiceLoungeBackgroundView(
       background: session.config.background,
       dimColor: const Color(0x730D0E14),
@@ -325,18 +309,19 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
                 columnMaxHeight: columnLimit,
               ),
             ),
-            Positioned(
-                left: 14,
-                bottom: messagesBottom,
-                width: messagesWidth,
-                height: messagesHeight,
-                child: ListenableBuilder(
-                  listenable: _comments,
-                  builder: (context, child) => BarrageStreamView(
-                    messages: _comments.value,
-                    onVisibleContentHeightChanged: _onCommentHeightChanged,
-                  ),
-                )),
+            if (stream != null)
+              Positioned(
+                  left: 14,
+                  bottom: messagesBottom,
+                  width: messagesWidth,
+                  height: messagesHeight,
+                  child: ListenableBuilder(
+                    listenable: stream,
+                    builder: (context, child) => BarrageStreamView(
+                      messages: stream.messages,
+                      onVisibleContentHeightChanged: _onCommentHeightChanged,
+                    ),
+                  )),
             Positioned(
                 left: 0,
                 right: 0,
@@ -352,32 +337,27 @@ class _VoiceLoungeLivingViewState extends State<VoiceLoungeLivingView> with Widg
                   child: VoiceLoungeLikeButton(key: _likeButtonKey, onLike: _handleLikeButtonTap)),
             if (!session.isHost)
               Positioned.fill(key: _likeLayerKey, child: LikeAnimationView(controller: _likeAnimationController)),
-            if (_interactionsVisible)
+            if (_interactionsVisible && stream != null)
               Positioned(
-                  left: 0, right: 0, bottom: welcomeBottom, child: AudienceWelcomeView(controller: _welcomeController)),
+                  left: 0, right: 0, bottom: welcomeBottom, child: AudienceWelcomeView(controller: stream.welcomes)),
             if (!session.isHost)
               Positioned(
                   left: 14, width: messagesWidth, bottom: barHeight + 10, child: const VoiceLoungeCoGuestBannerView()),
-            if (_giftDisplayController != null)
-              Positioned.fill(
-                  child: GiftDisplayView(
-                      controller: _giftDisplayController!, noticeBottom: constraints.maxHeight - listTop)),
+            if (stream != null && _giftDisplayController != null) ...[
+              BarrageGiftNoticeView.positioned(stream.giftNotices, bottom: constraints.maxHeight - listTop),
+              Positioned.fill(child: GiftDisplayView(controller: _giftDisplayController!)),
+            ],
             AudienceListPanel(
                 key: _audiencePanelKey,
                 onError: session.showToast,
                 onMemberTap: session.isHost ? _showAudienceManagement : null,
                 giftCoinsForUser: _giftRank?.coinsFor),
             GiftSendPanelView(key: _giftPanelKey),
-            Positioned.fill(
-              key: const ValueKey<String>('commentComposer'),
-              child: BarrageInputView(
-                isPresented: _isCommentComposerVisible,
-                onDismiss: () {
-                  if (mounted) setState(() => _isCommentComposerVisible = false);
-                },
-                onSend: (text) => unawaited(_sendComment(text)),
+            if (stream != null)
+              Positioned.fill(
+                key: const ValueKey<String>('commentComposer'),
+                child: BarrageInputView.bound(stream.composer),
               ),
-            ),
           ]);
         }),
       ),

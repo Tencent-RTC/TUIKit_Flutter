@@ -1,11 +1,6 @@
 library;
 
-import 'dart:async';
-
-import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-
-import '../../voice_lounge_session.dart';
 
 class VoiceLoungeLikeButton extends StatelessWidget {
   const VoiceLoungeLikeButton({super.key, required this.onLike});
@@ -14,15 +9,8 @@ class VoiceLoungeLikeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final VoiceLoungeSession session = VoiceLoungeScope.of(context);
-    final LikeStore? like = session.stores?.like;
     return GestureDetector(
-      onTap: () {
-        if (like != null) {
-          onLike();
-          unawaited(like.sendLike(1));
-        }
-      },
+      onTap: onLike,
       child: Container(
         width: 44,
         height: 44,

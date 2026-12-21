@@ -175,7 +175,7 @@ class BeautyViewWidgetState extends State<BeautyView> {
                         scale: .81,
                         child: CupertinoSwitch(
                           value: widget.settings.isBeautyEnabled,
-                          activeColor: const Color(0xFF2E85F2),
+                          activeTrackColor: const Color(0xFF2E85F2),
                           onChanged: widget.onSetEnabled,
                         )),
                   )),

@@ -37,6 +37,7 @@ class PusherCoHostStore extends ChangeNotifier {
   PusherCoHostState _state = PusherCoHostState();
   PusherCoHostState get state => _state;
   bool get isActive => _active;
+  VoidCallback? onApplicantReceived;
   ValueChanged<String>? onToast;
   CoHostStore? _sdk;
   int _activation = 0, _sequence = 0;
@@ -75,6 +76,7 @@ class PusherCoHostStore extends ChangeNotifier {
         _expiredLiveID = null;
         _updateApplicant(_user(inviter));
         _apply();
+        onApplicantReceived?.call();
       },
       onCoHostRequestCancelled: (inviter, _) {
         if (!_valid(activation)) return;

@@ -1,7 +1,6 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
-import '../../../common/audience/audience_welcome_view.dart';
 import '../../../common/live_avatar_image.dart';
 import '../../../common/live_kit_resources.dart';
 import '../../../common/theme/live_theme.dart';
@@ -10,12 +9,10 @@ class AudienceView extends StatefulWidget {
   const AudienceView({
     super.key,
     this.onAudience,
-    this.onAudienceEntered,
     this.onToast,
   });
 
   final VoidCallback? onAudience;
-  final void Function(AudienceWelcome welcome)? onAudienceEntered;
   final ValueChanged<String>? onToast;
 
   @override
@@ -72,25 +69,11 @@ class AudienceViewState extends State<AudienceView> {
     store.liveAudienceState.audienceCount.addListener(_audienceCountListener!);
     _liveAudienceListener = LiveAudienceListener(
       onAudienceMessageDisabled: (LiveUserInfo audience, bool isDisable) {
-        if (audience.userID ==
-            LoginStore.shared.loginState.loginUserInfo?.userID) {
+        if (audience.userID == LoginStore.shared.loginState.loginUserInfo?.userID) {
           widget.onToast?.call(LiveKitResources.localizedString(
-            isDisable
-                ? 'tuilivekit.player.audience.message_disabled'
-                : 'tuilivekit.player.audience.message_enabled',
+            isDisable ? 'tuilivekit.player.audience.message_disabled' : 'tuilivekit.player.audience.message_enabled',
           ));
         }
-      },
-      onAudienceJoined: (LiveUserInfo audience) {
-        if (audience.userID.isEmpty) return;
-        widget.onAudienceEntered?.call(
-          AudienceWelcome(
-            userID: audience.userID,
-            userName:
-                audience.userName.isEmpty ? audience.userID : audience.userName,
-            level: audience.level < 0 ? 0 : audience.level,
-          ),
-        );
       },
     );
     if (_liveAudienceListener != null) {
@@ -108,12 +91,10 @@ class AudienceViewState extends State<AudienceView> {
     final LiveAudienceStore? store = _store;
     if (store != null) {
       if (_audienceListListener != null) {
-        store.liveAudienceState.audienceList
-            .removeListener(_audienceListListener!);
+        store.liveAudienceState.audienceList.removeListener(_audienceListListener!);
       }
       if (_audienceCountListener != null) {
-        store.liveAudienceState.audienceCount
-            .removeListener(_audienceCountListener!);
+        store.liveAudienceState.audienceCount.removeListener(_audienceCountListener!);
       }
       if (_liveAudienceListener != null) {
         store.removeLiveAudienceListener(_liveAudienceListener!);
@@ -132,8 +113,7 @@ class AudienceViewState extends State<AudienceView> {
 
   void _handleTap() {
     final DateTime now = DateTime.now();
-    if (_lastTapTime != null &&
-        now.difference(_lastTapTime!) < const Duration(seconds: 1)) {
+    if (_lastTapTime != null && now.difference(_lastTapTime!) < const Duration(seconds: 1)) {
       return;
     }
     _lastTapTime = now;
@@ -145,14 +125,12 @@ class AudienceViewState extends State<AudienceView> {
     final LiveAudienceStore? store = _store;
     if (store != null) {
       if (_audienceListListener != null) {
-        store.liveAudienceState.audienceList
-            .removeListener(_audienceListListener!);
+        store.liveAudienceState.audienceList.removeListener(_audienceListListener!);
       }
       if (_audienceCountListener != null) {
-        store.liveAudienceState.audienceCount
-            .removeListener(_audienceCountListener!);
+        store.liveAudienceState.audienceCount.removeListener(_audienceCountListener!);
       }
-  
+
       if (_liveAudienceListener != null) {
         store.removeLiveAudienceListener(_liveAudienceListener!);
       }
@@ -162,10 +140,8 @@ class AudienceViewState extends State<AudienceView> {
 
   @override
   Widget build(BuildContext context) {
-    final List<LiveUserInfo> visible =
-        _audiences.take(_maxAvatarCount).toList(growable: false);
-    final double avatarWidth =
-        visible.isEmpty ? 0 : _avatarSize + (visible.length - 1) * _avatarStep;
+    final List<LiveUserInfo> visible = _audiences.take(_maxAvatarCount).toList(growable: false);
+    final double avatarWidth = visible.isEmpty ? 0 : _avatarSize + (visible.length - 1) * _avatarStep;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _handleTap,
@@ -239,8 +215,7 @@ class _AudienceAvatarCutoutClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final Offset center = Offset(size.width / 2, size.height / 2);
-    final Path avatarPath = Path()
-      ..addOval(Rect.fromCircle(center: center, radius: size.width / 2));
+    final Path avatarPath = Path()..addOval(Rect.fromCircle(center: center, radius: size.width / 2));
     if (!showLeftCutout) return avatarPath;
     final Offset neighborCenter = Offset(-step + size.width / 2, size.height / 2);
     final Path cutoutPath = Path()
@@ -253,7 +228,6 @@ class _AudienceAvatarCutoutClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_AudienceAvatarCutoutClipper oldClipper) {
-    return oldClipper.showLeftCutout != showLeftCutout ||
-        oldClipper.step != step;
+    return oldClipper.showLeftCutout != showLeftCutout || oldClipper.step != step;
   }
 }
