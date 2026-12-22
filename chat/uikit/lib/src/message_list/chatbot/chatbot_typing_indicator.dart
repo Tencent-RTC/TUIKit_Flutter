@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 /// 机器人回复前的占位气泡：对端头像 + 一个跳动三点的接收方气泡。
 /// 尺寸与动画参数对齐 Android 的 StreamingTextContentView 等待态。
@@ -41,14 +41,15 @@ class _ChatbotTypingIndicatorState extends State<ChatbotTypingIndicator> with Si
     final config = widget.config;
     final bubble = Container(
       key: const Key('chatbot_typing_indicator'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
+      padding: EdgeInsets.symmetric(
+        horizontal: MetricsScheme.chatBubblePaddingH,
+        vertical: MetricsScheme.chatBubblePaddingV,
+      ),
+      decoration: MessageUtil.bubbleDecoration(
         color: colors.bgColorBubbleReciprocal,
-        borderRadius: MessageUtil.bubbleBorderRadius(
-          alignment: config.alignment,
-          isSelf: false,
-          radius: config.textBubbleCornerRadius,
-        ),
+        alignment: config.alignment,
+        isSelf: false,
+        radius: config.textBubbleCornerRadius,
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 4),

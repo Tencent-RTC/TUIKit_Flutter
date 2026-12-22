@@ -1,10 +1,11 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
 import '../../user_picker/user_picker.dart';
 import 'create_group.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../../common/utils/uikit_util.dart';
 
 class StartGroupChat extends StatefulWidget {
   final Function(String groupID, String groupName, String? avatar)? onGroupCreated;
@@ -80,7 +81,7 @@ class _StartGroupChatState extends State<StartGroupChat> {
         final dataSource = friendList
             .map((contact) => UserPickerData(
                   key: contact.userID,
-                  label: (contact.nickname?.isNotEmpty == true ? contact.nickname! : contact.userID),
+                  label: UIKitUtil.contactDisplayName(contact),
                   avatarURL: contact.avatarURL,
                 ))
             .toList();

@@ -9,6 +9,10 @@
 -keep class com.tencent.cloud.tuikit.flutter.tuichatkit.** { *; }
 -keepclassmembers class com.tencent.cloud.tuikit.flutter.tuichatkit.** { *; }
 
+# base_component / permission / album_picker native implementations.
+-keep class com.tencent.cloud.tuikit.flutter.tuichatkit.** { *; }
+-keepclassmembers class com.tencent.cloud.tuikit.flutter.tuichatkit.** { *; }
+
 # Reflection / attribute support.
 -keepattributes *Annotation*
 -keepattributes Signature

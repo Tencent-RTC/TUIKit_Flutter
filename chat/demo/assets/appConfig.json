@@ -1,7 +1,6 @@
 {
   "theme": {
-    "mode": "light",
-    "primaryColor": "#1C66E5"
+    "mode": "light"
   },
   "messageList": {
     "alignment": "two-sided",

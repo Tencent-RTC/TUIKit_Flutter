@@ -1,3 +1,4 @@
 NSCameraUsageDescription = "يلزم الوصول إلى الكاميرا.";
 NSMicrophoneUsageDescription = "يلزم الوصول إلى الميكروفون.";
 NSPhotoLibraryUsageDescription = "يلزم الوصول إلى ألبوم الصور.";
+NSPhotoLibraryAddUsageDescription = "لحفظ الصور ومقاطع الفيديو من المحادثات في ألبوم الصور.";

@@ -1,10 +1,10 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../message_list_config.dart';
 
 mixin MessageStatusMixin {
-  /// Check whether a read-receipt indicator should be displayed for [message].
   static bool shouldShowReadReceipt({
     required MessageInfo message,
     required bool enableReadReceipt,
@@ -33,8 +33,8 @@ mixin MessageStatusMixin {
           onTap: onResendTap,
           child: Icon(
             Icons.error,
-            size: 18,
-            color: colorsTheme.textColorError,
+            size: 20,
+            color: colorsTheme.buttonColorHangupDefault,
           ),
         );
       case MessageStatus.sending:
@@ -51,12 +51,10 @@ mixin MessageStatusMixin {
     }
   }
 
-  /// Check if message has error status (sendFail or violation)
   bool hasErrorStatus(MessageInfo message) {
     return message.status == MessageStatus.sendFail || message.status == MessageStatus.violation;
   }
 
-  /// Check if message status should be shown outside bubble
   bool shouldShowStatusOutsideBubble(MessageInfo message) {
     return message.status == MessageStatus.sendFail ||
         message.status == MessageStatus.violation ||
@@ -76,13 +74,11 @@ mixin MessageStatusMixin {
 
     switch (message.status) {
       case MessageStatus.sendSuccess:
-        // Read receipt is now shown outside the bubble as a text label.
-        // No in-bubble icon needed for sendSuccess anymore.
         return const SizedBox.shrink();
       case MessageStatus.sending:
       case MessageStatus.sendFail:
       case MessageStatus.violation:
-        // These status icons are now shown outside the bubble in message_item.dart
+        // Shown outside the bubble by message_item.dart.
         return const SizedBox.shrink();
       default:
         return const SizedBox.shrink();
@@ -106,6 +102,61 @@ mixin MessageStatusMixin {
       style: FontScheme.caption3Regular.copyWith(
         color: textColor,
         height: 1.5,
+      ),
+    );
+  }
+
+  /// Image / video bubble: [content] with the status and time overlaid at
+  /// the bottom right.
+  Widget buildMediaMessageFrame({
+    required BuildContext context,
+    required MessageInfo message,
+    required bool isSelf,
+    required MessageListConfigProtocol config,
+    required bool isInMergedDetailView,
+    required double maxWidth,
+    required GlobalKey? bubbleKey,
+    required VoidCallback onTap,
+    required VoidCallback? onLongPress,
+    required Widget Function(SemanticColorScheme colorsTheme) contentBuilder,
+  }) {
+    final colorsTheme = BaseThemeProvider.colorsOf(context);
+
+    final statusAndTimeWidgets = buildStatusAndTimeWidgets(
+      message: message,
+      isSelf: isSelf,
+      colors: colorsTheme,
+      isOverlay: true,
+      isShowTimeInBubble: config.isShowTimeInBubble,
+      enableReadReceipt: config.enableReadReceipt,
+      isInMergedDetailView: isInMergedDetailView,
+    );
+
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        key: bubbleKey,
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        margin: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            contentBuilder(colorsTheme),
+            if (statusAndTimeWidgets.isNotEmpty)
+              Positioned(
+                bottom: 8,
+                right: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colorsTheme.bgColorDefault,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: statusAndTimeWidgets),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -162,9 +213,9 @@ mixin MessageStatusMixin {
   ///
   /// Rules:
   /// - Only for self-sent, successfully delivered messages with enableReadReceipt = true.
-  /// - C2C: peer read → gray "已读", unread → primary color "未读".
-  /// - Group: all read → gray "全部已读", partially read → primary color "N人已读",
-  ///   no one read → primary color "未读".
+  /// - C2C: peer read → gray "已读", unread → link color "未读" (spec 02-01).
+  /// - Group: all read → gray "全部已读", partially read → gray "N人已读",
+  ///   no one read → link color "未读" (spec 02-04).
   /// - Returns null when nothing should be shown.
   Widget? buildOutsideReadReceiptLabel({
     required MessageInfo message,
@@ -185,14 +236,15 @@ mixin MessageStatusMixin {
     final isGroup = message.conversationType == ConversationType.group;
 
     String text;
+    bool isUnread;
     if (!isGroup) {
-      // C2C conversation: "已读" / "未读"
-      text = message.readReceiptInfo?.isPeerRead == true ? locale.groupReadBy : locale.groupDeliveredTo;
+      isUnread = message.readReceiptInfo?.isPeerRead != true;
+      text = isUnread ? locale.groupDeliveredTo : locale.groupReadBy;
     } else {
-      // Group conversation: "全部已读" / "N人已读" / "未读"
       final readCount = message.readReceiptInfo?.readCount ?? 0;
       final unreadCount = message.readReceiptInfo?.unreadCount ?? 0;
       final totalCount = readCount + unreadCount;
+      isUnread = readCount <= 0;
 
       if (totalCount > 0 && readCount == totalCount) {
         text = locale.readReceiptAllRead;
@@ -205,12 +257,12 @@ mixin MessageStatusMixin {
 
     final textWidget = Text(
       text,
-      style: FontScheme.caption3Regular.copyWith(
-        color: colorsTheme.textColorTertiary,
+      style: FontScheme.fontCaption.copyWith(
+        color: isUnread ? colorsTheme.textColorLink : colorsTheme.textColorTertiary,
+        height: 16 / 12,
       ),
     );
 
-    // Group messages: tappable to show read receipt detail
     if (isGroup && onTap != null) {
       return GestureDetector(
         onTap: onTap,

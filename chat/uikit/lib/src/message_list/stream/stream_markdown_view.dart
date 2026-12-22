@@ -3,7 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:tencent_chat_uikit/src/message_list/stream/markdown_link_dedupe.dart';
 import 'package:tencent_chat_uikit/src/message_list/stream/stream_markdown_sanitizer.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Renders the revealed part of a stream message as markdown.
@@ -19,7 +19,6 @@ class StreamMarkdownView extends StatelessWidget {
     required this.isSelf,
   });
 
-  /// The prefix the typewriter has revealed so far.
   final String revealed;
 
   /// Whether more is still to come. Drives both the cursor and the completion
@@ -125,7 +124,6 @@ class StreamMarkdownView extends StatelessWidget {
 
 const String _cursorTag = 'streamCursor';
 
-/// Turns the sanitizer's marker into an element the builder can pick up.
 class _StreamCursorSyntax extends md.InlineSyntax {
   _StreamCursorSyntax() : super(RegExp.escape(kStreamCursorMarker));
 
@@ -163,7 +161,6 @@ class _StreamCursorBuilder extends MarkdownElementBuilder {
   }
 }
 
-/// The caret shown at the end of a message that is still arriving.
 class StreamCursor extends StatefulWidget {
   const StreamCursor({super.key, required this.color, required this.height});
 

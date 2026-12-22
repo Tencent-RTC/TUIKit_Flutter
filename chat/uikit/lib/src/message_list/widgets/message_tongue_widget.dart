@@ -1,20 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
-/// Type of tongue display
 enum TongueType {
   none,
   backToLatest,
   newMessages,
   atMention,
-  /// Unread messages tongue shown at the top-right when entering a chat with unread messages
   unreadMessages,
-  /// Back to quote position tongue shown after navigating to a quoted message
   backToQuote,
 }
 
-/// State data for the tongue widget
 class TongueState {
   final TongueType type;
   final int newMessageCount;
@@ -55,8 +52,8 @@ class TongueState {
 /// Supports multiple display modes:
 /// 1. "Back to latest" - scroll back to bottom (bottom-right, double down arrow)
 /// 2. "x new messages" - new message count indicator (bottom-right, double down arrow)
-/// 3. "@mention" - at-mention navigation (bottom-right, double down arrow)
-/// 4. "x unread messages" - unread messages on enter (top-right, double up arrow)
+/// 3. "@mention" - at-mention navigation (bottom-right, double up arrow)
+/// 4. "Back to quote" - return to quoted source message (bottom-right, double down arrow)
 class MessageTongueWidget extends StatelessWidget {
   final TongueState tongueState;
   final VoidCallback onTap;
@@ -73,8 +70,8 @@ class MessageTongueWidget extends StatelessWidget {
     this.backToQuoteText,
   });
 
-  /// Whether the arrow should point upward (for unread messages tongue at top)
-  bool get _isUpDirection => tongueState.type == TongueType.unreadMessages;
+  bool get _isUpDirection =>
+      tongueState.type == TongueType.unreadMessages || tongueState.type == TongueType.atMention;
 
   @override
   Widget build(BuildContext context) {
@@ -88,14 +85,15 @@ class MessageTongueWidget extends StatelessWidget {
     return GestureDetector(
       onTap: tongueState.isLoading ? null : onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: colorsTheme.bgColorDefault,
-          borderRadius: BorderRadius.circular(20),
+          color: colorsTheme.listColorDefault,
+          borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
+              color: colorsTheme.shadowColor,
+              blurRadius: 12,
               offset: const Offset(0, 2),
             ),
           ],
@@ -104,11 +102,11 @@ class MessageTongueWidget extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildLeadingIcon(colorsTheme),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 text,
-                style: FontScheme.caption2Medium.copyWith(
+                style: FontScheme.fontSummary.copyWith(
                   color: colorsTheme.buttonColorPrimaryDefault,
                 ),
                 maxLines: 1,
@@ -121,7 +119,6 @@ class MessageTongueWidget extends StatelessWidget {
     );
   }
 
-  /// Build leading icon: loading spinner or double arrow
   Widget _buildLeadingIcon(SemanticColorScheme colorsTheme) {
     if (tongueState.isLoading) {
       return const CupertinoActivityIndicator(radius: 8);
@@ -129,16 +126,14 @@ class MessageTongueWidget extends StatelessWidget {
     return _buildDoubleArrow(colorsTheme);
   }
 
-  /// Build double arrow icon (chevron) pointing up or down
   Widget _buildDoubleArrow(SemanticColorScheme colorsTheme) {
     final color = colorsTheme.buttonColorPrimaryDefault;
-    final icon = _isUpDirection
-        ? Icons.keyboard_double_arrow_up
-        : Icons.keyboard_double_arrow_down;
-    return Icon(
-      icon,
-      size: 18,
-      color: color,
+    return SvgPicture.asset(
+      _isUpDirection ? 'chat_assets/icon/tongue_up.svg' : 'chat_assets/icon/tongue_down.svg',
+      package: 'tencent_chat_uikit',
+      width: 16,
+      height: 16,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
   }
 

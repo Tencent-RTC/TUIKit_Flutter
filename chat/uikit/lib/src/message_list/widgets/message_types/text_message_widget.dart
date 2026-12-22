@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
@@ -43,14 +43,9 @@ class TextMessageWidget extends StatefulWidget {
 }
 
 class _TextMessageWidgetState extends State<TextMessageWidget> with MessageStatusMixin {
-  // The translation bubble used to be rendered here as a sibling of the
-  // text bubble inside a Column. That made the read-receipt and status
-  // icon (placed by MessageItem with CrossAxisAlignment.end) drift to
-  // the bottom of the column whenever the translation expanded, see
-  // Bug-956459. The translation bubble is now built by
-  // `MessageAttachmentBuilder` and rendered by `MessageItem` *outside*
-  // the row that holds the receipt — see
-  // `lib/src/message_list/widgets/message_attachments.dart`.
+  // The translation bubble is built by MessageAttachmentBuilder and placed
+  // by MessageItem outside the row holding the read receipt; inside this
+  // Column it would drag the receipt to the bottom (Bug-956459).
 
   @override
   Widget build(BuildContext context) {
@@ -64,16 +59,16 @@ class _TextMessageWidgetState extends State<TextMessageWidget> with MessageStatu
       constraints: BoxConstraints(
         maxWidth: widget.maxWidth,
       ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: MetricsScheme.chatBubblePaddingH,
+        vertical: MetricsScheme.chatBubblePaddingV,
+      ),
       child: _buildTextWithStatusAndTime(colors),
     );
 
     final bubble = widget.backgroundBuilder?.call(content) ??
         Container(
-          decoration: BoxDecoration(
-            color: _getBubbleColor(colors),
-            borderRadius: _getBubbleBorderRadius(),
-          ),
+          decoration: _getBubbleDecoration(colors),
           child: content,
         );
 
@@ -115,6 +110,12 @@ class _TextMessageWidgetState extends State<TextMessageWidget> with MessageStatu
 
   Widget _buildTextContent(SemanticColorScheme colorsTheme) {
     final text = (widget.message.messagePayload as TextMessagePayload?)?.text ?? '';
+    final style = widget.isInMergedDetailView
+        ? FontScheme.fontSubBody.copyWith(color: colorsTheme.textColorPrimary, height: 1.5)
+        : FontScheme.fontBody.copyWith(
+            color: widget.isSelf ? colorsTheme.textColorAntiPrimary : colorsTheme.textColorPrimary,
+            height: 24 / 17,
+          );
 
     return ExtendedText(
       _getContentSpan(text, colorsTheme),
@@ -122,10 +123,12 @@ class _TextMessageWidgetState extends State<TextMessageWidget> with MessageStatu
         colorScheme: colorsTheme,
         onTapUrl: _launchUrl,
         showAtBackground: true,
+        emojiSize: MetricsScheme.chatBubbleEmojiSize,
       ),
-      style: FontScheme.caption1Regular.copyWith(
-        color: widget.isSelf ? colorsTheme.textColorAntiPrimary : colorsTheme.textColorPrimary,
-      ),
+      style: style,
+      // Lock every line to the text line height so inline emoji (same size as
+      // the line height) never push lines apart.
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
     );
   }
 
@@ -177,9 +180,11 @@ class _TextMessageWidgetState extends State<TextMessageWidget> with MessageStatu
     }
   }
 
-  BorderRadius _getBubbleBorderRadius() => MessageUtil.bubbleBorderRadius(
+  ShapeDecoration _getBubbleDecoration(SemanticColorScheme colors) => MessageUtil.bubbleDecoration(
+        color: _getBubbleColor(colors),
         alignment: widget.config.alignment,
         isSelf: widget.isSelf,
         radius: widget.config.textBubbleCornerRadius,
+        showTail: !widget.isInMergedDetailView,
       );
 }

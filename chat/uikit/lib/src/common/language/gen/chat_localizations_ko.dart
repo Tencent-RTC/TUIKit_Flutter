@@ -204,6 +204,24 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get colorHex => '색상 코드';
 
   @override
+  String get themeColorRed => '빨강';
+
+  @override
+  String get themeColorOrange => '주황';
+
+  @override
+  String get themeColorYellow => '노랑';
+
+  @override
+  String get themeColorGreen => '초록';
+
+  @override
+  String get themeColorBlue => '파랑';
+
+  @override
+  String get themeColorPurple => '보라';
+
+  @override
   String get reset => '초기화';
 
   @override
@@ -430,7 +448,7 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get startConversation => '채팅 시작';
 
   @override
-  String get createGroupChat => '그룹 만들기';
+  String get createGroupChat => '그룹 채팅 만들기';
 
   @override
   String get addFriend => '친구 추가';
@@ -485,19 +503,19 @@ class ChatLocalizationsKo extends ChatLocalizations {
 
   @override
   String get groupWorkDesc =>
-      '친구 작업 그룹(Work) : 일반 위챗 그룹과 유사하게 생성 후, 이미 그룹에 속한 친구만 그룹에 초대할 수 있으며, 초대한 당사자의 동의나 그룹의 승인이 필요하지 않습니다. 소유자.';
+      '일반 위챗 그룹과 유사하게 생성 후, 이미 그룹에 속한 친구만 그룹에 초대할 수 있으며, 초대한 당사자의 동의나 그룹의 승인이 필요하지 않습니다. 소유자.';
 
   @override
   String get groupPublicDesc =>
-      '낯선 소셜 그룹(공개): QQ 그룹과 마찬가지로 그룹 생성 후 그룹 소유자가 그룹 관리자를 지정할 수 있습니다. 사용자가 그룹 ID를 검색하고 그룹 가입 신청을 시작한 후 그룹에 가입하기 전에 그룹 소유자 또는 관리자의 승인이 필요합니다. .';
+      'QQ 그룹과 마찬가지로 그룹 생성 후 그룹 소유자가 그룹 관리자를 지정할 수 있습니다. 사용자가 그룹 ID를 검색하고 그룹 가입 신청을 시작한 후 그룹에 가입하기 전에 그룹 소유자 또는 관리자의 승인이 필요합니다. .';
 
   @override
   String get groupMeetingDesc =>
-      '임시 회의 그룹(Meeting): 생성 후 마음대로 입장 및 퇴장할 수 있으며, 그룹에 참여하기 전 메시지 보기를 지원합니다. 음성 및 영상 회의 시나리오, 온라인 교육 시나리오 및 실시간 오디오와 결합된 기타 시나리오에 적합합니다. 그리고 비디오 제품.';
+      '생성 후 마음대로 입장 및 퇴장할 수 있으며, 그룹에 참여하기 전 메시지 보기를 지원합니다. 음성 및 영상 회의 시나리오, 온라인 교육 시나리오 및 실시간 오디오와 결합된 기타 시나리오에 적합합니다. 그리고 비디오 제품.';
 
   @override
   String get groupCommunityDesc =>
-      '커뮤니티: 생성 후 자유롭게 입장 및 탈퇴가 가능하며, 기록 메시지 저장을 지원하며, 사용자가 그룹 ID를 검색하고 그룹 신청을 한 후 관리자 승인 없이 그룹에 가입할 수 있습니다.';
+      '생성 후 자유롭게 입장 및 탈퇴가 가능하며, 기록 메시지 저장을 지원하며, 사용자가 그룹 ID를 검색하고 그룹 신청을 한 후 관리자 승인 없이 그룹에 가입할 수 있습니다.';
 
   @override
   String get groupDetail => '그룹 채팅 세부정보';
@@ -1069,6 +1087,9 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get sendMessageFail => '보내기 실패';
 
   @override
+  String get fileSizeCheckLimited => '파일 크기가 제한을 초과했습니다';
+
+  @override
   String get resendTips => '다시 보내시겠습니까?';
 
   @override
@@ -1207,9 +1228,6 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get selectMentionMember => '멤버 선택';
 
   @override
-  String get tapToRemove => '탭하여 제거';
-
-  @override
   String get messageTypeSecurityStrike => '민감한 콘텐츠가 포함되어 있습니다';
 
   @override
@@ -1265,18 +1283,21 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get backToQuotePosition => '인용 위치로 돌아가기';
 
   @override
-  String get quotedMessageRevoked => '인용 내용이 회수되었습니다';
+  String get quotedMessageRevoked => '원본 메시지가 회수되었습니다';
+
+  @override
+  String get quotedMessageDeleted => '원본 메시지가 삭제되었습니다';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender:';
+  }
 
   @override
   String get quotedMessageNotFound => '인용 내용을 찾을 수 없습니다';
 
   @override
   String get quotedOriginalMessageUnreachable => '원본 메시지를 찾을 수 없습니다';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name 외 $othersCount명';
-  }
 
   @override
   String get messageTypeMerged => '[대화 기록]';
@@ -1301,6 +1322,15 @@ class ChatLocalizationsKo extends ChatLocalizations {
 
   @override
   String get album => '앨범';
+
+  @override
+  String get saveToAlbum => '앨범에 저장';
+
+  @override
+  String get savedToAlbum => '앨범에 저장했습니다';
+
+  @override
+  String get saveMediaFailed => '저장 실패';
 
   @override
   String get cancel => '취소';
@@ -1428,6 +1458,33 @@ class ChatLocalizationsKo extends ChatLocalizations {
   String get aiCallPlaybackUnavailable => '음성 재생을 사용할 수 없어 답변이 텍스트로 표시됩니다';
 
   @override
+  String get on => '열려 있는';
+
+  @override
+  String get off => '닫다';
+
+  @override
+  String get permissionNeeded => '필수 권한';
+
+  @override
+  String get permissionDeniedContent => '설정으로 가서 필요한 권한을 허용해 주세요.';
+
+  @override
+  String get permissionDeniedCamera => '설정으로 가서 카메라 권한을 허용해 주세요.';
+
+  @override
+  String get permissionDeniedMicrophone => '설정으로 가서 마이크 권한을 허용해 주세요.';
+
+  @override
+  String get permissionDeniedPhotos => '설정으로 가서 사진 권한을 허용해 주세요.';
+
+  @override
+  String get permissionDeniedStorage => '설정으로 가서 저장소 권한을 허용해 주세요.';
+
+  @override
+  String get permissionDeniedNotification => '설정으로 가서 알림 권한을 허용해 주세요.';
+
+  @override
   String aiCallTrySaying(String hint) {
     return '이렇게 말해 보세요: \"$hint\"';
   }
@@ -1451,4 +1508,46 @@ class ChatLocalizationsKo extends ChatLocalizations {
 
   @override
   String get aiCallLabelHangup => '끊기';
+
+  @override
+  String get messageInputTranscribeGlyph => 'Aa';
+
+  @override
+  String get deleteConversationDesc => '이 대화와 채팅 기록이 모두 삭제됩니다';
+
+  @override
+  String get quitGroupDesc => '나가면 이 그룹의 메시지를 더 이상 받지 않습니다';
+
+  @override
+  String get clearAction => '비우기';
+
+  @override
+  String get readReceiptTitle => '읽음 확인';
+
+  @override
+  String get selectGroupType => '그룹 유형 선택';
+
+  @override
+  String get groupTypeDocPrefix => '자세히: ';
+
+  @override
+  String get groupTypeDocLink => '제품 설명서';
+
+  @override
+  String get groupCallInProgress => '현재 그룹에 이미 진행 중인 통화가 있습니다';
+
+  @override
+  String get messageReactionFailed => '반응 추가에 실패했습니다';
+
+  @override
+  String get messageReactionCountLimit => '이 메시지의 반응 수가 한도에 도달했습니다';
+
+  @override
+  String get messageReactionUserCountLimit => '이 반응의 사용자 수가 한도에 도달했습니다';
+
+  @override
+  String get conversationMute => '알림 음소거';
+
+  @override
+  String get conversationUnmute => '음소거 해제';
 }

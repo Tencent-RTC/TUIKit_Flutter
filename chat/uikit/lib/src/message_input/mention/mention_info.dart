@@ -1,6 +1,4 @@
-/// MentionInfo represents a mention (@) in the message input.
 class MentionInfo {
-  /// Special userID for @All
   static const String atAllUserID = '__kImSDK_MesssageAtALL__';
 
   final String userID;

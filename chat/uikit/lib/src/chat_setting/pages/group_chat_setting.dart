@@ -1,12 +1,11 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/material.dart' hide AlertDialog;
 import 'package:flutter_svg/svg.dart';
 
-import '../widgets/chat_background_picker.dart';
+import '../widgets/conversation_setting_mixin.dart';
 import '../widgets/setting_widgets.dart';
-import '../../common/utils/chat_background_store.dart';
 import 'c2c_chat_setting.dart';
 import 'choose_group_avatar.dart';
 import 'group_add_member.dart';
@@ -40,31 +39,34 @@ class GroupChatSetting extends StatefulWidget {
   final String groupID;
   final VoidCallback? onGroupDelete;
   final OnSendMessageClick? onSendMessageClick;
+  final List<ActionSheetItem>? extraActions;
 
   const GroupChatSetting({
     super.key,
     required this.groupID,
     this.onGroupDelete,
     this.onSendMessageClick,
+    this.extraActions,
   });
 
   @override
   State<GroupChatSetting> createState() => _GroupChatSettingState();
 }
 
-class _GroupChatSettingState extends State<GroupChatSetting> {
+class _GroupChatSettingState extends State<GroupChatSetting> with ConversationSettingMixin {
   late GroupMemberStore _memberStore;
   late ConversationListStore _conversationListStore;
   late SemanticColorScheme colorsTheme;
   late ChatLocalizations chatLocale;
+  @override
   late String conversationID;
 
+  @override
+  ConversationListStore get conversationListStore => _conversationListStore;
+
   GroupInfo? _groupInfo;
-  bool _isNotDisturb = false;
-  bool _isPinned = false;
   String _selfNameCard = '';
   GroupMemberRole _currentUserRole = GroupMemberRole.member;
-  String? _chatBackgroundImageUri;
 
   /// True while we're driving an explicit quit / dismiss flow from this page.
   ///
@@ -88,19 +90,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     _conversationListStore = ConversationListStore.create();
     GroupStore.shared.state.joinedGroupList.addListener(_onJoinedGroupListChanged);
     _loadData();
-    _loadChatBackground();
-  }
-
-  Future<void> _loadChatBackground() async {
-    final imageUri = await ChatBackgroundStore.shared.load(conversationID);
-    if (!mounted) return;
-    setState(() => _chatBackgroundImageUri = imageUri);
-  }
-
-  Future<void> _onChatBackgroundTap() async {
-    final changed = await ChatBackgroundPicker.show(context, conversationID: conversationID);
-    if (!changed || !mounted) return;
-    setState(() => _chatBackgroundImageUri = ChatBackgroundStore.shared.peek(conversationID));
+    loadChatBackground();
   }
 
   @override
@@ -155,7 +145,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       _loadGroupInfo(),
       _loadMembers(),
       _loadSelfMemberInfo(),
-      _loadConversationInfo(),
+      loadConversationInfo(),
     ]);
   }
 
@@ -185,21 +175,10 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     }
   }
 
-  Future<void> _loadConversationInfo() async {
-    final result = await _conversationListStore.getConversationInfo(conversationID: conversationID);
-    if (result.isSuccess && result.conversationInfo != null && mounted) {
-      final conv = result.conversationInfo!;
-      setState(() {
-        _isPinned = conv.isPinned;
-        _isNotDisturb = conv.receiveOption != ReceiveMessageOption.receive;
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: colorsTheme.bgColorInput,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: SettingWidgets.buildAppBar(
         context: context,
         title: chatLocale.groupDetail,
@@ -208,13 +187,13 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
           ? Center(child: CircularProgressIndicator(color: colorsTheme.textColorSecondary))
           : SingleChildScrollView(
               child: Column(
-                children: _withSectionGaps([
+                children: withSectionGaps([
                   _buildGroupProfile(),
                   _buildGroupMembers(),
                   _buildGroupSettings(),
                   _buildGroupRemark(),
                   _buildBasicSettings(),
-                  _buildChatBackground(),
+                  buildChatBackground(),
                   _buildBottomActions(),
                 ]),
               ),
@@ -222,28 +201,12 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     );
   }
 
-  /// Turns a list of (nullable) setting cards into a scrollable column where
-  /// every card is a white block separated from its neighbours by a gray gap
-  /// (the page background showing through). The first card sits right under the
-  /// AppBar with only a 1px seam; the remaining cards are separated by 10px.
-  /// Null cards (hidden by permissions) are skipped so no double gaps appear.
-  List<Widget> _withSectionGaps(List<Widget?> sections) {
-    final visible = sections.whereType<Widget>().toList();
-    final result = <Widget>[const SizedBox(height: 1)];
-    for (var i = 0; i < visible.length; i++) {
-      if (i > 0) result.add(const SizedBox(height: 10));
-      result.add(visible[i]);
-    }
-    result.add(const SizedBox(height: 28));
-    return result;
-  }
-
   Widget _buildGroupProfile() {
     final groupInfo = _groupInfo!;
     final canEditName = _hasPermission(GroupPermission.setGroupName);
     return Container(
-      color: colorsTheme.bgColorOperate,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      color: colorsTheme.listColorDefault,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 28),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -255,7 +218,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
               size: AvatarSize.l,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,14 +231,14 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
                         (groupInfo.groupName?.isNotEmpty == true)
                             ? groupInfo.groupName!
                             : widget.groupID,
-                        style: FontScheme.body4Medium.copyWith(
+                        style: FontScheme.fontProfileName.copyWith(
                           color: colorsTheme.textColorPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (canEditName) const SizedBox(width: 8),
+                    if (canEditName) const SizedBox(width: 6),
                     if (canEditName)
                       GestureDetector(
                         onTap: _showGroupNameEditDialog,
@@ -284,15 +247,15 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
                           package: 'tencent_chat_uikit',
                           width: 16,
                           height: 16,
-                          colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
+                          colorFilter: ColorFilter.mode(colorsTheme.textColorTertiary, BlendMode.srcIn),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   '${chatLocale.groupIDLabel}: ${widget.groupID}',
-                  style: FontScheme.caption3Regular.copyWith(
+                  style: FontScheme.fontSummary.copyWith(
                     color: colorsTheme.textColorSecondary,
                   ),
                 ),
@@ -308,55 +271,16 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     List<Widget> settings = [];
 
     if (_hasPermission(GroupPermission.setDoNotDisturb)) {
-      settings.add(SettingWidgets.buildSettingRow(
-        context: context,
-        title: chatLocale.doNotDisturb,
-        value: _isNotDisturb,
-        onChanged: (value) async {
-          final result = await _conversationListStore.setReceiveMessageOpt(
-            conversationID: conversationID,
-            opt: value ? ReceiveMessageOption.notNotify : ReceiveMessageOption.receive,
-          );
-          if (result.errorCode == 0) {
-            setState(() { _isNotDisturb = value; });
-          }
-        },
-      ));
+      settings.add(buildDoNotDisturbRow());
     }
 
     if (_hasPermission(GroupPermission.pinGroup)) {
-      settings.add(SettingWidgets.buildSettingRow(
-        context: context,
-        title: chatLocale.pin,
-        value: _isPinned,
-        onChanged: (value) async {
-          final result = await _conversationListStore.pinConversation(conversationID: conversationID, pin: value);
-          if (result.errorCode == 0) {
-            setState(() { _isPinned = value; });
-          }
-        },
-      ));
+      settings.add(buildPinRow());
     }
 
     if (settings.isEmpty) return null;
 
     return SettingWidgets.buildSettingGroup(context: context, children: settings);
-  }
-
-  Widget _buildChatBackground() {
-    return SettingWidgets.buildSettingGroup(
-      context: context,
-      children: [
-        SettingWidgets.buildNavigationRow(
-          context: context,
-          title: chatLocale.chatBackground,
-          value: _chatBackgroundImageUri == null
-              ? chatLocale.chatBackgroundDefault
-              : chatLocale.chatBackgroundCustom,
-          onTap: _onChatBackgroundTap,
-        ),
-      ],
-    );
   }
 
   Widget _buildGroupSettings() {
@@ -435,7 +359,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       valueListenable: _memberStore.state.memberList,
       builder: (context, members, child) {
         return Container(
-          color: colorsTheme.bgColorOperate,
+          color: colorsTheme.listColorDefault,
           child: Column(
             children: [
               SettingWidgets.buildNavigationRow(
@@ -477,7 +401,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       final end = (i + columns < cells.length) ? i + columns : cells.length;
       final rowCells = cells.sublist(i, end);
       rows.add(Padding(
-        padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+        padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: List.generate(
@@ -492,8 +416,8 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
 
     return Padding(
       padding: const EdgeInsets.only(
-        left: 10,
-        right: 10,
+        left: 8,
+        right: 8,
         top: 4,
         bottom: 16,
       ),
@@ -512,7 +436,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
           Avatar.image(
             url: member.avatarURL,
             name: name,
-            size: AvatarSize.m,
+            size: AvatarSize.l,
           ),
           const SizedBox(height: 6),
           Text(
@@ -520,7 +444,7 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: FontScheme.caption3Regular.copyWith(color: colorsTheme.textColorPrimary),
+            style: FontScheme.fontCaption.copyWith(color: colorsTheme.textColorSecondary),
           ),
         ],
       ),
@@ -534,18 +458,23 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colorsTheme.bgColorInput,
-              borderRadius: BorderRadius.circular(8),
+          CustomPaint(
+            painter: _DashedBorderPainter(
+              color: colorsTheme.textColorTertiary,
+              radius: MetricsScheme.avatarRadius,
             ),
-            child: Icon(
-              isAdd ? Icons.add : Icons.remove,
-              size: 22,
-              color: colorsTheme.textColorSecondary,
+            child: Container(
+              width: AvatarSize.l.value,
+              height: AvatarSize.l.value,
+              alignment: Alignment.center,
+              child: Text(
+                isAdd ? '+' : '\u2212',
+                style: FontScheme.fontPageTitle.copyWith(
+                  color: colorsTheme.textColorTertiary,
+                  fontWeight: FontWeight.w400,
+                  height: 1.0,
+                ),
+              ),
             ),
           ),
         ],
@@ -553,17 +482,14 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     );
   }
 
-  /// Bottom stack: the normal "send message" action (blue) followed by the
-  /// destructive ones (red), all centered in a single card — matching the
-  /// contact page.
   Widget? _buildBottomActions() {
     List<Widget> actions = [];
 
-    if (_hasPermission(GroupPermission.sendMessage)) {
+    if (_hasPermission(GroupPermission.transferOwner)) {
       actions.add(SettingWidgets.buildCenteredActionRow(
         context: context,
-        title: chatLocale.sendMessage,
-        onTap: _navigateToMessageList,
+        title: chatLocale.transferGroupOwner,
+        onTap: () => _onTransferOwner(),
       ));
     }
 
@@ -583,14 +509,6 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       ));
     }
 
-    if (_hasPermission(GroupPermission.transferOwner)) {
-      actions.add(SettingWidgets.buildDangerousActionRow(
-        context: context,
-        title: chatLocale.transferGroupOwner,
-        onTap: () => _onTransferOwner(),
-      ));
-    }
-
     if (_hasPermission(GroupPermission.dismissGroup)) {
       actions.add(SettingWidgets.buildDangerousActionRow(
         context: context,
@@ -598,6 +516,14 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
         onTap: () => _onDismissGroup(),
       ));
     }
+
+    actions.addAll(widget.extraActions?.map((item) => SettingWidgets.buildCenteredActionRow(
+              context: context,
+              title: item.title,
+              onTap: item.onTap,
+              color: item.isDestructive ? colorsTheme.textColorError : null,
+            )) ??
+        []);
 
     if (actions.isEmpty) return null;
 
@@ -809,8 +735,9 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
   }
 
   void _onClearHistory() {
-    _showConfirmDialog(
+    showConfirmDialog(
       content: chatLocale.clearMsgTip,
+      confirmText: chatLocale.clearAction,
       onConfirm: () async {
         await _conversationListStore.clearConversationMessages(conversationID: conversationID);
       },
@@ -818,8 +745,9 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
   }
 
   void _onDeleteAndQuit() {
-    _showConfirmDialog(
-      content: chatLocale.quitGroupTip,
+    _showDestructiveSheet(
+      message: chatLocale.quitGroupDesc,
+      actionText: chatLocale.quitGroup,
       onConfirm: () async {
         _isHandlingPopExplicitly = true;
         final result = await GroupStore.shared.quitGroup(groupID: widget.groupID);
@@ -846,8 +774,9 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
   }
 
   void _onDismissGroup() {
-    _showConfirmDialog(
-      content: chatLocale.dismissGroupTip,
+    _showDestructiveSheet(
+      message: chatLocale.dismissGroupTip,
+      actionText: chatLocale.dismissGroup,
       onConfirm: () async {
         _isHandlingPopExplicitly = true;
         final result = await GroupStore.shared.dismissGroup(groupID: widget.groupID);
@@ -862,22 +791,21 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     );
   }
 
-  void _showConfirmDialog({
-    required String content,
+  void _showDestructiveSheet({
+    required String message,
+    required String actionText,
     required VoidCallback onConfirm,
   }) {
-    final locale = ChatLocalizations.of(context);
-    AtomicAlertDialog.showWithConfig(
+    ActionSheet.show(
       context,
-      config: AlertDialogConfig(
-        content: content,
-        cancelConfig: ButtonConfig(text: locale.cancel),
-        confirmConfig: ButtonConfig(
-          text: locale.confirm,
-          type: TextColorPreset.red,
-          onClick: onConfirm,
+      message: message,
+      actions: [
+        ActionSheetItem(
+          title: actionText,
+          isDestructive: true,
+          onTap: onConfirm,
         ),
-      ),
+      ],
     );
   }
 
@@ -896,10 +824,6 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
     }
   }
 
-  void _navigateToMessageList() {
-    widget.onSendMessageClick?.call(groupID: widget.groupID);
-  }
-
   String _getJoinOptionText(GroupJoinOption option) {
     switch (option) {
       case GroupJoinOption.forbid: return chatLocale.groupAddForbid;
@@ -915,4 +839,37 @@ class _GroupChatSettingState extends State<GroupChatSetting> {
       case GroupInviteOption.any: return chatLocale.groupAddAny;
     }
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dashWidth = 4.0;
+    const dashGap = 3.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final dashed = Path();
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0.0, metric.length);
+        dashed.addPath(metric.extractPath(distance, end), Offset.zero);
+        distance += dashWidth + dashGap;
+      }
+    }
+    canvas.drawPath(dashed, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
 }

@@ -9,7 +9,7 @@ import com.tencent.cloud.tuikit.flutter.tuichatkit.audiorecorder.ResultCode
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audiorecorder.audiorecordercore.AudioRecorderInternalInterface
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audiorecorder.audiorecordercore.AudioRecorderSystem
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audiorecorder.audiorecordercore.AudioRecorderTXUGC
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

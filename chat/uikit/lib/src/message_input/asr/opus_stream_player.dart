@@ -85,7 +85,6 @@ class OpusStreamPlayer {
     await _invokeAsync('flush');
   }
 
-  /// Releases the decoder and the native player.
   Future<void> release() async {
     await _invokeAsync('release');
     _currentLevel = 0;

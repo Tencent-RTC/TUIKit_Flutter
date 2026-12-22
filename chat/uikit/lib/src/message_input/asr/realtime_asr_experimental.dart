@@ -54,7 +54,6 @@ class RealtimeAsrStartResult extends RealtimeAsrCallResult {
   final String sessionID;
 }
 
-/// Listener for [RealtimeAsrExperimental.addResponseListener].
 typedef RealtimeAsrResponseListener = void Function(RealtimeAsrResponse response);
 
 /// Realtime speech recognition over the IMSDK experimental API.

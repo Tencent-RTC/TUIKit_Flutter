@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_chat_uikit/src/message_input/utils/image_size_reader.dart';
-import 'package:tuikit_atomic_x/album_picker/album_picker.dart';
+import 'package:tencent_chat_uikit/src/album_picker/album_picker.dart';
 
 abstract class AlbumPickerMediaSendListener {
   void onSendMessage(MessageInfo messageInfo);

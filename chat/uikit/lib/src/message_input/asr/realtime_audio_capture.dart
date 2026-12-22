@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Audio source profile for [RealtimeAudioCapture.start].
 enum RealtimeAudioCaptureMode {
   /// Plain microphone for speech recognition, no echo cancellation. Used by
   /// the press-to-talk realtime transcription.
@@ -32,7 +31,6 @@ typedef RealtimeAudioFrameCallback = void Function(List<Uint8List> packets, doub
 class RealtimeAudioCapture {
   RealtimeAudioCapture._();
 
-  /// The shared instance.
   static final RealtimeAudioCapture instance = RealtimeAudioCapture._();
 
   static const MethodChannel _methodChannel = MethodChannel('tencent_chat_uikit/realtime_audio');

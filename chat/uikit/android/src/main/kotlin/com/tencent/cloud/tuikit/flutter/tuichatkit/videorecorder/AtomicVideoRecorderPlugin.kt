@@ -8,7 +8,7 @@ class AtomicVideoRecorderPlugin(flutterPluginBinding: FlutterPlugin.FlutterPlugi
     MethodChannel.MethodCallHandler {
     
     companion object {
-        private const val TAG = "AtomicVideoRecorderPlugin"
+        private const val TAG = "ChatUiKit.VideoRecorder"
         private const val METHOD_CHANNEL_NAME = "tencent_chat_uikit/video_recorder"
     }
 

@@ -32,7 +32,7 @@ class _VoiceMessageSettingsPageState extends State<VoiceMessageSettingsPage> {
     final chatLocale = ChatLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: colors.bgColorInput,
+      backgroundColor: colors.bgColorDefault,
       appBar: SettingWidgets.buildAppBar(
         context: context,
         title: chatLocale.voiceMessageSettings,

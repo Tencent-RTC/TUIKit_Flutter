@@ -43,12 +43,10 @@ class ChatbotReplyWaitingController extends ChangeNotifier {
   Timer? _timeout;
   bool _waiting = false;
 
-  /// 是否正在等机器人回复。
   bool get isWaiting => _waiting;
 
   set shouldHideMessage(bool Function(MessageInfo)? value) => _shouldHideMessage = value;
 
-  /// 每次消息列表变化时调用，传入按时间正序的完整列表。
   void onMessagesChanged(List<MessageInfo> chronological) {
     if (!_enabled) return;
     if (!_initialized) {

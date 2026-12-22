@@ -16,7 +16,6 @@ class MessageSummaryRegistry {
 
   static final Map<String, MessageSummaryBuilder> _builders = {};
 
-  /// Registers (or replaces) the preview builder for [businessID].
   static void register(String businessID, MessageSummaryBuilder builder) {
     _builders[businessID] = builder;
   }

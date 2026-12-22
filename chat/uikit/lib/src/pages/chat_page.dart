@@ -4,6 +4,8 @@ import 'package:tuikit_atomic_x/base_component/utils/tui_event_bus.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/add_friend.dart';
 import 'package:tencent_chat_uikit/src/message_list/listen/listen_playback_bar.dart';
 import 'package:flutter/material.dart' hide IconButton;
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../common/language/gen/chat_localizations.dart';
 
 class ChatSettingPage extends StatelessWidget {
@@ -16,6 +18,7 @@ class ChatSettingPage extends StatelessWidget {
   /// jumps to behaves like the one they came from.
   final ChatMessageInputConfig messageInputConfig;
   final ChatMessageListConfig messageListConfig;
+  final List<ActionSheetItem>? chatSettingExtraActions;
 
   const ChatSettingPage({
     super.key,
@@ -27,6 +30,7 @@ class ChatSettingPage extends StatelessWidget {
       isShowVideoCall: true,
     ),
     this.messageListConfig = const ChatMessageListConfig(),
+    this.chatSettingExtraActions,
   });
 
   void _onSendMessageClick({required BuildContext context, String? userID, String? groupID}) async {
@@ -63,6 +67,7 @@ class ChatSettingPage extends StatelessWidget {
               conversation: conversation,
               messageInputConfig: messageInputConfig,
               messageListConfig: messageListConfig,
+              chatSettingExtraActions: chatSettingExtraActions,
             ),
           ),
         );
@@ -81,6 +86,7 @@ class ChatSettingPage extends StatelessWidget {
       return C2CChatSetting(
         userID: userID,
         onContactDelete: onDestroyCallback,
+        extraActions: chatSettingExtraActions,
         onSendMessageClick: ({String? userID, String? groupID}) {
           _onSendMessageClick(context: context, userID: userID);
         },
@@ -94,6 +100,7 @@ class ChatSettingPage extends StatelessWidget {
       return GroupChatSetting(
         groupID: groupID,
         onGroupDelete: onDestroyCallback,
+        extraActions: chatSettingExtraActions,
         onSendMessageClick: ({String? userID, String? groupID}) {
           _onSendMessageClick(context: context, userID: userID, groupID: groupID);
         },
@@ -113,6 +120,7 @@ class ChatPage extends StatefulWidget {
   final ChatMessageInputConfig messageInputConfig;
   final ChatMessageListConfig messageListConfig;
   final bool isShowAppBarActions;
+  final List<ActionSheetItem>? chatSettingExtraActions;
 
   const ChatPage({
     super.key,
@@ -124,6 +132,7 @@ class ChatPage extends StatefulWidget {
     ),
     this.messageListConfig = const ChatMessageListConfig(),
     this.isShowAppBarActions = true,
+    this.chatSettingExtraActions,
   });
 
   @override
@@ -189,6 +198,7 @@ class _ChatPageState extends State<ChatPage> {
             onDestroyCallback: _onDestroyCallback,
             messageInputConfig: widget.messageInputConfig,
             messageListConfig: widget.messageListConfig,
+            chatSettingExtraActions: widget.chatSettingExtraActions,
           ),
         ),
       );
@@ -229,6 +239,7 @@ class _ChatPageState extends State<ChatPage> {
             onDestroyCallback: _onDestroyCallback,
             messageInputConfig: widget.messageInputConfig,
             messageListConfig: widget.messageListConfig,
+            chatSettingExtraActions: widget.chatSettingExtraActions,
           ),
         ),
       );
@@ -248,32 +259,72 @@ class _ChatPageState extends State<ChatPage> {
     UIKitUtil.reportChatInvokeCall();
   }
 
+  bool get _isMultiSelectActive => _multiSelectState?.isActive ?? false;
+
+  Widget _buildMultiSelectCancelButton() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _multiSelectState?.onCancel(),
+      child: Container(
+        alignment: AlignmentDirectional.centerStart,
+        padding: EdgeInsetsDirectional.only(start: MetricsScheme.screenPaddingH),
+        child: Text(
+          chatLocale.cancel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: FontScheme.fontBody.copyWith(color: colorsTheme.textColorPrimary),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: colorsTheme.bgColorTopBar,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
-          backgroundColor: colorsTheme.bgColorOperate,
+          // Spec 02-01: grey nav bar flush with the message area, hairline below.
+          backgroundColor: colorsTheme.bgColorDefault,
+          surfaceTintColor: Colors.transparent,
+          // Status bar icons follow the grey bar: dark on light, light on dark.
+          systemOverlayStyle: ThemeData.estimateBrightnessForColor(colorsTheme.bgColorDefault) == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          toolbarHeight: MetricsScheme.navBarH,
+          shape: Border(
+            bottom: BorderSide(color: colorsTheme.strokeColorPrimary, width: MetricsScheme.dividerThickness),
+          ),
           titleSpacing: 4.0,
           centerTitle: true,
           title: Text(
             widget.conversation.title ?? chatLocale.chat,
-            style: FontScheme.caption1Bold.copyWith(color: colorsTheme.textColorPrimary),
+            style: FontScheme.fontNavTitle.copyWith(color: colorsTheme.textColorPrimary),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
           ),
           scrolledUnderElevation: 0.0,
-          leading: IconButton.buttonContent(
-            content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
-            type: ButtonType.noBorder,
-            size: ButtonSize.l,
-            onClick: () => Navigator.of(context).pop(),
-          ),
-          actions: widget.isShowAppBarActions
+          // Spec 02-09: in multi-select mode "Cancel" replaces the back button
+          // and the title stays.
+          leadingWidth: _isMultiSelectActive ? 96 : null,
+          leading: _isMultiSelectActive
+              ? _buildMultiSelectCancelButton()
+              : IconButton.buttonContent(
+                  content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
+                  type: ButtonType.noBorder,
+                  size: ButtonSize.l,
+                  onClick: () => Navigator.of(context).pop(),
+                ),
+          actions: !_isMultiSelectActive && widget.isShowAppBarActions
               ? [
                   IconButton.buttonContent(
                     content: IconOnlyContent(
-                      Icon(Icons.more_horiz, color: colorsTheme.textColorSecondary),
+                      SvgPicture.asset(
+                        'chat_assets/icon/nav_more.svg',
+                        package: 'tencent_chat_uikit',
+                        width: 24,
+                        height: 44,
+                        colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
+                      ),
                     ),
                     type: ButtonType.noBorder,
                     size: ButtonSize.l,
@@ -312,7 +363,6 @@ class _ChatPageState extends State<ChatPage> {
                     });
                   },
                   groupAtInfoList: widget.conversation.groupAtInfoList,
-                  initialUnreadCount: widget.conversation.unreadCount,
                 ),
                 if (_multiSelectState != null && _multiSelectState!.isActive)
                   MultiSelectBottomBar(
@@ -320,6 +370,13 @@ class _ChatPageState extends State<ChatPage> {
                     onCancel: _multiSelectState!.onCancel,
                     onDelete: _multiSelectState!.onDelete,
                     onForward: () => _multiSelectState!.onForward(context),
+                    onForwardIndividually: _multiSelectState!.onForwardIndividually == null
+                        ? null
+                        : () => _multiSelectState!.onForwardIndividually!(context),
+                    onForwardMerged: _multiSelectState!.onForwardMerged == null
+                        ? null
+                        : () => _multiSelectState!.onForwardMerged!(context),
+                    showCancelButton: false,
                   )
                 else
                   MessageInput(

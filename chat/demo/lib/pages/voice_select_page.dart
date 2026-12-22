@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' hide CompletionHandler;
-// Direct src import: SwipeActionCell is the ChatKit swipe component (same as the
-// conversation list). It can't be re-exported from the barrel because its
-// `CompletionHandler` clashes with the one from atomic_x_core.
-// ignore: implementation_imports
-import 'package:tencent_chat_uikit/src/third_party/flutter_swipe_action_cell/core/cell.dart';
+import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 
 /// Voice selection page: pick the TTS voice used by read-aloud and
 /// listen-from-here. Default voices + cloned custom voices (swipe to delete).
@@ -96,10 +91,9 @@ class _VoiceSelectPageState extends State<VoiceSelectPage> {
                           style: FontScheme.caption3Regular.copyWith(
                             color: colors.textColorButton,
                           ),
-                          onTap: (handler) async {
-                            final ok = await _delete(v);
-                            await handler(ok);
-                          },
+                          // On success the row is removed from the list; on
+                          // failure the cell closes after the toast.
+                          onTap: () => _delete(v),
                         ),
                       ],
                       child: _voiceRow(colors, v, custom: true),

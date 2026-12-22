@@ -12,7 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider;
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider;
 import java.util.Locale;
 
 public class VideoRecorderResourceUtils {

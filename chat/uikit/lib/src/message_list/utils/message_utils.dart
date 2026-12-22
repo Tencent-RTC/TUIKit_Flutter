@@ -2,8 +2,8 @@ import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/cupertino.dart';
 
-
 import 'calling_message_data_provider.dart';
+import 'chat_bubble_shape.dart';
 import 'message_summary_registry.dart';
 import '../../common/language/gen/chat_localizations.dart';
 
@@ -63,7 +63,7 @@ class MessageUtil {
   /// user**, not the message's sender. Comparing against `messageInfo.from`
   /// is wrong because the common case is `revokerInfo.userID == from.userID`
   /// (a user revoking their own message) — for the receiving side that
-  /// should display "对方撤回了一条消息", not "你撤回了一条消息".
+  /// should display "对方撤回了一条消息", not "您撤回了一条消息".
   static String getRevokeDisplayString(MessageInfo messageInfo, BuildContext context) {
     ChatLocalizations? localizations = ChatLocalizations.of(context);
     String content = '';
@@ -283,7 +283,6 @@ class MessageUtil {
 
     ChatLocalizations? localizations = ChatLocalizations.of(context);
 
-    // Revoked messages show revoke info directly
     if (messageInfo.status == MessageStatus.revoked) {
       return getRevokeDisplayString(messageInfo, context);
     }
@@ -342,6 +341,15 @@ class MessageUtil {
           } else {
             return '$sender ${localizations.createGroupTips}';
           }
+        }
+
+        final description = customPayload.description?.trim();
+        if (description != null && description.isNotEmpty) {
+          return description;
+        }
+        final text = customInfo?['text']?.toString().trim();
+        if (text != null && text.isNotEmpty) {
+          return text;
         }
 
         return localizations.messageTypeCustom;
@@ -422,6 +430,54 @@ class MessageUtil {
     }
 
     return false;
+  }
+
+  /// Quoted voice line, matching Android: `[语音] 5"` or `[语音] 1:05"`.
+  static String quoteAudioText(AudioMessagePayload payload, ChatLocalizations locale) {
+    final duration = payload.audioDuration;
+    if (duration <= 0) return locale.messageTypeVoice;
+    final minutes = duration ~/ 60;
+    final seconds = duration % 60;
+    final durationText = minutes > 0
+        ? '$minutes:${seconds.toString().padLeft(2, '0')}"'
+        : '$seconds"';
+    return '${locale.messageTypeVoice} $durationText';
+  }
+
+  /// Background of a chat bubble: [radius] corners plus a speech tail on the
+  /// side facing the sender's avatar (spec 02-01).
+  ///
+  /// [alignment] mirrors `MessageListConfigProtocol.alignment`: `'left'` puts
+  /// every tail on the start side, `'right'` on the end side, and
+  /// `'two-sided'` (the default) sides with [isSelf]. Pass [showTail] false
+  /// for bubbles that are not anchored to an avatar.
+  static ShapeDecoration bubbleDecoration({
+    required Color color,
+    required String alignment,
+    required bool isSelf,
+    required double radius,
+    bool showTail = true,
+  }) {
+    final bool tailAtEnd;
+    switch (alignment) {
+      case 'left':
+        tailAtEnd = false;
+        break;
+      case 'right':
+        tailAtEnd = true;
+        break;
+      case 'two-sided':
+      default:
+        tailAtEnd = isSelf;
+    }
+    return ShapeDecoration(
+      color: color,
+      shape: ChatBubbleShape(
+        radius: radius,
+        tailAtEnd: tailAtEnd,
+        tailWidth: showTail ? 5.0 : 0,
+      ),
+    );
   }
 
   /// Corner geometry shared by every chat bubble.

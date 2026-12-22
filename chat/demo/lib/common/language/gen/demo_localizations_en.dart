@@ -9,6 +9,12 @@ class DemoLocalizationsEn extends DemoLocalizations {
   DemoLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get report => 'Report';
+
+  @override
+  String get openBrowserFailed => 'No app found to open the link';
+
+  @override
   String get customMessageMenuTitle => 'Custom Message';
 
   @override
@@ -192,4 +198,20 @@ class DemoLocalizationsEn extends DemoLocalizations {
 
   @override
   String get aiCtaClose => 'Close';
+
+  @override
+  String get profileAvatar => 'Avatar';
+
+  @override
+  String get profileNickname => 'Nickname';
+
+  @override
+  String get personalInfo => 'Personal Info';
+
+  @override
+  String get logoutConfirmDesc =>
+      'Logging out will not delete any history. You can still use this account next time you log in.';
+
+  @override
+  String get clearAllUnreadDone => 'All unread messages cleared';
 }

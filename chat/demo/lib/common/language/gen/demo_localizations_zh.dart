@@ -9,6 +9,12 @@ class DemoLocalizationsZh extends DemoLocalizations {
   DemoLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get report => '举报';
+
+  @override
+  String get openBrowserFailed => '未找到可打开链接的应用';
+
+  @override
   String get customMessageMenuTitle => '自定义消息';
 
   @override
@@ -179,6 +185,21 @@ class DemoLocalizationsZh extends DemoLocalizations {
 
   @override
   String get aiCtaClose => '关闭';
+
+  @override
+  String get profileAvatar => '头像';
+
+  @override
+  String get profileNickname => '昵称';
+
+  @override
+  String get personalInfo => '个人信息';
+
+  @override
+  String get logoutConfirmDesc => '退出后不会删除任何历史数据，下次登录依然可以使用本账号。';
+
+  @override
+  String get clearAllUnreadDone => '已清空全部未读消息';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -186,6 +207,12 @@ class DemoLocalizationsZhHans extends DemoLocalizationsZh {
   DemoLocalizationsZhHans() : super('zh_Hans');
 
   @override
+  String get report => '举报';
+
+  @override
+  String get openBrowserFailed => '未找到可打开链接的应用';
+
+  @override
   String get customMessageMenuTitle => '自定义消息';
 
   @override
@@ -356,11 +383,32 @@ class DemoLocalizationsZhHans extends DemoLocalizationsZh {
 
   @override
   String get aiCtaClose => '关闭';
+
+  @override
+  String get profileAvatar => '头像';
+
+  @override
+  String get profileNickname => '昵称';
+
+  @override
+  String get personalInfo => '个人信息';
+
+  @override
+  String get logoutConfirmDesc => '退出后不会删除任何历史数据，下次登录依然可以使用本账号。';
+
+  @override
+  String get clearAllUnreadDone => '已清空全部未读消息';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class DemoLocalizationsZhHant extends DemoLocalizationsZh {
   DemoLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get report => '舉報';
+
+  @override
+  String get openBrowserFailed => '找不到可開啟連結的應用程式';
 
   @override
   String get customMessageMenuTitle => '自訂訊息';
@@ -448,4 +496,19 @@ class DemoLocalizationsZhHant extends DemoLocalizationsZh {
 
   @override
   String get aiAgentNewBadge => 'NEW';
+
+  @override
+  String get profileAvatar => '頭像';
+
+  @override
+  String get profileNickname => '暱稱';
+
+  @override
+  String get personalInfo => '個人資訊';
+
+  @override
+  String get logoutConfirmDesc => '退出後不會刪除任何歷史資料，下次登入依然可以使用本帳號。';
+
+  @override
+  String get clearAllUnreadDone => '已清空全部未讀訊息';
 }

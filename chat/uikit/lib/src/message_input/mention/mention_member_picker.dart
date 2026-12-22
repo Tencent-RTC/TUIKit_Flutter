@@ -1,17 +1,17 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/basic_controls/avatar.dart';
+import 'package:tencent_chat_uikit/src/base_component/basic_controls/avatar.dart';
 import '../../common/language/gen/chat_localizations.dart';
-import 'package:tuikit_atomic_x/base_component/theme/color_scheme.dart';
-import 'package:tuikit_atomic_x/base_component/theme/font.dart';
-import 'package:tuikit_atomic_x/base_component/theme/theme_state.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/color_scheme.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/font.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/metrics.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/theme_state.dart';
 import 'package:tencent_chat_uikit/src/user_picker/user_picker.dart';
 
 import 'mention_info.dart';
 
-/// MentionMemberPicker allows users to select group members to mention.
-/// It uses UserPicker with a headerWidget for the @All option.
 class MentionMemberPicker extends StatefulWidget {
   final String groupID;
   final Function(List<MentionInfo>) onMembersSelected;
@@ -136,24 +136,42 @@ class _MentionMemberPickerState extends State<MentionMemberPicker> with WidgetsB
   Widget _buildAtAllHeader() {
     final allMembersText = _chatLocale.messageInputAllMembers;
 
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _onAtAllTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        color: _colorsTheme.bgColorOperate,
+        height: MetricsScheme.contactItemH,
+        padding: EdgeInsets.symmetric(horizontal: MetricsScheme.screenPaddingH),
+        color: _colorsTheme.listColorDefault,
         child: Row(
           children: [
-            Avatar.image(name: allMembersText),
+            Container(
+              width: AvatarSize.m.value,
+              height: AvatarSize.m.value,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _colorsTheme.buttonColorPrimaryDefault,
+                borderRadius: BorderRadius.circular(MetricsScheme.avatarRadius),
+              ),
+              child: SvgPicture.asset(
+                'chat_assets/icon/mention_all.svg',
+                package: 'tencent_chat_uikit',
+                width: AvatarSize.m.value,
+                height: AvatarSize.m.value,
+                colorFilter: ColorFilter.mode(_colorsTheme.textColorButton, BlendMode.srcIn),
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 allMembersText,
-                style: FontScheme.caption1Medium.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FontScheme.fontBody.copyWith(
                   color: _colorsTheme.textColorPrimary,
                 ),
               ),
             ),
-            Icon(Icons.chevron_right, color: _colorsTheme.textColorTertiary),
           ],
         ),
       ),

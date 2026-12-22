@@ -2,14 +2,14 @@ import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide AlertDialog;
 import 'package:flutter/services.dart';
 import 'super_tooltip.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_resender.dart';
 import 'package:tencent_chat_uikit/src/emoji_picker/emoji_picker_model.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/asr_display_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/calling_message_data_provider.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_reaction_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
-import 'package:tencent_chat_uikit/src/message_list/utils/recent_emoji_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/translation_display_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/translation_text_parser.dart';
 import 'package:tencent_chat_uikit/src/common/language/index.dart';
@@ -62,10 +62,9 @@ class DefaultMessageMenuCallbacks implements MessageMenuCallbacks {
 
   @override
   void onForwardMessage(MessageInfo message) {
-    // Validate message status first
     final statusError = ForwardService.validateMessagesStatus(context, [message]);
     if (statusError != null) {
-      Toast.error(context, statusError);
+      Toast.warning(context, statusError);
       return;
     }
 
@@ -103,20 +102,14 @@ class MessageBubble extends StatefulWidget {
   final VoidCallback? onHighlightComplete;
   final List<MessageCustomAction> customActions;
   final MessageListConfigProtocol config;
-  // Merged detail view mode - disables long press menu and read receipt
   final bool isInMergedDetailView;
   // Multi-select mode - the row-level tap toggles selection, so payloads must
   // not install their own tap handlers while it is active.
   final bool isMultiSelectMode;
-  // ASR display manager for voice-to-text feature
   final AsrDisplayManager? asrDisplayManager;
-  // Callback when ASR text bubble is long pressed, provides message and GlobalKey for positioning popup menu
   final void Function(MessageInfo message, GlobalKey asrBubbleKey)? onAsrBubbleLongPress;
-  // Translation display manager for text translation feature
   final TranslationDisplayManager? translationDisplayManager;
-  // Callback when translation bubble is long pressed, provides message and GlobalKey for positioning popup menu
   final void Function(MessageInfo message, GlobalKey translationBubbleKey)? onTranslationBubbleLongPress;
-  // Callback when call message is clicked in C2C conversation
   final void Function(String userID, bool isVideoCall)? onCallMessageClick;
   /// In merged detail view: the bundle's full message list, used as the
   /// static data source for image / video viewers (the page's
@@ -216,7 +209,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     AtomicAlertDialog.showWithConfig(
       context,
       config: AlertDialogConfig(
-        title: chatLocal.resendTips,
+        content: chatLocal.resendTips,
         cancelConfig: ButtonConfig(text: chatLocal.cancel),
         confirmConfig: ButtonConfig(
           text: chatLocal.confirm,
@@ -256,12 +249,6 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
   Widget build(BuildContext context) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
-    // The reaction strip lives *inside* the bubble, under the payload. When it
-    // is present the bubble background is painted once around the pair, so the
-    // payload itself must not paint one — see [_buildPayloadBubble].
-    final reactionStrip = _buildReactionStrip(context);
-    final sharesBubbleWithReactions = reactionStrip != null && !_payloadOwnsBubble;
-
     Widget backgroundBuilder(Widget child) {
       if (widget.isHighlighted) {
         return AnimatedBuilder(
@@ -283,9 +270,10 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
             ));
 
             return Container(
-              decoration: BoxDecoration(
-                color: _highlightAnimationController.value <= 0.5 ? colorAnimation.value : reverseColorAnimation.value,
-                borderRadius: _getBubbleBorderRadius(),
+              decoration: _getBubbleDecoration(
+                _highlightAnimationController.value <= 0.5
+                    ? colorAnimation.value ?? _getBubbleColor(colorsTheme)
+                    : reverseColorAnimation.value ?? _getBubbleColor(colorsTheme),
               ),
               child: animChild,
             );
@@ -294,10 +282,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
         );
       }
       return Container(
-        decoration: BoxDecoration(
-          color: _getBubbleColor(colorsTheme),
-          borderRadius: _getBubbleBorderRadius(),
-        ),
+        decoration: _getBubbleDecoration(_getBubbleColor(colorsTheme)),
         child: child,
       );
     }
@@ -319,7 +304,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
           config: widget.config,
           onLongPress: _longPressCallback,
           bubbleKey: _messageKey,
-          backgroundBuilder: sharesBubbleWithReactions ? (child) => child : backgroundBuilder,
+          backgroundBuilder: backgroundBuilder,
           onResendTap: widget.message.status == MessageStatus.sendFail ? _showResendConfirmDialog : null,
           isInMergedDetailView: widget.isInMergedDetailView,
         );
@@ -333,7 +318,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
           config: widget.config,
           onLongPress: _longPressCallback,
           bubbleKey: _messageKey,
-          backgroundBuilder: sharesBubbleWithReactions ? (child) => child : backgroundBuilder,
+          backgroundBuilder: backgroundBuilder,
           isInMergedDetailView: widget.isInMergedDetailView,
         );
         break;
@@ -377,7 +362,6 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       case MessageType.audio:
         messageWidget = _buildPayloadBubble(
           colorsTheme,
-          hasReactionStrip: sharesBubbleWithReactions,
           builder: (bubbleColor) => SoundMessageWidget(
             message: widget.message,
             isSelf: widget.isSelf,
@@ -395,7 +379,6 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       case MessageType.file:
         messageWidget = _buildPayloadBubble(
           colorsTheme,
-          hasReactionStrip: sharesBubbleWithReactions,
           builder: (bubbleColor) => FileMessageWidget(
             message: widget.message,
             isSelf: widget.isSelf,
@@ -438,6 +421,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
             message: widget.message,
             isSelf: widget.isSelf,
             maxWidth: widget.maxWidth,
+            alignment: widget.config.alignment,
             isInMergedDetailView: widget.isInMergedDetailView,
             config: widget.config,
             onCallMessageClick: widget.onCallMessageClick,
@@ -456,7 +440,6 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       case MessageType.merged:
         messageWidget = _buildPayloadBubble(
           colorsTheme,
-          hasReactionStrip: sharesBubbleWithReactions,
           builder: (bubbleColor) => MergedMessageWidget(
             message: widget.message,
             isSelf: widget.isSelf,
@@ -478,51 +461,18 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
         messageWidget = _buildUnsupportedMessage(context);
     }
 
-    if (reactionStrip != null) {
-      final withReactions = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: widget.isSelf ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          messageWidget,
-          reactionStrip,
-        ],
-      );
-      // Cooperating payloads skipped their own background above, so paint the
-      // bubble once around payload + reactions to make them read as one.
-      messageWidget = sharesBubbleWithReactions ? backgroundBuilder(withReactions) : withReactions;
-    }
-
     return messageWidget;
   }
 
-  /// Whether the payload paints a background this widget can't take over.
-  ///
-  /// Custom, system and unsupported payloads style themselves end to end and
-  /// expose no colour hook, so wrapping them would nest one bubble inside
-  /// another. Merged forwards opt out too: they render as a bordered card
-  /// instead of a bubble. Their reaction strip hangs below the payload instead
-  /// of sharing its bubble.
-  bool get _payloadOwnsBubble => !const {
-        MessageType.text,
-        MessageType.stream,
-        MessageType.image,
-        MessageType.video,
-        MessageType.audio,
-        MessageType.file,
-      }.contains(widget.message.messageType);
-
   /// Builds a payload that paints its own bubble container.
   ///
-  /// Passes down the bubble colour the payload should use: transparent when an
-  /// outer wrapper owns the background (reaction strip present), an animated
-  /// colour while the highlight flash plays, or null to let the payload pick
-  /// its own default.
+  /// Passes down the bubble colour the payload should use: an animated colour
+  /// while the highlight flash plays, or null to let the payload pick its own
+  /// default.
   Widget _buildPayloadBubble(
     SemanticColorScheme colorsTheme, {
-    required bool hasReactionStrip,
     required Widget Function(Color? bubbleColor) builder,
   }) {
-    if (hasReactionStrip) return builder(Colors.transparent);
     if (!widget.isHighlighted) return builder(null);
     return AnimatedBuilder(
       animation: _highlightAnimationController,
@@ -530,53 +480,12 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     );
   }
 
-  /// Reaction chips rendered at the bottom of the bubble, or null when the
-  /// message carries no reactions.
-  Widget? _buildReactionStrip(BuildContext context) {
-    if (!widget.config.isSupportReaction || widget.message.reactionList.isEmpty) {
-      return null;
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: widget.maxWidth * 0.9),
-        child: MessageReactionBar(
-          reactionList: widget.message.reactionList,
-          isSelf: widget.isSelf,
-          onClick: () => _showReactionDetailSheet(context),
-        ),
-      ),
-    );
-  }
-
-  void _showReactionDetailSheet(BuildContext context) {
-    final messageActionStore = MessageActionStore.create(widget.message);
-    final currentUserID = LoginStore.shared.loginState.loginUserInfo?.userID;
-
-    ReactionDetailSheet.show(
-      context: context,
-      reactionList: widget.message.reactionList,
-      currentUserID: currentUserID,
-      onFetchUsers: (reactionID) {
-        messageActionStore.loadReactionUsers(reactionID: reactionID, count: 20);
-      },
-      onRemoveReaction: (reactionID) {
-        messageActionStore.removeReaction(reactionID: reactionID);
-        Navigator.of(context).pop();
-      },
-      // Reactions are read-only inside a merged forward.
-      allowRemove: !widget.isInMergedDetailView,
-    );
-  }
-
   void _handleLongPress() {
     _onOpenToolTip();
   }
 
-  /// Get long press callback - returns null if in merged detail view
   VoidCallback? get _longPressCallback => widget.isInMergedDetailView ? null : _handleLongPress;
 
-  /// Compute animated bubble color for highlight effect (used by audio/file widgets)
   Color _animatedBubbleColor(SemanticColorScheme colorsTheme) {
     final baseColor = _getBubbleColor(colorsTheme);
     final highlightColor = colorsTheme.textColorWarning;
@@ -618,7 +527,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
                       alpha: _mediaHighlightOverlayAlpha(
                           _highlightAnimationController.value),
                     ),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
                   ),
                 );
               },
@@ -656,17 +565,14 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     final colorsTheme = BaseThemeProvider.colorsOf(context);
     final isSelf = widget.isSelf;
 
-    // Estimated height of the action menu, which is the taller of the two panels
-    const estimatedMenuHeight = 120.0;
-    // Minimum top padding to avoid going above message_list area (considering app bar, status bar, etc.)
+    // Estimated height of the menu: quick-reaction row + up to two 64pt rows.
+    const estimatedMenuHeight = 190.0;
     const minTopPadding = 100.0;
-    // Minimum bottom padding to avoid going below message_list area (considering input bar, etc.)
     const minBottomPadding = 120.0;
-    // Minimum horizontal padding to prevent tooltip from touching screen edges
     const minHorizontalPadding = 8.0;
 
     TooltipDirection popupDirection = TooltipDirection.up;
-    double arrowTipDistance = 15;
+    double arrowTipDistance = 6;
     bool hasArrow = true;
     Offset? customTargetCenter;
 
@@ -677,9 +583,7 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       double boxWidth = box.size.width;
       double boxHeight = box.size.height;
 
-      // Bubble top Y position (relative to screen)
       double bubbleTopY = offset.dy;
-      // Bubble bottom Y position (relative to screen)
       double bubbleBottomY = offset.dy + boxHeight;
 
       // Anchor X to the bubble's horizontal center. The arrow inside
@@ -698,29 +602,22 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       // anchored at the bubble's center.
       final double targetX = offset.dx + boxWidth / 2;
 
-      // Calculate available space:
-      // - Space above bubble top: from minTopPadding to bubble top
-      // - Space below bubble bottom: from bubble bottom to (screenHeight - minBottomPadding)
       double spaceAboveBubbleTop = bubbleTopY - minTopPadding;
       double spaceBelowBubbleBottom = (screenHeight - minBottomPadding) - bubbleBottomY;
 
-      // Priority 1: If there's enough space above the bubble top, show tooltip above
       if (spaceAboveBubbleTop >= estimatedMenuHeight) {
         popupDirection = TooltipDirection.up;
         hasArrow = true;
-        arrowTipDistance = 15;
+        arrowTipDistance = 6;
         // Use bubble top as target center (not bubble center) so tooltip appears above the visible top
         customTargetCenter = Offset(targetX, bubbleTopY);
       }
-      // Priority 2: If there's enough space below the bubble bottom, show tooltip below
       else if (spaceBelowBubbleBottom >= estimatedMenuHeight) {
         popupDirection = TooltipDirection.down;
         hasArrow = true;
-        arrowTipDistance = 15;
-        // Use bubble bottom as target center so tooltip appears below the visible bottom
+        arrowTipDistance = 6;
         customTargetCenter = Offset(targetX, bubbleBottomY);
       }
-      // Priority 3: Not enough space above or below, show at the bottom of message_list
       else {
         popupDirection = TooltipDirection.up;
         hasArrow = false;
@@ -733,19 +630,24 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     }
 
     final menuItems = _buildMenuItems();
+    final isDarkMode = BaseThemeProvider.of(context).isDarkMode;
+    final canReact = widget.config.isSupportReaction &&
+        widget.message.status == MessageStatus.sendSuccess &&
+        RecentEmojiManager.getAllEmojis(context).isNotEmpty;
 
     tooltip = SuperTooltip(
       popupDirection: popupDirection,
       minimumOutSidePadding: minHorizontalPadding,
       arrowTipDistance: arrowTipDistance,
-      arrowBaseWidth: hasArrow ? 10 : 0,
-      arrowLength: hasArrow ? 10 : 0,
+      arrowBaseWidth: hasArrow ? 12 : 0,
+      arrowLength: hasArrow ? 6 : 0,
       hasArrow: hasArrow,
-      borderColor: colorsTheme.bgColorDefault,
-      backgroundColor: colorsTheme.bgColorDialog,
+      borderColor: colorsTheme.floatingColorDefault,
+      backgroundColor: colorsTheme.floatingColorDefault,
+      outsideBackgroundColor: isDarkMode ? colorsTheme.bgColorMask : const Color(0x32FFFFFF),
       shadowColor: colorsTheme.shadowColor,
-      hasShadow: true,
-      borderWidth: 1.0,
+      hasShadow: false,
+      borderWidth: 0,
       borderRadius: 8.0,
       showCloseButton: ShowCloseButton.none,
       touchThroughAreaShape: ClipAreaShape.rectangle,
@@ -754,9 +656,8 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
         message: widget.message,
         onCloseTooltip: () => tooltip?.close(),
         isSelf: isSelf,
-        // Violation messages cannot be reacted to
-        isSupportReaction: widget.config.isSupportReaction && widget.message.status != MessageStatus.violation,
-        onReactionSelected: widget.config.isSupportReaction && widget.message.status != MessageStatus.violation ? _handleReactionSelected : null,
+        isSupportReaction: canReact,
+        onReactionSelected: canReact ? _handleReactionSelected : null,
       ),
     );
 
@@ -764,380 +665,101 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
   }
 
   void _handleReactionSelected(EmojiPickerModelItem emoji) {
-    final messageActionStore = MessageActionStore.create(widget.message);
-    // Check if already reacted with this emoji
-    final existingReaction = widget.message.reactionList.firstWhere(
-      (r) => r.reactionID == emoji.name && r.reactedByMyself,
-      orElse: () => MessageReaction(
-        reactionID: '',
-        totalUserCount: 0,
-        partialUserList: [],
-        reactedByMyself: false,
-      ),
+    MessageReactionExecutor.toggleReaction(
+      context: context,
+      message: widget.message,
+      reactionID: emoji.name,
+      recordRecentOnAdd: true,
+      messageListStore: widget.messageListStore,
     );
-    
-    if (existingReaction.reactionID.isNotEmpty) {
-      // Remove reaction
-      messageActionStore.removeReaction(reactionID: emoji.name);
-    } else {
-      // Add reaction
-      messageActionStore.addReaction(reactionID: emoji.name);
-      // Save to recent emojis
-      RecentEmojiManager.addRecentEmoji(emoji.name);
-    }
   }
 
   List<MessageMenuItem> _buildMenuItems() {
     final items = <MessageMenuItem>[];
+    final isSentSuccess = widget.message.status == MessageStatus.sendSuccess;
+    final isNotViolation = widget.message.status != MessageStatus.violation;
 
-    items.addAll(_buildMenuItemsForMessageType(widget.message.messageType));
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildMenuItemsForMessageType(MessageType messageType) {
-    final items = <MessageMenuItem>[];
-
-    switch (messageType) {
-      case MessageType.text:
-        items.addAll(_buildTextMessagePayloadMenuItems());
-        break;
-      case MessageType.image:
-        items.addAll(_buildImageMessagePayloadMenuItems());
-        break;
-      case MessageType.video:
-        items.addAll(_buildVideoMessagePayloadMenuItems());
-        break;
-      case MessageType.audio:
-        items.addAll(_buildSoundMessageMenuItems());
-        break;
-      case MessageType.file:
-        items.addAll(_buildFileMessagePayloadMenuItems());
-        break;
-      case MessageType.custom:
-        items.addAll(_buildCustomMessagePayloadMenuItems());
-        break;
-      default:
-        items.addAll(_buildCommonMenuItems());
-    }
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildTextMessagePayloadMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    // Translate menu item
-    if (_shouldShowTranslateMenuItem()) {
-      items.add(MessageMenuItem(
-        title: chatLocal.translate,
-        assetName: 'chat_assets/icon/translate.svg',
-        package: 'tencent_chat_uikit',
-        onTap: () => _handleTranslateText(),
-      ));
-    }
-
-    items.addAll(_buildCommonMenuItems(includeCopy: true));
-
-    return items;
-  }
-
-  /// Check if "Translate" menu item should be shown
-  bool _shouldShowTranslateMenuItem() {
-    // Check if translate feature is enabled in config
-    if (!widget.config.isSupportTranslate) return false;
-
-    // Only for text messages
-    if (widget.message.messageType != MessageType.text) return false;
-    
-    // Only for successfully sent messages
-    if (widget.message.status != MessageStatus.sendSuccess) return false;
-    
-    // Violation messages cannot be translated
-    if (widget.message.status == MessageStatus.violation) return false;
-    
-    final hasTranslation = (widget.message.messagePayload as TextMessagePayload?)?.translatedText?.isNotEmpty == true;
-    final messageID = widget.message.msgID ?? '';
-    final isHidden = widget.translationDisplayManager?.isHidden(messageID) ?? false;
-    
-    // Show menu when: no translation OR translation is hidden
-    return !hasTranslation || isHidden;
-  }
-
-  /// Handle translate text action
-  void _handleTranslateText() async {
-    final messageID = widget.message.msgID ?? '';
-    final hasTranslation = (widget.message.messagePayload as TextMessagePayload?)?.translatedText?.isNotEmpty == true;
-    
-    // Check if target language has changed
-    final cachedLanguage = (widget.message.messagePayload as TextMessagePayload?)?.translateLanguage;
-    final currentTargetLanguage = AppBuilder.getInstance().translateConfig.targetLanguage;
-    final languageChanged = hasTranslation && cachedLanguage != null && cachedLanguage != currentTargetLanguage;
-    
-    // If already has translation and language not changed, just show it again
-    if (hasTranslation && !languageChanged) {
-      widget.translationDisplayManager?.show(messageID);
-      return;
-    }
-    
-    // Set translating state (this also removes from hidden set)
-    widget.translationDisplayManager?.setTranslating(messageID, true);
-    
-    // Get the text to translate
-    final text = (widget.message.messagePayload as TextMessagePayload?)?.text ?? '';
-    if (text.isEmpty) {
-      widget.translationDisplayManager?.setTranslating(messageID, false);
-      return;
-    }
-    
-    // Get @ user names first, then parse and translate
-    final allMembersText = chatLocal.messageInputAllMembers;
-    final atUserNames = await TranslationTextParser.getAtUserNames(
-      widget.message,
-      allMembersText: allMembersText,
-    );
-    
-    _performTranslation(text: text, atUserNames: atUserNames);
-  }
-
-  /// Perform the actual translation
-  void _performTranslation({required String text, List<String>? atUserNames}) {
-    final messageID = widget.message.msgID ?? '';
-    
-    // Parse text to separate emoji and @ from translatable text
-    final splitResult = TranslationTextParser.splitTextByEmojiAndAtUsers(
-      text,
-      atUserNames: atUserNames,
-    );
-    final textArray = (splitResult?[TranslationTextParser.kSplitStringTextKey] as List<String>?) ?? [];
-    
-    // If nothing to translate (pure emoji/@ message), clear translating state
-    if (textArray.isEmpty) {
-      widget.translationDisplayManager?.setTranslating(messageID, false);
-      return;
-    }
-    
-    // Call the API - use target language from AppBuilder settings
-    final messageActionStore = MessageActionStore.create(widget.message);
-    final targetLanguage = AppBuilder.getInstance().translateConfig.targetLanguage;
-    messageActionStore.translateText(
-      sourceTextList: textArray,
-      targetLanguage: targetLanguage,
-    ).then((result) {
-      // Clear translating state
-      widget.translationDisplayManager?.setTranslating(messageID, false);
-      
-      if (!result.isSuccess) {
-        // Show error toast using base_component Toast
-        if (mounted) {
-          Toast.error(context, chatLocal.translateFailed);
-        }
-      }
-      // On success, translatedText will be updated in message and shown by default
-    });
-  }
-
-  List<MessageMenuItem> _buildImageMessagePayloadMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    items.addAll(_buildCommonMenuItems());
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildVideoMessagePayloadMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    items.addAll(_buildCommonMenuItems());
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildSoundMessageMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    // Convert to text menu item
-    if (_shouldShowConvertToTextMenuItem()) {
-      items.add(MessageMenuItem(
-        title: chatLocal.convertToText,
-        assetName: 'chat_assets/icon/to_text.svg',
-        package: 'tencent_chat_uikit',
-        onTap: () => _handleConvertVoiceToText(),
-      ));
-    }
-
-    items.addAll(_buildCommonMenuItems());
-
-    return items;
-  }
-
-  /// Check if "Convert to Text" menu item should be shown
-  bool _shouldShowConvertToTextMenuItem() {
-    // Only for sound messages
-    if (widget.message.messageType != MessageType.audio) return false;
-    
-    // Only for successfully sent messages
-    if (widget.message.status != MessageStatus.sendSuccess) return false;
-    
-    // If already converted and not hidden in this session, hide the menu item
-    final hasAsrText = (widget.message.messagePayload as AudioMessagePayload?)?.asrText?.isNotEmpty == true;
-    final messageID = widget.message.msgID ?? '';
-    final isHidden = widget.asrDisplayManager?.isHidden(messageID) ?? false;
-    
-    // Show menu when: no asrText OR asrText exists but hidden in this session
-    return !hasAsrText || isHidden;
-  }
-
-  /// Handle convert voice to text action
-  void _handleConvertVoiceToText() {
-    final messageID = widget.message.msgID ?? '';
-    final hasAsrText = (widget.message.messagePayload as AudioMessagePayload?)?.asrText?.isNotEmpty == true;
-    
-    // If already has asrText but was hidden, just show it again
-    if (hasAsrText) {
-      widget.asrDisplayManager?.show(messageID);
-      return;
-    }
-    
-    // Set converting state (this also removes from hidden set)`
-    widget.asrDisplayManager?.setConverting(messageID, true);
-    
-    // Call the API
-    final messageActionStore = MessageActionStore.create(widget.message);
-    messageActionStore.convertVoiceToText(language: '').then((result) async {
-      // Clear converting state
-      widget.asrDisplayManager?.setConverting(messageID, false);
-      
-      if (!result.isSuccess) {
-        // Show error toast
-        if (mounted) {
-          Toast.error(context, chatLocal.convertToTextFailed);
-        }
-      } else {
-        // Wait for next frame to ensure messageListStore has been updated via notificationCenter
-        await Future.delayed(Duration.zero);
-        if (!mounted) return;
-        
-        // On success, check if asrText is empty from the latest state in messageListStore
-        final messageList = widget.messageListStore.state.messageList.value;
-        final updatedMessage = messageList.firstWhere(
-          (msg) => msg.msgID == messageID,
-          orElse: () => widget.message,
-        );
-        final asrText = (updatedMessage.messagePayload as AudioMessagePayload?)?.asrText ?? '';
-        
-        if (asrText.isEmpty) {
-          // Voice message has no content, show error toast and collapse ASR bubble
-          if (mounted) {
-            Toast.error(context, chatLocal.convertToTextFailed);
-          }
-          widget.asrDisplayManager?.hide(messageID);
-        }
-      }
-    });
-  }
-
-  List<MessageMenuItem> _buildFileMessagePayloadMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    items.addAll(_buildCommonMenuItems());
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildCustomMessagePayloadMenuItems() {
-    final items = <MessageMenuItem>[];
-
-    items.addAll(_buildCommonMenuItems());
-
-    return items;
-  }
-
-  List<MessageMenuItem> _buildCommonMenuItems({bool includeCopy = false}) {
-    final items = <MessageMenuItem>[];
-
-    // Multi-select button
-    if (widget.config.isSupportMultiSelect) {
-      items.add(MessageMenuItem(
-        title: _getMultiSelectText(),
-        assetName: 'chat_assets/icon/multi_select.svg',
-        package: 'tencent_chat_uikit',
-        onTap: () => _menuCallbacks.onMultiSelectMessage(widget.message),
-      ));
-    }
-
-    // Forward button
-    if (widget.config.isSupportForward) {
-      final isSentSuccess = widget.message.status == MessageStatus.sendSuccess;
-      // Violation messages cannot be forwarded
-      final isNotViolation = widget.message.status != MessageStatus.violation;
-      if (isSentSuccess && isNotViolation) {
-        items.add(MessageMenuItem(
-          title: chatLocal.forward,
-          assetName: 'chat_assets/icon/forward.svg',
-          package: 'tencent_chat_uikit',
-          onTap: () => _menuCallbacks.onForwardMessage(widget.message),
-        ));
-      }
-    }
-
-    // Quote button
-    if (widget.config.isSupportQuote) {
-      final isSentSuccess = widget.message.status == MessageStatus.sendSuccess;
-      final isNotViolation = widget.message.status != MessageStatus.violation;
-      if (isSentSuccess && isNotViolation) {
-        items.add(MessageMenuItem(
-          title: chatLocal.quote,
-          assetName: 'chat_assets/icon/quote.svg',
-          package: 'tencent_chat_uikit',
-          onTap: () => _menuCallbacks.onQuoteMessage(widget.message),
-        ));
-      }
-    }
-
-    // Copy button (only for text messages)
-    // Violation messages cannot be copied
-    if (includeCopy && widget.config.isSupportCopy && widget.message.status != MessageStatus.violation) {
+    if (widget.message.messageType == MessageType.text &&
+        widget.config.isSupportCopy &&
+        isNotViolation) {
       items.add(MessageMenuItem(
         title: chatLocal.copy,
-        assetName: 'chat_assets/icon/copy.svg',
+        assetName: 'chat_assets/icon/menu_copy.svg',
         package: 'tencent_chat_uikit',
         onTap: () => _menuCallbacks.onCopyMessage(widget.message),
       ));
     }
 
-    // Recall button
+    if (widget.config.isSupportForward && isSentSuccess && isNotViolation) {
+      items.add(MessageMenuItem(
+        title: chatLocal.forward,
+        assetName: 'chat_assets/icon/menu_forward.svg',
+        package: 'tencent_chat_uikit',
+        onTap: () => _menuCallbacks.onForwardMessage(widget.message),
+      ));
+    }
+
+    if (widget.config.isSupportQuote && isSentSuccess && isNotViolation) {
+      items.add(MessageMenuItem(
+        title: chatLocal.quote,
+        assetName: 'chat_assets/icon/menu_quote.svg',
+        package: 'tencent_chat_uikit',
+        onTap: () => _menuCallbacks.onQuoteMessage(widget.message),
+      ));
+    }
+
+    if (widget.config.isSupportMultiSelect) {
+      items.add(MessageMenuItem(
+        title: _getMultiSelectText(),
+        assetName: 'chat_assets/icon/menu_multi_select.svg',
+        package: 'tencent_chat_uikit',
+        onTap: () => _menuCallbacks.onMultiSelectMessage(widget.message),
+      ));
+    }
+
+    if (widget.config.isSupportDelete) {
+      items.add(MessageMenuItem(
+        title: chatLocal.delete,
+        assetName: 'chat_assets/icon/menu_delete.svg',
+        package: 'tencent_chat_uikit',
+        onTap: _showDeleteConfirmDialog,
+      ));
+    }
+
     if (widget.config.isSupportRecall && widget.isSelf) {
       final now = DateTime.now().millisecondsSinceEpoch / 1000;
       final isWithin2Minutes = (now - (widget.message.timestamp ?? 0)) <= 2 * 60;
-      final isSentSuccess = widget.message.status == MessageStatus.sendSuccess;
-      // Violation messages cannot be revoked
-      final isNotViolation = widget.message.status != MessageStatus.violation;
-
       if (isWithin2Minutes && isSentSuccess && isNotViolation) {
         items.add(MessageMenuItem(
           title: chatLocal.recall,
-          assetName: 'chat_assets/icon/revoke.svg',
+          assetName: 'chat_assets/icon/menu_revoke.svg',
           package: 'tencent_chat_uikit',
           onTap: () => _menuCallbacks.onRecallMessage(widget.message),
         ));
       }
     }
 
-    // Delete button
-    if (widget.config.isSupportDelete) {
+    if (_shouldShowConvertToTextMenuItem()) {
       items.add(MessageMenuItem(
-        title: chatLocal.delete,
-        assetName: 'chat_assets/icon/delete.svg',
+        title: chatLocal.convertToText,
+        assetName: 'chat_assets/icon/menu_to_text.svg',
         package: 'tencent_chat_uikit',
-        onTap: _showDeleteConfirmDialog,
+        onTap: () => _handleConvertVoiceToText(),
       ));
     }
 
-    // Listen-from-here button (all message types).
+    if (_shouldShowTranslateMenuItem()) {
+      items.add(MessageMenuItem(
+        title: chatLocal.translate,
+        assetName: 'chat_assets/icon/menu_translate.svg',
+        package: 'tencent_chat_uikit',
+        onTap: () => _handleTranslateText(),
+      ));
+    }
+
     items.add(MessageMenuItem(
       title: ChatLocalizations.of(context).listenFromHere,
-      assetName: 'chat_assets/icon/listen_from_here.svg',
+      assetName: 'chat_assets/icon/menu_listen.svg',
       package: 'tencent_chat_uikit',
       onTap: () {
         ListenFromHereController.instance.start(
@@ -1148,7 +770,6 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
       },
     ));
 
-    // Add custom actions
     for (final customAction in widget.customActions) {
       items.add(MessageMenuItem(
         title: customAction.title,
@@ -1160,6 +781,136 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     }
 
     return items;
+  }
+
+  bool _shouldShowTranslateMenuItem() {
+    if (!widget.config.isSupportTranslate) return false;
+
+    if (widget.message.messageType != MessageType.text) return false;
+    
+    if (widget.message.status != MessageStatus.sendSuccess) return false;
+    
+    // Violation messages cannot be translated
+    if (widget.message.status == MessageStatus.violation) return false;
+    
+    final hasTranslation = (widget.message.messagePayload as TextMessagePayload?)?.translatedText?.isNotEmpty == true;
+    final messageID = widget.message.msgID ?? '';
+    final isHidden = widget.translationDisplayManager?.isHidden(messageID) ?? false;
+    
+    return !hasTranslation || isHidden;
+  }
+
+  void _handleTranslateText() async {
+    final messageID = widget.message.msgID ?? '';
+    final hasTranslation = (widget.message.messagePayload as TextMessagePayload?)?.translatedText?.isNotEmpty == true;
+    
+    final cachedLanguage = (widget.message.messagePayload as TextMessagePayload?)?.translateLanguage;
+    final currentTargetLanguage = AppBuilder.getInstance().translateConfig.targetLanguage;
+    final languageChanged = hasTranslation && cachedLanguage != null && cachedLanguage != currentTargetLanguage;
+    
+    if (hasTranslation && !languageChanged) {
+      widget.translationDisplayManager?.show(messageID);
+      return;
+    }
+    
+    widget.translationDisplayManager?.setTranslating(messageID, true);
+    
+    final text = (widget.message.messagePayload as TextMessagePayload?)?.text ?? '';
+    if (text.isEmpty) {
+      widget.translationDisplayManager?.setTranslating(messageID, false);
+      return;
+    }
+    
+    final allMembersText = chatLocal.messageInputAllMembers;
+    final atUserNames = await TranslationTextParser.getAtUserNames(
+      widget.message,
+      allMembersText: allMembersText,
+    );
+    
+    _performTranslation(text: text, atUserNames: atUserNames);
+  }
+
+  void _performTranslation({required String text, List<String>? atUserNames}) {
+    final messageID = widget.message.msgID ?? '';
+    
+    final splitResult = TranslationTextParser.splitTextByEmojiAndAtUsers(
+      text,
+      atUserNames: atUserNames,
+    );
+    final textArray = (splitResult?[TranslationTextParser.kSplitStringTextKey] as List<String>?) ?? [];
+    
+    if (textArray.isEmpty) {
+      widget.translationDisplayManager?.setTranslating(messageID, false);
+      return;
+    }
+    
+    final messageActionStore = MessageActionStore.create(widget.message);
+    final targetLanguage = AppBuilder.getInstance().translateConfig.targetLanguage;
+    messageActionStore.translateText(
+      sourceTextList: textArray,
+      targetLanguage: targetLanguage,
+    ).then((result) {
+      widget.translationDisplayManager?.setTranslating(messageID, false);
+      
+      if (!result.isSuccess) {
+        if (mounted) {
+          Toast.error(context, chatLocal.translateFailed);
+        }
+      }
+    });
+  }
+
+  bool _shouldShowConvertToTextMenuItem() {
+    if (widget.message.messageType != MessageType.audio) return false;
+    
+    if (widget.message.status != MessageStatus.sendSuccess) return false;
+    
+    final hasAsrText = (widget.message.messagePayload as AudioMessagePayload?)?.asrText?.isNotEmpty == true;
+    final messageID = widget.message.msgID ?? '';
+    final isHidden = widget.asrDisplayManager?.isHidden(messageID) ?? false;
+    
+    return !hasAsrText || isHidden;
+  }
+
+  void _handleConvertVoiceToText() {
+    final messageID = widget.message.msgID ?? '';
+    final hasAsrText = (widget.message.messagePayload as AudioMessagePayload?)?.asrText?.isNotEmpty == true;
+    
+    if (hasAsrText) {
+      widget.asrDisplayManager?.show(messageID);
+      return;
+    }
+    
+    widget.asrDisplayManager?.setConverting(messageID, true);
+    
+    final messageActionStore = MessageActionStore.create(widget.message);
+    messageActionStore.convertVoiceToText(language: '').then((result) async {
+      widget.asrDisplayManager?.setConverting(messageID, false);
+      
+      if (!result.isSuccess) {
+        if (mounted) {
+          Toast.error(context, chatLocal.convertToTextFailed);
+        }
+      } else {
+        // Wait for next frame to ensure messageListStore has been updated via notificationCenter
+        await Future.delayed(Duration.zero);
+        if (!mounted) return;
+        
+        final messageList = widget.messageListStore.state.messageList.value;
+        final updatedMessage = messageList.firstWhere(
+          (msg) => msg.msgID == messageID,
+          orElse: () => widget.message,
+        );
+        final asrText = (updatedMessage.messagePayload as AudioMessagePayload?)?.asrText ?? '';
+        
+        if (asrText.isEmpty) {
+          if (mounted) {
+            Toast.error(context, chatLocal.convertToTextFailed);
+          }
+          widget.asrDisplayManager?.hide(messageID);
+        }
+      }
+    });
   }
 
   String _getMultiSelectText() {
@@ -1177,11 +928,11 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
           maxWidth: _getBubbleMaxWidth(),
         ),
         margin: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          color: widget.isSelf ? colorsTheme.bgColorBubbleOwn : colorsTheme.bgColorBubbleReciprocal,
-          borderRadius: _getBubbleBorderRadius(),
+        decoration: _getBubbleDecoration(_getBubbleColor(colorsTheme)),
+        padding: EdgeInsets.symmetric(
+          horizontal: MetricsScheme.chatBubblePaddingH,
+          vertical: MetricsScheme.chatBubblePaddingV,
         ),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1222,9 +973,11 @@ class _MessageBubbleState extends State<MessageBubble> with SingleTickerProvider
     }
   }
 
-  BorderRadius _getBubbleBorderRadius() => MessageUtil.bubbleBorderRadius(
+  ShapeDecoration _getBubbleDecoration(Color color) => MessageUtil.bubbleDecoration(
+        color: color,
         alignment: widget.config.alignment,
         isSelf: widget.isSelf,
         radius: widget.config.textBubbleCornerRadius,
+        showTail: !widget.isInMergedDetailView,
       );
 }

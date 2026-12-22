@@ -1,4 +1,6 @@
 {
+  "report": "إبلاغ",
+  "openBrowserFailed": "لا يوجد تطبيق لفتح الرابط",
   "@@locale": "ar",
   "customMessageMenuTitle": "رسالة مخصصة",
   "customMessageContent": "مرحبًا بك في عائلة IM للاتصالات السحابية!",
@@ -27,5 +29,10 @@
   "aiAgentCustomDesc": "أدخل معرّف المساعد",
   "aiAgentCustomEdit": "تعديل",
   "aiAgentCustomGo": "جرّب",
-  "aiAgentNewBadge": "NEW"
+  "aiAgentNewBadge": "NEW",
+  "profileAvatar": "الصورة الشخصية",
+  "profileNickname": "الاسم المستعار",
+  "personalInfo": "المعلومات الشخصية",
+  "logoutConfirmDesc": "لن يؤدي تسجيل الخروج إلى حذف أي سجل. يمكنك الاستمرار في استخدام هذا الحساب عند تسجيل الدخول في المرة القادمة.",
+  "clearAllUnreadDone": "تم مسح كل الرسائل غير المقروءة"
 }

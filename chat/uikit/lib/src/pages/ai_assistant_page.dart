@@ -4,14 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide IconButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tuikit_atomic_x/base_component/utils/tui_event_bus.dart';
 
 import '../aiassistant/agent_welcome_inserter.dart';
 import '../aiassistant/ai_assistant_agent.dart';
 import '../aiassistant/ai_assistant_control_messages.dart';
 import '../aiassistant/ai_assistant_usage_reporter.dart';
-import '../aiassistant/ai_constants.dart';
 import '../aiassistant/call/ai_call_controller.dart';
 import '../aiassistant/call/ai_call_page.dart';
 import '../aiassistant/call/ai_call_ui_options.dart';
@@ -171,6 +171,7 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
 
   GlobalKey<MessageInputState> _messageInputKey = GlobalKey();
   MultiSelectState? _multiSelectState;
+
 
   @override
   void initState() {
@@ -438,14 +439,19 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
   Future<void> _showAgentPicker() async {
     final agents = _agents;
     if (agents.length <= 1) return;
-    final box =
-        _titleAnchorKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final picked = await _AgentPicker.show(
-        context: context, anchor: anchor, agents: agents);
-    if (picked == null || !mounted) return;
-    _bindAgent(picked);
+    // Spec 07-02: agents are picked from the standard bottom action sheet.
+    AIAssistantAgent? picked;
+    await ActionSheet.show(
+      context,
+      title: ChatLocalizations.of(context).aiSelectAgent,
+      actions: [
+        for (final agent in agents)
+          ActionSheetItem(title: agent.displayName, onTap: () => picked = agent),
+      ],
+    );
+    final selected = picked;
+    if (selected == null || !mounted) return;
+    _bindAgent(selected);
   }
 
   @override
@@ -454,8 +460,9 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     final locale = ChatLocalizations.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: aiAssistantSystemUiOverlayStyle(
-        backgroundColor: colors.bgColorOperate,
-        brightness: Theme.of(context).brightness,
+        backgroundColor: colors.bgColorDefault,
+        // 按头部实际底色取亮度，不依赖宿主 Theme（宿主 Theme 未随聊天主题切换时图标会反色）。
+        brightness: ThemeData.estimateBrightnessForColor(colors.bgColorDefault),
       ),
       child: Scaffold(
         backgroundColor: colors.bgColorDefault,
@@ -478,8 +485,9 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     final showCall = agent != null &&
         _isVoiceCallSupported &&
         (widget.trialPrompt?.showCallButton ?? true);
+    // Spec 07-01: grey nav flush with the chat, 17pt Medium title.
     return Container(
-      color: colors.bgColorOperate,
+      color: colors.bgColorDefault,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -511,9 +519,7 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
+                                  style: FontScheme.fontNavTitle.copyWith(
                                     color: colors.textColorPrimary,
                                   ),
                                 ),
@@ -540,61 +546,64 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
                     Expanded(
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
-                        child: showCall
-                            ? Semantics(
-                                button: true,
-                                label: locale.aiCallButton,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    _consumeCallRedDot();
-                                    _onCallTap();
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                        start: 12, top: 14, bottom: 14),
-                                    child: Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        SvgPicture.asset(
-                                          'chat_assets/icon/aiassistant/ai_call.svg',
-                                          package: 'tencent_chat_uikit',
-                                          width: 20,
-                                          height: 20,
-                                          colorFilter: ColorFilter.mode(
-                                              colors.textColorPrimary,
-                                              BlendMode.srcIn),
-                                        ),
-                                        if (widget.trialPrompt
-                                                ?.shouldShowCallRedDot
-                                                ?.call() ==
-                                            true)
-                                          PositionedDirectional(
-                                            top: 0,
-                                            end: 0,
-                                            child: Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: colors.textColorError,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showCall) _buildCallEntry(colors, locale),
+                          ],
+                        ),
                       ),
                     ),
+
                   ],
                 ),
               ),
             ),
             Container(height: 0.5, color: colors.strokeColorPrimary),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCallEntry(SemanticColorScheme colors, ChatLocalizations locale) {
+    return Semantics(
+      button: true,
+      label: locale.aiCallButton,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _consumeCallRedDot();
+          _onCallTap();
+        },
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12, top: 14, bottom: 14),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              SvgPicture.asset(
+                'chat_assets/icon/aiassistant/ai_call.svg',
+                package: 'tencent_chat_uikit',
+                width: 20,
+                height: 20,
+                colorFilter:
+                    ColorFilter.mode(colors.textColorPrimary, BlendMode.srcIn),
+              ),
+              if (widget.trialPrompt?.shouldShowCallRedDot?.call() == true)
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.textColorError,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -648,8 +657,10 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
 
   Widget _buildChat(String conversationID) {
     final multiSelectState = _multiSelectState;
-    final showTransferButton =
-        multiSelectState == null || !multiSelectState.isActive;
+    final questions = _quickQuestionsForCurrentAgent();
+    final showStrip =
+        (multiSelectState == null || !multiSelectState.isActive) &&
+            questions.isNotEmpty;
     return Stack(
       children: [
         GestureDetector(
@@ -684,24 +695,20 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
                             onMultiSelectStateChanged: (state) {
                               setState(() => _multiSelectState = state);
                             },
-                            contentBottomInset: showTransferButton
-                                ? _TransferToHumanButton.height + 8
-                                : 0,
+
                           ),
                         ],
                       ),
                     ),
-                    if (showTransferButton)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 8,
-                        height: _TransferToHumanButton.height,
-                        child: _buildFooterRow(conversationID),
-                      ),
                   ],
                 ),
               ),
+              if (showStrip)
+                _QuickQuestionStrip(
+                  questions: questions,
+                  onSend: (question) =>
+                      _sendQuickQuestion(conversationID, question),
+                ),
               if (multiSelectState != null && multiSelectState.isActive)
                 MultiSelectBottomBar(
                   selectedCount: multiSelectState.selectedCount,
@@ -718,7 +725,7 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
                     isShowVideoCall: false,
                     isShowMore: false,
                     isShowEmoji: false,
-                    enableSendRecordedVoice: false,
+                    enableSendRecordedAudio: false,
                     initialInputText: widget.trialPrompt?.initialInputText,
                     shouldShowSendRedDot:
                         widget.trialPrompt?.shouldShowSendRedDot,
@@ -734,30 +741,11 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     );
   }
 
-  /// Transfer button followed by the assistant's quick questions, scrolling
-  /// horizontally when they do not fit.
-  Widget _buildFooterRow(String conversationID) {
+  /// 当前助手的快捷回复，最多三条，固定在输入框上方。
+  List<String> _quickQuestionsForCurrentAgent() {
     final agent = _selectedAgent;
-    final questions = _quickQuestions(agent);
-    return SingleChildScrollView(
-      // A new assistant starts from the left again.
-      key: ValueKey(agent?.id),
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          _TransferToHumanButton(
-              onTap: () => _sendTransferToHuman(conversationID)),
-          for (final question in questions) ...[
-            const SizedBox(width: 8),
-            _QuickQuestionChip(
-              text: question,
-              onTap: () => _sendQuickQuestion(conversationID, question),
-            ),
-          ],
-        ],
-      ),
-    );
+    if (agent == null) return const [];
+    return _quickQuestions(agent).take(_QuickQuestionStrip.maxQuestions).toList();
   }
 
   Future<void> _sendQuickQuestion(String conversationID, String text) async {
@@ -771,175 +759,122 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     }
   }
 
-  Future<void> _sendTransferToHuman(String conversationID) async {
-    final result =
-        await MessageInputStore.create(conversationID: conversationID)
-            .sendMessage(
-      payload:
-          const TextSendMessagePayload(text: AIConstants.transferToHumanText),
-    );
-    if (result.isSuccess) {
-      _usageReporter.onMessageSent();
-    }
-    if (!result.isSuccess && mounted) {
-      Toast.simple(context, ChatLocalizations.of(context).aiCallSendFailed);
-    }
-  }
 }
 
-class _TransferToHumanButton extends StatelessWidget {
-  const _TransferToHumanButton({required this.onTap});
+/// 输入框上方的一行推荐问题：纯文字、`·` 分隔。超出屏幕时横向滚动。
+class _QuickQuestionStrip extends StatefulWidget {
+  const _QuickQuestionStrip({required this.questions, required this.onSend});
 
-  static const double height = 32;
+  /// 一行最多显示几条，多了不再堆叠。
+  static const int maxQuestions = 3;
 
-  final VoidCallback onTap;
+  final List<String> questions;
+  final void Function(String question) onSend;
+
+  @override
+  State<_QuickQuestionStrip> createState() => _QuickQuestionStripState();
+}
+
+class _QuickQuestionStripState extends State<_QuickQuestionStrip> {
+  final ScrollController _scrollController = ScrollController();
+  final List<ScrollHoldController> _parentHolds = [];
+
+  @override
+  void didUpdateWidget(covariant _QuickQuestionStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameQuestions(oldWidget.questions, widget.questions) &&
+        _scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _releaseParentHolds();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  bool _sameQuestions(List<String> a, List<String> b) {
+    final left = a.take(_QuickQuestionStrip.maxQuestions).toList();
+    final right = b.take(_QuickQuestionStrip.maxQuestions).toList();
+    if (left.length != right.length) return false;
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
+  }
+
+  bool get _canScrollHorizontally {
+    if (!_scrollController.hasClients) return false;
+    return _scrollController.position.maxScrollExtent > 0;
+  }
+
+  /// AI 页经常嵌在可横向翻页的容器里。内容超出时按下先按住父级，避免左右滑被当成切页。
+  void _holdHorizontalAncestors() {
+    _releaseParentHolds();
+    if (!_canScrollHorizontally) return;
+    context.visitAncestorElements((element) {
+      final state = element is StatefulElement ? element.state : null;
+      if (state is ScrollableState && state.position.axis == Axis.horizontal) {
+        _parentHolds.add(state.position.hold(() {}));
+      }
+      return true;
+    });
+  }
+
+  void _releaseParentHolds() {
+    for (final hold in _parentHolds) {
+      hold.cancel();
+    }
+    _parentHolds.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = BaseThemeProvider.colorsOf(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: height,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: colors.bgColorOperate,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.strokeColorPrimary),
-        ),
+    final questions =
+        widget.questions.take(_QuickQuestionStrip.maxQuestions).toList();
+    final children = <Widget>[];
+    for (var i = 0; i < questions.length; i++) {
+      if (i > 0) {
+        children.add(Text(
+          ' · ',
+          style: TextStyle(fontSize: 13, color: colors.textColorTertiary),
+        ));
+      }
+      final question = questions[i];
+      children.add(GestureDetector(
+        onTap: () => widget.onSend(question),
         child: Text(
-          ChatLocalizations.of(context).aiTransferToHuman,
-          style: TextStyle(fontSize: 14, color: colors.textColorPrimary),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickQuestionChip extends StatelessWidget {
-  const _QuickQuestionChip({required this.text, required this.onTap});
-
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = BaseThemeProvider.colorsOf(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: _TransferToHumanButton.height,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: colors.bgColorOperate,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.textColorLink),
-        ),
-        child: Text(
-          text,
+          question,
           maxLines: 1,
-          style: TextStyle(fontSize: 14, color: colors.textColorLink),
+          style: TextStyle(fontSize: 13, color: colors.textColorSecondary),
+        ),
+      ));
+    }
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.bgColorBottomBar,
+        border: Border(
+          top: BorderSide(color: colors.strokeColorPrimary, width: 0.5),
+        ),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+      child: Listener(
+        onPointerDown: (_) => _holdHorizontalAncestors(),
+        onPointerUp: (_) => _releaseParentHolds(),
+        onPointerCancel: (_) => _releaseParentHolds(),
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: children,
+          ),
         ),
       ),
     );
-  }
-}
-
-/// Agent menu shown below the title, horizontally centered on it.
-class _AgentPicker {
-  _AgentPicker._();
-
-  static Future<AIAssistantAgent?> show({
-    required BuildContext context,
-    required Rect anchor,
-    required List<AIAssistantAgent> agents,
-  }) {
-    final colors = BaseThemeProvider.colorsOf(context);
-    return showGeneralDialog<AIAssistantAgent>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (dialogContext, _, __) {
-        return CustomSingleChildLayout(
-          delegate: _AnchorCenteredLayout(
-              anchor: anchor, padding: MediaQuery.paddingOf(dialogContext)),
-          child: Material(
-            color: colors.bgColorDialog,
-            elevation: 8,
-            shadowColor: Colors.black26,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
-            child: IntrinsicWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final agent in agents)
-                    InkWell(
-                      onTap: () => Navigator.of(dialogContext).pop(agent),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        child: Text(
-                          agent.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 14, color: colors.textColorPrimary),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (_, animation, __, child) {
-        return FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-            child: child);
-      },
-    );
-  }
-}
-
-class _AnchorCenteredLayout extends SingleChildLayoutDelegate {
-  _AnchorCenteredLayout({required this.anchor, required this.padding});
-
-  static const double _screenMargin = 8;
-  static const double _gap = 4;
-
-  final Rect anchor;
-  final EdgeInsets padding;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    return BoxConstraints.loose(Size(
-      constraints.maxWidth - _screenMargin * 2,
-      constraints.maxHeight -
-          anchor.bottom -
-          _gap -
-          padding.bottom -
-          _screenMargin,
-    ));
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final maxX = (size.width - childSize.width - _screenMargin)
-        .clamp(_screenMargin, double.infinity);
-    final x =
-        (anchor.center.dx - childSize.width / 2).clamp(_screenMargin, maxX);
-    return Offset(x, anchor.bottom + _gap);
-  }
-
-  @override
-  bool shouldRelayout(_AnchorCenteredLayout oldDelegate) {
-    return anchor != oldDelegate.anchor || padding != oldDelegate.padding;
   }
 }

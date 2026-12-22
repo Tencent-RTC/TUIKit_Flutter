@@ -1,3 +1,4 @@
 NSCameraUsageDescription = "카메라 접근 권한이 필요합니다.";
 NSMicrophoneUsageDescription = "마이크 접근 권한이 필요합니다.";
 NSPhotoLibraryUsageDescription = "사진 라이브러리 접근 권한이 필요합니다.";
+NSPhotoLibraryAddUsageDescription = "채팅의 사진과 동영상을 사진 보관함에 저장하는 데 사용합니다.";

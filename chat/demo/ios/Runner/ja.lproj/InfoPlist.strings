@@ -1,3 +1,4 @@
 NSCameraUsageDescription = "カメラへのアクセス権限が必要です。";
 NSMicrophoneUsageDescription = "マイクへのアクセス権限が必要です。";
 NSPhotoLibraryUsageDescription = "写真ライブラリへのアクセス権限が必要です。";
+NSPhotoLibraryAddUsageDescription = "チャットの画像や動画を写真ライブラリに保存するために使用します。";

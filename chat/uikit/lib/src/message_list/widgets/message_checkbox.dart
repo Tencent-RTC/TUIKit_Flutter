@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
-/// Checkbox component for message multi-select mode
 class MessageCheckbox extends StatelessWidget {
   final bool isSelected;
   final bool isEnabled;
@@ -21,25 +20,20 @@ class MessageCheckbox extends StatelessWidget {
     return GestureDetector(
       onTap: isEnabled ? onTap : null,
       behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.all(4.0),
-        child: Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isSelected ? colors.buttonColorPrimaryDefault : Colors.transparent,
-            border: Border.all(
-              color: isEnabled
-                  ? (isSelected ? colors.buttonColorPrimaryDefault : colors.strokeColorPrimary)
-                  : colors.textColorDisable,
-              width: 1.5,
-            ),
-          ),
-          child: isSelected
-              ? const Icon(Icons.check, size: 12, color: Colors.white)
-              : null,
+      child: Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isSelected ? colors.checkboxColorSelected : Colors.transparent,
+          border: isSelected
+              ? null
+              : Border.all(
+                  color: colors.textColorDisable,
+                  width: 1,
+                ),
         ),
+        child: isSelected ? Icon(Icons.check, size: 14, color: colors.textColorButton) : null,
       ),
     );
   }

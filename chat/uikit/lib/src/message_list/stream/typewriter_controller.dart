@@ -110,7 +110,6 @@ class TypewriterController extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
-  /// Advances the reveal by the time elapsed since the last call.
   void advance(Duration delta) {
     if (delta <= Duration.zero || pendingCount == 0) return;
 
@@ -127,7 +126,6 @@ class TypewriterController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reveals everything immediately, skipping the animation.
   void snapToEnd() {
     _carry = 0;
     if (_revealed == _graphemes.length) return;

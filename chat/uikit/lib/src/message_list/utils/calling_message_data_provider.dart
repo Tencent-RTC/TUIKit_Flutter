@@ -45,28 +45,20 @@ class CallingMessageDataProvider {
 
   CallProtocolType get protocolType => _protocolType;
 
-  // 媒体类型
   CallStreamMediaType get streamMediaType => _streamMediaType;
 
-  // 通话类型
   CallParticipantType get participantType => _participantType;
 
-  // 用户角色
   CallParticipantRole get participantRole => _participantRole;
 
-  // 上屏信息的方向信息
   CallMessageDirection get direction => _direction;
 
-  // 是否需要上屏
   bool get excludeFromHistory => _excludeFromHistory;
 
-  // 主角ID
   String get callerId => _callerId;
 
-  // 上屏内容
   String get content => _content;
 
-  // 是否Call信令
   bool get isCallingSignal => _isCallingSignal;
 
   late MessageInfo messageInfo;
@@ -280,7 +272,7 @@ class CallingMessageDataProvider {
         _content = isCaller ? chatLocale.callCancelCaller : chatLocale.callCancelCallee;
       } else if (_protocolType == CallProtocolType.hangup) {
         final time = _getShowTime(_jsonData['call_end']);
-        _content = '${chatLocale.stopCallTip}:$time';
+        _content = '${chatLocale.stopCallTip} $time';
       } else if (_protocolType == CallProtocolType.timeout) {
         _content = isCaller ? chatLocale.callTimeoutCaller : chatLocale.callTimeoutCallee;
       } else if (_protocolType == CallProtocolType.lineBusy) {

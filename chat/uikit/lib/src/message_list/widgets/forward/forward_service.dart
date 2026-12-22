@@ -1,31 +1,23 @@
-import 'dart:convert';
 
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
-import 'package:tencent_chat_uikit/src/emoji_picker/emoji_manager.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/common/utils/offline_push_util.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/forward/forward_target_selector.dart';
 import '../../../common/language/gen/chat_localizations.dart';
 
-/// Forward type
 enum ForwardType {
-  /// Forward separately
   separate,
 
-  /// Forward as merged
   merged,
 }
 
-/// Forward service
 class ForwardService {
-  /// Group conversation ID prefix
   static const String _groupConversationIDPrefix = 'group_';
 
-  /// Maximum number of messages allowed for separate forwarding
   static const int _forwardSeparateLimit = 30;
-
-  // ==================== Validation Methods ====================
 
   /// Validate if messages can be forwarded (all must be sendSuccess)
   /// Returns error message if validation fails, null if valid
@@ -60,7 +52,6 @@ class ForwardService {
     required MessageListConfigProtocol config,
     String? excludeConversationID,
   }) async {
-    // Single message: skip type selection, directly show forward target selector
     final selectResult = await ForwardTargetSelectorPage.show(
       context,
     );
@@ -68,7 +59,6 @@ class ForwardService {
       return false;
     }
 
-    // Execute forward (default to separate for single message)
     final success = await _executeForward(
       context: context,
       messages: [message],
@@ -82,7 +72,6 @@ class ForwardService {
     return success;
   }
 
-  /// Select forward type (exposed for external validation flow)
   static Future<ForwardType?> showForwardTypeSelector(BuildContext context) {
     return _showForwardTypeSelector(context);
   }
@@ -101,7 +90,6 @@ class ForwardService {
       return false;
     }
 
-    // Select target conversations
     final selectResult = await ForwardTargetSelectorPage.show(
       context,
     );
@@ -109,7 +97,6 @@ class ForwardService {
       return false;
     }
 
-    // Execute forward
     final success = await _executeForward(
       context: context,
       messages: messages,
@@ -123,7 +110,6 @@ class ForwardService {
     return success;
   }
 
-  /// Execute forward operation
   static Future<bool> _executeForward({
     required BuildContext context,
     required List<MessageInfo> messages,
@@ -136,7 +122,6 @@ class ForwardService {
     OfflinePushInfo? offlinePushInfo,
   }) async {
     try {
-      // Build forward options
       final forwardOption = ForwardMessageOption(
         forwardType: forwardType == ForwardType.separate ? MessageForwardType.separate : MessageForwardType.merged,
         mergedForwardInfo: forwardType == ForwardType.merged
@@ -149,7 +134,6 @@ class ForwardService {
         ),
       );
 
-      // Call SDK forward API for each target conversation
       int failureCount = 0;
       for (final targetConversationID in targetConversationIDs) {
         final result = await messageListStore.forwardMessages(
@@ -169,7 +153,6 @@ class ForwardService {
     }
   }
 
-  /// Build merged forward info
   static MergedForwardInfo _buildMergedForwardInfo(
     BuildContext context,
     List<MessageInfo> messages,
@@ -177,13 +160,10 @@ class ForwardService {
   ) {
     final locale = ChatLocalizations.of(context);
 
-    // Generate title
     final title = _generateMergedTitle(locale, messages, conversationID);
 
-    // Generate abstract list (max 4 items)
     final abstractList = _generateAbstractList(context, messages);
 
-    // Compatible text
     final compatibleText = _getCompatibleText(locale);
 
     return MergedForwardInfo(
@@ -193,7 +173,6 @@ class ForwardService {
     );
   }
 
-  /// Generate merged message title
   static String _generateMergedTitle(
     ChatLocalizations locale,
     List<MessageInfo> messages,
@@ -203,14 +182,11 @@ class ForwardService {
       return locale.chatHistory;
     }
 
-    // Check if it's a group chat (conversationID starts with "group_")
     final isGroupChat = conversationID?.startsWith(_groupConversationIDPrefix) ?? false;
 
     if (isGroupChat) {
-      // Group chat: return group chat history
       return locale.groupChatHistory;
     } else {
-      // C2C chat: collect unique senders in order of appearance
       final senderNames = <String>[];
       final seenSenders = <String>{};
 
@@ -218,30 +194,24 @@ class ForwardService {
         final sender = message.from.userID;
         if (!seenSenders.contains(sender)) {
           seenSenders.add(sender);
-          // Use nickname, fallback to sender ID
           final name = message.from.nickname ?? sender;
           senderNames.add(name);
         }
-        // Only need at most 2 senders for C2C
         if (senderNames.length >= 2) {
           break;
         }
       }
 
       if (senderNames.length == 2) {
-        // Two senders: "A and B chat history"
         return locale.chatHistoryForSomebodyFormat(senderNames[0], senderNames[1]);
       } else if (senderNames.length == 1) {
-        // One sender: "A's chat history"
         return locale.c2cChatHistoryFormat(senderNames[0]);
       } else {
-        // Fallback
         return locale.chatHistory;
       }
     }
   }
 
-  /// Generate abstract list
   static List<String> _generateAbstractList(BuildContext context, List<MessageInfo> messages) {
     final abstractList = <String>[];
 
@@ -258,7 +228,6 @@ class ForwardService {
     return abstractList;
   }
 
-  /// Get message abstract
   static String _getMessageAbstract(BuildContext context, MessageInfo message) {
     final locale = ChatLocalizations.of(context);
     switch (message.messageType) {
@@ -277,18 +246,16 @@ class ForwardService {
       case MessageType.merged:
         return '[${locale.chatHistory}]';
       case MessageType.custom:
-        return locale.messageTypeCustom;
+        return MessageUtil.getMessageAbstract(message, context);
       default:
         return '';
     }
   }
 
-  /// Get compatible text
   static String _getCompatibleText(ChatLocalizations locale) {
     return locale.forwardCompatibleText;
   }
 
-  /// Show forward type selector using ActionSheet
   static Future<ForwardType?> _showForwardTypeSelector(BuildContext context) async {
     final locale = ChatLocalizations.of(context);
     ForwardType? selectedType;
@@ -325,7 +292,6 @@ class ForwardService {
       return false;
     }
 
-    // Select target conversations
     final selectResult = await ForwardTargetSelectorPage.show(
       context,
     );
@@ -333,27 +299,27 @@ class ForwardService {
       return false;
     }
 
-    // Get conversation list store for fetching conversation info
     final conversationListStore = ConversationListStore.create();
 
-    // Send text message to each target conversation using MessageInputStore
     int failureCount = 0;
 
     for (final targetConversationID in selectResult.conversationIDs) {
       final messageInputStore = MessageInputStore.create(conversationID: targetConversationID);
 
-      // Build text message
       final textPayload = TextSendMessagePayload(text: text);
 
-      // Create offline push info (same as Swift)
       final tempMessageInfo = MessageInfo();
       tempMessageInfo.messageType = MessageType.text;
       tempMessageInfo.messagePayload = TextMessagePayload(text: text);
-      final pushInfo = _createOfflinePushInfo(
+      final conversation = conversationListStore.state.conversationList.value
+          .where((conv) => conv.conversationID == targetConversationID)
+          .firstOrNull;
+      final pushInfo = OfflinePushUtil.create(
         context: context,
         conversationID: targetConversationID,
         message: tempMessageInfo,
-        conversationListStore: conversationListStore,
+        chatName: (conversation?.title?.isNotEmpty ?? false) ? conversation!.title : null,
+        timPushFeatures: const {'fcmPushType': 'data', 'fcmNotificationType': 'timpush'},
       );
 
       final result = await messageInputStore.sendMessage(
@@ -367,152 +333,5 @@ class ForwardService {
     }
 
     return failureCount == 0;
-  }
-
-  // ==================== Offline Push Info ====================
-
-  /// Create offline push info for a message
-  static OfflinePushInfo _createOfflinePushInfo({
-    required BuildContext context,
-    String? conversationID,
-    MessageInfo? message,
-    ConversationListStore? conversationListStore,
-  }) {
-    final loginUserInfo = LoginStore.shared.loginState.loginUserInfo;
-    final selfUserId = loginUserInfo?.userID ?? '';
-    final selfName = loginUserInfo?.nickname ?? selfUserId;
-
-    bool isGroup = false;
-    String groupId = '';
-    String title = selfName;
-    String description = '';
-
-    if (conversationID != null) {
-      isGroup = conversationID.startsWith(_groupConversationIDPrefix);
-      groupId = isGroup ? conversationID.substring(_groupConversationIDPrefix.length) : '';
-
-      // Try to get chat name from conversation list
-      String? chatName;
-      if (conversationListStore != null) {
-        final conversation = conversationListStore.state.conversationList.value
-            .where((conv) => conv.conversationID == conversationID)
-            .firstOrNull;
-        if (conversation != null && (conversation.title?.isNotEmpty ?? false)) {
-          chatName = conversation.title;
-        }
-      }
-
-      title = isGroup ? (chatName ?? groupId) : selfName;
-    }
-
-    if (message != null) {
-      description = _trimPushDescription(_getMessageTypeAbstract(context, message));
-    }
-
-    final ext = _createOfflinePushExtJson(
-      isGroup: isGroup,
-      senderId: isGroup ? groupId : selfUserId,
-      senderNickName: title,
-      faceUrl: loginUserInfo?.avatarURL,
-      version: 1,
-      action: 1,
-      content: description,
-      customData: null,
-    );
-
-    final pushInfo = OfflinePushInfo();
-    pushInfo.title = title;
-    pushInfo.description = description;
-    pushInfo.extensionInfo = {
-      'ext': ext,
-      'AndroidOPPOChannelID': 'tuikit',
-      'AndroidHuaWeiCategory': 'IM',
-      'AndroidVIVOCategory': 'IM',
-      'AndroidHonorImportance': 'NORMAL',
-      'AndroidMeizuNotifyType': 1,
-      'iOSInterruptionLevel': 'time-sensitive',
-      'enableIOSBackgroundNotification': false,
-    };
-
-    return pushInfo;
-  }
-
-  /// Get message type abstract for push notification
-  static String _getMessageTypeAbstract(BuildContext context, MessageInfo message) {
-    final locale = ChatLocalizations.of(context);
-    switch (message.messageType) {
-      case MessageType.text:
-        // Convert emoji codes to localized names
-        return EmojiManager.createLocalizedStringFromEmojiCodes(context, (message.messagePayload as TextMessagePayload?)?.text ?? '');
-      case MessageType.image:
-        return locale.messageTypeImage;
-      case MessageType.video:
-        return locale.messageTypeVideo;
-      case MessageType.file:
-        return locale.messageTypeFile;
-      case MessageType.audio:
-        return locale.messageTypeVoice;
-      case MessageType.face:
-        return locale.messageTypeSticker;
-      case MessageType.merged:
-        return '[${locale.chatHistory}]';
-      default:
-        return '';
-    }
-  }
-
-  /// Trim push description to max length
-  static String _trimPushDescription(String text, {int maxLength = 50}) {
-    final normalized = text.trim().replaceAll('\n', ' ').replaceAll('\r', ' ');
-    if (normalized.length <= maxLength) {
-      return normalized;
-    }
-    return normalized.substring(0, maxLength);
-  }
-
-  /// Create offline push ext JSON string
-  static String _createOfflinePushExtJson({
-    required bool isGroup,
-    required String senderId,
-    required String senderNickName,
-    String? faceUrl,
-    required int version,
-    required int action,
-    String? content,
-    String? customData,
-  }) {
-    final entity = <String, dynamic>{
-      'sender': senderId,
-      'nickname': senderNickName,
-      'chatType': isGroup ? 2 : 1,
-      'version': version,
-      'action': action,
-    };
-
-    if (content != null && content.isNotEmpty) {
-      entity['content'] = content;
-    }
-    if (faceUrl != null) {
-      entity['faceUrl'] = faceUrl;
-    }
-    if (customData != null) {
-      entity['customData'] = customData;
-    }
-
-    final timPushFeatures = <String, dynamic>{
-      'fcmPushType': 'data',
-      'fcmNotificationType': 'timpush',
-    };
-
-    final extDict = <String, dynamic>{
-      'entity': entity,
-      'timPushFeatures': timPushFeatures,
-    };
-
-    try {
-      return jsonEncode(extDict);
-    } catch (e) {
-      return '{}';
-    }
   }
 }

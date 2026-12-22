@@ -17,7 +17,6 @@ library;
 /// of its own and cannot collide with anything a real message contains.
 const String kStreamCursorMarker = '\uE000';
 
-/// Result of completing one revealed prefix.
 class SanitizedMarkdown {
   const SanitizedMarkdown({required this.source, required this.cursorPlaced});
 
@@ -87,10 +86,6 @@ SanitizedMarkdown sanitizeStreamMarkdown(
   return SanitizedMarkdown(source: '$head$body', cursorPlaced: placeCursor);
 }
 
-// ---------------------------------------------------------------------------
-// Fenced code blocks
-// ---------------------------------------------------------------------------
-
 final RegExp _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
 
 /// The closer needed if [lines] ends inside a fence, else null.
@@ -109,10 +104,6 @@ String? _openFenceOf(List<String> lines) {
   }
   return open;
 }
-
-// ---------------------------------------------------------------------------
-// Tables
-// ---------------------------------------------------------------------------
 
 final RegExp _tableRow = RegExp(r'^ {0,3}\|');
 final RegExp _tableDelimiter = RegExp(r'^ {0,3}\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*$');
@@ -145,10 +136,6 @@ List<String> _dropUnstableTableRows(List<String> lines) {
   final complete = end == lines.length ? rows.length - 1 : rows.length;
   return [...lines.sublist(0, start), ...rows.take(complete), ...tail];
 }
-
-// ---------------------------------------------------------------------------
-// Block boundaries
-// ---------------------------------------------------------------------------
 
 /// Offset into `lines.join('\n')` where the block still being revealed starts.
 ///
@@ -186,10 +173,6 @@ int _tailStartOffset(List<String> lines) {
 
   return boundary;
 }
-
-// ---------------------------------------------------------------------------
-// Links
-// ---------------------------------------------------------------------------
 
 /// Reduces a half-typed link or image to the text it will end up showing.
 ///
@@ -233,10 +216,6 @@ String _keepLabelOnly(String block, int openAt, String label) {
   final head = block.substring(0, isImage ? openAt - 1 : openAt);
   return isImage ? head : head + label;
 }
-
-// ---------------------------------------------------------------------------
-// Inline emphasis and code spans
-// ---------------------------------------------------------------------------
 
 final RegExp _trailingSpace = RegExp(r'\s*$');
 

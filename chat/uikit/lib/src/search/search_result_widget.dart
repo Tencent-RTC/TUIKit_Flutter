@@ -1,8 +1,9 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/search/utils/text_highlighter.dart';
+import 'package:tencent_chat_uikit/src/chat_setting/widgets/setting_widgets.dart';
 
 import 'search_bar.dart';
 import 'search_message_in_conversation_page.dart';
@@ -59,6 +60,77 @@ class SearchResultWidget extends StatelessWidget {
     );
   }
 
+  void _openMore(BuildContext context, SearchType type) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchResultMorePage(
+          searchType: type,
+          keyword: keyword,
+          onContactSelect: onContactSelect,
+          onGroupSelect: onGroupSelect,
+          onConversationSelect: onConversationSelect,
+          onMessageSelect: onMessageSelect,
+        ),
+      ),
+    );
+  }
+
+  /// 03-01 section: white card, 40pt header (13pt secondary), at most three
+  /// rows, then a 48pt "more" row in link color.
+  Widget _buildSection({
+    required BuildContext context,
+    required String title,
+    required int totalCount,
+    required Widget Function(int index) itemBuilder,
+    required SearchType type,
+    required ChatLocalizations chatLocale,
+  }) {
+    final colorsTheme = BaseThemeProvider.colorsOf(context);
+    final bool showMoreButton = totalCount > 3;
+    final int itemCount = totalCount > 3 ? 3 : totalCount;
+
+    return Container(
+      color: colorsTheme.listColorDefault,
+      margin: EdgeInsets.only(bottom: MetricsScheme.groupGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 40,
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 6),
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              title,
+              style: FontScheme.fontTip.copyWith(color: colorsTheme.textColorSecondary),
+            ),
+          ),
+          for (int i = 0; i < itemCount; i++) itemBuilder(i),
+          if (showMoreButton)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openMore(context, type),
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        chatLocale.more,
+                        style: FontScheme.fontSummary.copyWith(color: colorsTheme.textColorLink),
+                      ),
+                    ),
+                    SettingWidgets.buildChevron(context),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFriendSection({
     required BuildContext context,
     required String title,
@@ -66,55 +138,13 @@ class SearchResultWidget extends StatelessWidget {
     required ChatLocalizations chatLocale,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
-    final bool showMoreButton = friends.length > 3;
-    final int itemCount = friends.length > 3 ? 3 : friends.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 16, right: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorsTheme.textColorPrimary),
-              ),
-              if (showMoreButton)
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SearchResultMorePage(
-                          searchType: SearchType.friend,
-                          keyword: keyword,
-                          onContactSelect: onContactSelect,
-                          onGroupSelect: onGroupSelect,
-                          onConversationSelect: onConversationSelect,
-                          onMessageSelect: onMessageSelect,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    chatLocale.more,
-                    style: TextStyle(color: colorsTheme.buttonColorPrimaryDefault),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: itemCount,
-          itemBuilder: (context, index) {
-            return _buildFriendItem(context, friends[index], colorsTheme);
-          },
-        ),
-      ],
+    return _buildSection(
+      context: context,
+      title: title,
+      totalCount: friends.length,
+      type: SearchType.friend,
+      chatLocale: chatLocale,
+      itemBuilder: (index) => _buildFriendItem(context, friends[index], colorsTheme),
     );
   }
 
@@ -125,55 +155,13 @@ class SearchResultWidget extends StatelessWidget {
     required ChatLocalizations chatLocale,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
-    final bool showMoreButton = groups.length > 3;
-    final int itemCount = groups.length > 3 ? 3 : groups.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 16, right: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorsTheme.textColorPrimary),
-              ),
-              if (showMoreButton)
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SearchResultMorePage(
-                          searchType: SearchType.group,
-                          keyword: keyword,
-                          onContactSelect: onContactSelect,
-                          onGroupSelect: onGroupSelect,
-                          onConversationSelect: onConversationSelect,
-                          onMessageSelect: onMessageSelect,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    chatLocale.more,
-                    style: TextStyle(color: colorsTheme.buttonColorPrimaryDefault),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: itemCount,
-          itemBuilder: (context, index) {
-            return _buildGroupItem(context, groups[index], colorsTheme);
-          },
-        ),
-      ],
+    return _buildSection(
+      context: context,
+      title: title,
+      totalCount: groups.length,
+      type: SearchType.group,
+      chatLocale: chatLocale,
+      itemBuilder: (index) => _buildGroupItem(context, groups[index], colorsTheme),
     );
   }
 
@@ -184,154 +172,96 @@ class SearchResultWidget extends StatelessWidget {
     required ChatLocalizations chatLocale,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
-    final bool showMoreButton = messageResults.length > 3;
-    final int itemCount = messageResults.length > 3 ? 3 : messageResults.length;
+    return _buildSection(
+      context: context,
+      title: title,
+      totalCount: messageResults.length,
+      type: SearchType.message,
+      chatLocale: chatLocale,
+      itemBuilder: (index) => _buildMessageResultItem(context, messageResults[index], colorsTheme, chatLocale),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 16, right: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorsTheme.textColorPrimary),
-              ),
-              if (showMoreButton)
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SearchResultMorePage(
-                          searchType: SearchType.message,
-                          keyword: keyword,
-                          onContactSelect: onContactSelect,
-                          onGroupSelect: onGroupSelect,
-                          onConversationSelect: onConversationSelect,
-                          onMessageSelect: onMessageSelect,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    chatLocale.more,
-                    style: TextStyle(color: colorsTheme.buttonColorPrimaryDefault),
+  /// 56pt result row: 40pt avatar, 17pt title / 14pt subtitle with the keyword
+  /// tinted brand green, divider from the text start.
+  Widget _buildResultRow({
+    required SemanticColorScheme colorsTheme,
+    required String displayName,
+    required String avatar,
+    required String? subtitle,
+    required VoidCallback onTap,
+  }) {
+    final titleStyle = FontScheme.fontBody.copyWith(color: colorsTheme.textColorPrimary);
+    final subtitleStyle = FontScheme.fontSummary.copyWith(color: colorsTheme.textColorSecondary);
+    final highlight = colorsTheme.buttonColorPrimaryDefault;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(minHeight: MetricsScheme.contactItemH),
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: Row(
+          children: [
+            Avatar.image(
+              name: displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+              url: avatar,
+              size: AvatarSize.m,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Container(
+                constraints: BoxConstraints(minHeight: MetricsScheme.contactItemH),
+                padding: const EdgeInsetsDirectional.only(end: 16, top: 8, bottom: 8),
+                alignment: AlignmentDirectional.centerStart,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: colorsTheme.strokeColorSecondary, width: MetricsScheme.dividerThickness),
                   ),
                 ),
-            ],
-          ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextHighlighter.buildHighlightedText(displayName, keyword, titleStyle, highlight),
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      TextHighlighter.buildHighlightedText(subtitle, keyword, subtitleStyle, highlight),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: itemCount,
-          itemBuilder: (context, index) {
-            return _buildMessageResultItem(context, messageResults[index], colorsTheme, chatLocale);
-          },
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildFriendItem(BuildContext context, FriendSearchInfo friend, SemanticColorScheme colorsTheme) {
-    const double avatarSize = 40.0;
-    const double leadingPadding = 16.0;
-    const double titleLeftPadding = 16.0;
-
-    final titleStyle = TextStyle(color: colorsTheme.textColorPrimary);
-    final subtitleStyle = TextStyle(color: colorsTheme.textColorSecondary);
-
     final displayName = friend.friendRemark?.isNotEmpty == true
         ? friend.friendRemark!
         : (friend.userInfo?.nickname?.isNotEmpty == true ? friend.userInfo!.nickname! : friend.userID);
-    final avatar = friend.userInfo?.avatarURL ?? '';
-
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: leadingPadding),
-          leading: Avatar.image(
-            name: displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-            url: avatar,
-            size: AvatarSize.m,
-          ),
-          title: TextHighlighter.buildHighlightedText(displayName, keyword, titleStyle, colorsTheme.textColorLink),
-          subtitle: TextHighlighter.buildHighlightedText(
-              'ID:${friend.userID}', keyword, subtitleStyle, colorsTheme.textColorLink),
-          onTap: () {
-            if (onContactSelect != null) {
-              onContactSelect!(friend);
-            }
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: avatarSize + leadingPadding + titleLeftPadding),
-          child: Divider(
-            height: 1,
-            thickness: 0.5,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
-      ],
+    return _buildResultRow(
+      colorsTheme: colorsTheme,
+      displayName: displayName,
+      avatar: friend.userInfo?.avatarURL ?? '',
+      subtitle: 'ID:${friend.userID}',
+      onTap: () => onContactSelect?.call(friend),
     );
   }
 
   Widget _buildGroupItem(BuildContext context, GroupSearchInfo group, SemanticColorScheme colorsTheme) {
-    const double avatarSize = 40.0;
-    const double leadingPadding = 16.0;
-    const double titleLeftPadding = 16.0;
-
-    final titleStyle = TextStyle(color: colorsTheme.textColorPrimary);
-    final subtitleStyle = TextStyle(color: colorsTheme.textColorSecondary);
-
     final displayName = (group.groupName?.isNotEmpty == true) ? group.groupName! : group.groupID;
-    final avatar = group.groupAvatarURL ?? '';
-
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: leadingPadding),
-          leading: Avatar.image(
-            name: displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-            url: avatar,
-            size: AvatarSize.m,
-          ),
-          title: TextHighlighter.buildHighlightedText(displayName, keyword, titleStyle, colorsTheme.textColorLink),
-          subtitle: TextHighlighter.buildHighlightedText(
-              'groupID: ${group.groupID}', keyword, subtitleStyle, colorsTheme.textColorLink),
-          onTap: () {
-            if (onGroupSelect != null) {
-              onGroupSelect!(group);
-            }
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: avatarSize + leadingPadding + titleLeftPadding),
-          child: Divider(
-            height: 1,
-            thickness: 0.5,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
-      ],
+    return _buildResultRow(
+      colorsTheme: colorsTheme,
+      displayName: displayName,
+      avatar: group.groupAvatarURL ?? '',
+      subtitle: 'groupID: ${group.groupID}',
+      onTap: () => onGroupSelect?.call(group),
     );
   }
 
   Widget _buildMessageResultItem(BuildContext context, MessageSearchResultItem messageResult,
       SemanticColorScheme colorsTheme, ChatLocalizations chatLocale) {
-    const double avatarSize = 40.0;
-    const double leadingPadding = 16.0;
-    const double titleLeftPadding = 16.0;
-
-    final titleStyle = TextStyle(color: colorsTheme.textColorPrimary);
-    final subtitleStyle = TextStyle(color: colorsTheme.textColorSecondary);
-
-    final displayName = messageResult.conversationShowName;
-    final avatar = messageResult.conversationAvatarURL ?? '';
-
     String subtitle;
     if (messageResult.messageCount > 1) {
       subtitle = chatLocale.chatRecords(messageResult.messageCount);
@@ -341,44 +271,26 @@ class SearchResultWidget extends StatelessWidget {
       subtitle = '';
     }
 
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: leadingPadding),
-          leading: Avatar.image(
-            name: displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-            url: avatar,
-            size: AvatarSize.m,
+    return _buildResultRow(
+      colorsTheme: colorsTheme,
+      displayName: messageResult.conversationShowName,
+      avatar: messageResult.conversationAvatarURL ?? '',
+      subtitle: subtitle,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SearchMessageInConversationPage(
+              conversationID: messageResult.conversationID,
+              conversationName: messageResult.conversationShowName,
+              conversationAvatar: messageResult.conversationAvatarURL ?? '',
+              keyword: keyword,
+              onConversationSelect: onConversationSelect,
+              onMessageSelect: onMessageSelect,
+            ),
           ),
-          title: TextHighlighter.buildHighlightedText(displayName, keyword, titleStyle, colorsTheme.textColorLink),
-          subtitle: subtitle.isNotEmpty
-              ? TextHighlighter.buildHighlightedText(subtitle, keyword, subtitleStyle, colorsTheme.textColorLink)
-              : null,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => SearchMessageInConversationPage(
-                  conversationID: messageResult.conversationID,
-                  conversationName: messageResult.conversationShowName,
-                  conversationAvatar: messageResult.conversationAvatarURL ?? '',
-                  keyword: keyword,
-                  onConversationSelect: onConversationSelect,
-                  onMessageSelect: onMessageSelect,
-                ),
-              ),
-            );
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: avatarSize + leadingPadding + titleLeftPadding),
-          child: Divider(
-            height: 1,
-            thickness: 0.5,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' hide AlertDialog;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:uikit_next/login_page.dart';
 
+import '../common/language/gen/demo_localizations.dart';
 import '../widgets/theme_color_picker.dart';
 import 'profile_page.dart';
 import 'voice_message_settings_page.dart';
@@ -78,9 +81,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final chatLocale = ChatLocalizations.of(context);
 
     final List<Map<String, dynamic>> themes = [
+      {"label": chatLocale.followSystem, "value": ThemeType.system},
       {"label": chatLocale.themeLight, "value": ThemeType.light},
       {"label": chatLocale.themeDark, "value": ThemeType.dark},
-      {"label": chatLocale.followSystem, "value": ThemeType.system},
     ];
 
     ActionSheet.show(
@@ -97,22 +100,24 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildThemeColorSwatch(ThemeState themeState) {
     final color = ThemeColorPicker.parseHex(themeState.currentPrimaryColor) ??
-        ThemeColorPicker.parseHex(ThemeColorPicker.defaultPrimaryColor)!;
+        themeState.colors.buttonColorPrimaryDefault;
 
     return Container(
-      width: 22,
-      height: 22,
+      width: 20,
+      height: 20,
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: themeState.colors.strokeColorPrimary, width: 1.5),
       ),
     );
   }
 
   Future<void> showThemeColorSelector(BuildContext context, ThemeState themeState) async {
     final hex = await ThemeColorPicker.show(context, selectedHex: themeState.currentPrimaryColor);
-    if (hex != null) {
+    if (hex == null) return;
+    if (hex.toUpperCase() == ThemeColorPicker.defaultPrimaryColor) {
+      themeState.clearPrimaryColor();
+    } else {
       themeState.setPrimaryColor(hex);
     }
   }
@@ -177,21 +182,25 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 本页无 AppBar，顶部白色资料卡延伸到状态栏；状态栏图标深浅按资料卡底色设置，
+    // 否则切换浅/深色主题后会沿用上一个页面的状态栏样式。
+    final isDarkHeader =
+        ThemeData.estimateBrightnessForColor(colorsTheme.listColorDefault) == Brightness.dark;
     return ChangeNotifierProvider.value(
       value: _loginStore,
-      child: Scaffold(
-        backgroundColor: colorsTheme.bgColorInput,
-        appBar: AppBar(
-          backgroundColor: colorsTheme.bgColorOperate,
-          automaticallyImplyLeading: false,
-          title: Text(ChatLocalizations.of(context).me,
-              style: FontScheme.body4Bold.copyWith(color: colorsTheme.textColorPrimary)),
-          centerTitle: true,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDarkHeader ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDarkHeader ? Brightness.dark : Brightness.light,
         ),
-        body: Consumer<LoginStore>(
-          builder: (context, loginStore, child) {
-            return _buildBody(context, loginStore);
-          },
+        child: Scaffold(
+          backgroundColor: colorsTheme.bgColorDefault,
+          body: Consumer<LoginStore>(
+            builder: (context, loginStore, child) {
+              return _buildBody(context, loginStore);
+            },
+          ),
         ),
       ),
     );
@@ -285,14 +294,21 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     }
 
-    return Column(
-      children: [
-        Container(
-          color: colorsTheme.bgColorOperate,
-          padding: const EdgeInsets.all(16),
-          child: InkWell(
-            splashColor: themeState.colors.clearColor,
-            highlightColor: themeState.colors.clearColor,
+    final colors = themeState.colors;
+    final displayName =
+        (currentUser?.nickname?.isEmpty ?? true) ? currentUser?.userID ?? '' : currentUser?.nickname ?? '';
+    // Rows with a leading 24pt icon inset their divider to the title start (16 + 24 + 12).
+    const double iconRowDividerIndent = 52;
+
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          // 06-01: white profile card that also fills the status bar area.
+          // FIX6: the avatar top must sit at the same y as the search field top on
+          // the Chats/Contacts tabs: status bar + nav bar (navBarH 44) + 0 gap
+          // above the search field (ConversationsPage pads it 8/0/8/8).
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () {
               Navigator.push(
                 context,
@@ -301,180 +317,244 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               );
             },
-            child: Row(
-              children: [
-                Avatar.image(
-                  url: currentUser?.avatarURL,
-                  name: (currentUser?.nickname?.isEmpty ?? true) ? currentUser?.userID : currentUser?.nickname,
-                  size: AvatarSize.l,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        (currentUser?.nickname?.isEmpty ?? true)
-                            ? currentUser?.userID ?? ''
-                            : currentUser?.nickname ?? '',
-                        style: FontScheme.body4Regular.copyWith(
-                          color: themeState.colors.textColorPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "ID: ${currentUser?.userID ?? ''}",
-                        style: FontScheme.caption3Regular.copyWith(
-                          color: themeState.colors.textColorTertiary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        currentUser?.selfSignature?.isEmpty ?? true
-                            ? chatLocale.noSignature
-                            : currentUser!.selfSignature!,
-                        style: FontScheme.caption3Regular.copyWith(
-                          color: themeState.colors.textColorTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                const SizedBox(height: 12),
-                SettingWidgets.buildSettingGroup(
-                  context: context,
-                  children: [
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.theme,
-                      value: getThemeName(currentTheme),
-                      onTap: () {
-                        showThemeSelector(context, themeState, currentTheme);
-                      },
-                    ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.themeColor,
-                      valueWidget: _buildThemeColorSwatch(themeState),
-                      onTap: () => showThemeColorSelector(context, themeState),
-                    ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.language,
-                      value: getLocaleName(currentLocale),
-                      onTap: showLanguageSelector,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SettingWidgets.buildSettingGroup(
-                  context: context,
-                  children: [
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.addRule,
-                      value: getFriendRequestName(chatLocale, currentUser?.allowType),
-                      onTap: () {
-                        showFriendRequestSelector(context, chatLocale, currentUser?.allowType);
-                      },
-                    ),
-                    // Switch + its description are one card entry so the auto
-                    // divider doesn't split them.
-                    Column(
+            child: Container(
+              color: colors.listColorDefault,
+              padding: EdgeInsetsDirectional.only(
+                start: 16,
+                end: 16,
+                top: MediaQuery.paddingOf(context).top + themeState.metrics.navBarH,
+                bottom: 24,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    // Avatar and the three text lines are top-aligned; the chevron
+                    // stays vertically centered against this block.
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SettingWidgets.buildSettingRow(
-                          context: context,
-                          title: chatLocale.messageReadReceipt,
-                          value: AppBuilder.getInstance().messageListConfig.enableReadReceipt,
-                          onChanged: (value) async {
-                            await AppBuilder.getInstance().messageListConfig.setEnableReadReceipt(value);
-                            setState(() {});
-                          },
+                        Avatar.image(
+                          url: currentUser?.avatarURL,
+                          name: displayName,
+                          size: AvatarSize.xl,
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: Text(
-                            AppBuilder.getInstance().messageListConfig.enableReadReceipt
-                                ? chatLocale.messageReadReceiptEnabledDesc
-                                : chatLocale.messageReadReceiptDisabledDesc,
-                            style: FontScheme.caption2Regular.copyWith(
-                              color: themeState.colors.textColorSecondary,
-                            ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: themeState.fonts.fontPageTitle.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textColorPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                "ID: ${currentUser?.userID ?? ''}",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: themeState.fonts.fontActionRegular.copyWith(
+                                  color: colors.textColorSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                currentUser?.selfSignature?.isEmpty ?? true
+                                    ? chatLocale.noSignature
+                                    : currentUser!.selfSignature!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: themeState.fonts.fontSummary.copyWith(
+                                  color: colors.textColorSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.translateTargetLanguage,
-                      value: _getTranslateLanguageDisplayName(
-                        AppBuilder.getInstance().translateConfig.targetLanguage,
-                      ),
-                      onTap: () => _showTranslateLanguageSelector(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SettingWidgets.buildSettingGroup(
-                  context: context,
+                  ),
+                  SettingWidgets.buildChevron(context),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: themeState.metrics.groupGap),
+          SettingWidgets.buildSettingGroup(
+            context: context,
+            dividerIndent: iconRowDividerIndent,
+            children: [
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('theme', colors.tagColorLevel2),
+                title: chatLocale.theme,
+                value: getThemeName(currentTheme),
+                onTap: () {
+                  showThemeSelector(context, themeState, currentTheme);
+                },
+              ),
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('language', colors.tagColorLevel1),
+                title: chatLocale.language,
+                value: getLocaleName(currentLocale),
+                onTap: showLanguageSelector,
+              ),
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('theme_color', colors.buttonColorPrimaryDefault),
+                title: chatLocale.themeColor,
+                valueWidget: _buildThemeColorSwatch(themeState),
+                onTap: () => showThemeColorSelector(context, themeState),
+              ),
+            ],
+          ),
+          SizedBox(height: themeState.metrics.groupGap),
+          SettingWidgets.buildSettingGroup(
+            context: context,
+            dividerIndent: iconRowDividerIndent,
+            children: [
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('add_rule', colors.tagColorLevel1),
+                title: chatLocale.addRule,
+                value: getFriendRequestName(chatLocale, currentUser?.allowType),
+                onTap: () {
+                  showFriendRequestSelector(context, chatLocale, currentUser?.allowType);
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: ChatLocalizations.of(context).voiceMessageSettings,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const VoiceMessageSettingsPage(),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 31),
+                      child: Row(
+                        children: [
+                          _buildRowIcon('read_receipt', colors.buttonColorPrimaryDefault),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              chatLocale.messageReadReceipt,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: themeState.fonts.fontBody.copyWith(color: colors.textColorPrimary),
+                            ),
                           ),
-                        );
-                      },
+                          SettingWidgets.buildSwitch(
+                            context: context,
+                            value: AppBuilder.getInstance().messageListConfig.enableReadReceipt,
+                            onChanged: (value) async {
+                              await AppBuilder.getInstance().messageListConfig.setEnableReadReceipt(value);
+                              setState(() {});
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: iconRowDividerIndent - 16),
+                      child: Text(
+                        AppBuilder.getInstance().messageListConfig.enableReadReceipt
+                            ? chatLocale.messageReadReceiptEnabledDesc
+                            : chatLocale.messageReadReceiptDisabledDesc,
+                        style: themeState.fonts.fontTip.copyWith(
+                          color: colors.textColorSecondary,
+                          height: (themeState.fonts.fontTip.fontSize! * 1.17 + 2) / themeState.fonts.fontTip.fontSize!,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton(
-              onPressed: () async {
-                final result = await loginInfoState.logout();
-                if (result && context.mounted) {
-                  Navigator.pushReplacementNamed(context, '/login');
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: themeState.colors.bgColorOperate,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
               ),
-              child: Text(
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('translate', colors.tagColorLevel3),
+                title: chatLocale.translateTargetLanguage,
+                value: _getTranslateLanguageDisplayName(
+                  AppBuilder.getInstance().translateConfig.targetLanguage,
+                ),
+                onTap: () => _showTranslateLanguageSelector(context),
+              ),
+            ],
+          ),
+          SizedBox(height: themeState.metrics.groupGap),
+          SettingWidgets.buildSettingGroup(
+            context: context,
+            children: [
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                leading: _buildRowIcon('voice', colors.buttonColorPrimaryDefault),
+                title: ChatLocalizations.of(context).voiceMessageSettings,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const VoiceMessageSettingsPage(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          SizedBox(height: themeState.metrics.groupGap),
+          Container(
+            color: colors.listColorDefault,
+            child: SettingWidgets.buildDangerousActionRow(
+              context: context,
+              title: chatLocale.logout,
+              // Android View btnLogout uses the nav-title (medium) weight.
+              fontWeight: themeState.fonts.fontNavTitle.fontWeight,
+              onTap: () => _showLogoutConfirmSheet(
+                context,
+                loginInfoState,
                 chatLocale.logout,
-                style: FontScheme.caption1Medium.copyWith(
-                  color: themeState.colors.textColorError,
-                ),
               ),
             ),
           ),
+          SizedBox(height: themeState.metrics.groupGap * 3),
+        ],
+      ),
+    );
+  }
+
+  /// Spec 06-14: bottom confirmation sheet (same ActionSheet as 04-03 quit
+  /// group). Cancel / mask tap / back only dismiss the sheet.
+  void _showLogoutConfirmSheet(
+    BuildContext context,
+    LoginInfoState loginInfoState,
+    String logoutText,
+  ) {
+    ActionSheet.show(
+      context,
+      message: DemoLocalizations.of(context).logoutConfirmDesc,
+      actions: [
+        ActionSheetItem(
+          title: logoutText,
+          isDestructive: true,
+          onTap: () async {
+            final result = await loginInfoState.logout();
+            if (result && context.mounted) {
+              Navigator.pushReplacementNamed(context, '/login');
+            }
+          },
         ),
       ],
+    );
+  }
+
+  Widget _buildRowIcon(String name, Color color) {
+    return SvgPicture.asset(
+      'assets/settings/$name.svg',
+      width: 24,
+      height: 22,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:tuikit_atomic_x/base_component/theme/color_scheme.dart';
-import 'package:tuikit_atomic_x/base_component/theme/theme_state.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/color_scheme.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/theme_state.dart';
 
 class AvatarSelectorConfig {
   final Axis scrollDirection;

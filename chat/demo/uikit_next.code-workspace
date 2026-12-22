@@ -1,12 +1,8 @@
 {
-  // Flutter TUIKit Atomic-X 多根工作区
+  // Flutter TUIKit Atomic-X monorepo 多根工作区
   // 打开方式: VSCode -> File -> Open Workspace from File... -> 选中本文件
   //
-  // 4 个 folder:
-  //   demo (uikit_next)   : 主工程,lib/ 里是业务代码
-  //   tencent_chat_uikit  : Chat UIKit,聊天场景的封装
-  //   tuikit_atomic_x     : 通用 Atomic UI 层(基础组件、主题)
-  //   tencent_calls_uikit : Calls UIKit(音视频通话)
+  // 注:该文件被 demo/.gitignore 忽略,不入 git,每个开发者本地维护
   "folders": [
     {
       "name": "demo (uikit_next)",
@@ -21,9 +17,10 @@
       "path": "../../atomic-x"
     },
     {
-      "name": "tencent_calls_uikit",
-      "path": "../../call"
-    }
+      "name": "atomic_x_core",
+      "path": "../../../../atomic_engine/src/atomic/dart/atomicengine"
+    },
+    // TODO(callkit): callkit 迁入 atomic_uikit 后再加回 tencent_calls_uikit
   ],
   "settings": {
     // Flutter SDK 走 PATH 自动检测,方便标准 Flutter <-> Flutter-OH 切换

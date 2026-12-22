@@ -10,8 +10,5 @@ This project uses modified versions of:
 - **extended_text** - MIT License
 - **extended_text_field** - MIT License
 - **extended_text_library** - MIT License
-- **flutter_swipe_action_cell** - Apache-2.0 license
-- **lpinyin** - BSD 2-Clause License
-- **scroll_to_index** - MIT License
 - **scrollable_positioned_list** - BSD 3-Clause License
 - **visibility_detector** - BSD 3-Clause License

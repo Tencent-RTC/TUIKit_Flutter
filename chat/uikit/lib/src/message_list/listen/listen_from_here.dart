@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
 
 import '../../ai/tts/tts_text_sanitizer.dart';
 import '../../common/language/gen/chat_localizations.dart';
@@ -94,7 +94,6 @@ List<ListenItem> buildListenPlan({
             ? payload!.audioPath!
             : (payload?.audioURL ?? '');
         items.add(ListenItem(
-          // Same sender: skip the spoken prefix, just play the audio.
           speechText: sameAsPrev ? '' : l.listenSays(speaker),
           audioPath: path.isEmpty ? null : path,
         ));

@@ -472,6 +472,42 @@ abstract class ChatLocalizations {
   /// **'Hex'**
   String get colorHex;
 
+  /// No description provided for @themeColorRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get themeColorRed;
+
+  /// No description provided for @themeColorOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get themeColorOrange;
+
+  /// No description provided for @themeColorYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get themeColorYellow;
+
+  /// No description provided for @themeColorGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get themeColorGreen;
+
+  /// No description provided for @themeColorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get themeColorBlue;
+
+  /// No description provided for @themeColorPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get themeColorPurple;
+
   /// No description provided for @reset.
   ///
   /// In en, this message translates to:
@@ -883,7 +919,7 @@ abstract class ChatLocalizations {
   /// No description provided for @createGroupChat.
   ///
   /// In en, this message translates to:
-  /// **'Create Group'**
+  /// **'Create Group Chat'**
   String get createGroupChat;
 
   /// No description provided for @addFriend.
@@ -991,25 +1027,25 @@ abstract class ChatLocalizations {
   /// No description provided for @groupWorkDesc.
   ///
   /// In en, this message translates to:
-  /// **'Friends work group (Work): Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.'**
+  /// **'Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.'**
   String get groupWorkDesc;
 
   /// No description provided for @groupPublicDesc.
   ///
   /// In en, this message translates to:
-  /// **'Stranger social group (Public): Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.'**
+  /// **'Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.'**
   String get groupPublicDesc;
 
   /// No description provided for @groupMeetingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Temporary meeting group (Meeting): After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.'**
+  /// **'After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.'**
   String get groupMeetingDesc;
 
   /// No description provided for @groupCommunityDesc.
   ///
   /// In en, this message translates to:
-  /// **'Community(Community)：After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.'**
+  /// **'After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.'**
   String get groupCommunityDesc;
 
   /// No description provided for @groupDetail.
@@ -2140,6 +2176,12 @@ abstract class ChatLocalizations {
   /// **'Send Failed'**
   String get sendMessageFail;
 
+  /// No description provided for @fileSizeCheckLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'File size exceeds the limit.'**
+  String get fileSizeCheckLimited;
+
   /// No description provided for @resendTips.
   ///
   /// In en, this message translates to:
@@ -2392,12 +2434,6 @@ abstract class ChatLocalizations {
   /// **'Select Members'**
   String get selectMentionMember;
 
-  /// No description provided for @tapToRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to remove'**
-  String get tapToRemove;
-
   /// No description provided for @messageTypeSecurityStrike.
   ///
   /// In en, this message translates to:
@@ -2503,8 +2539,20 @@ abstract class ChatLocalizations {
   /// No description provided for @quotedMessageRevoked.
   ///
   /// In en, this message translates to:
-  /// **'Quoted content recalled'**
+  /// **'Original message recalled'**
   String get quotedMessageRevoked;
+
+  /// No description provided for @quotedMessageDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Original message deleted'**
+  String get quotedMessageDeleted;
+
+  /// No description provided for @quotedMessageSender.
+  ///
+  /// In en, this message translates to:
+  /// **'{sender}:'**
+  String quotedMessageSender(String sender);
 
   /// No description provided for @quotedMessageNotFound.
   ///
@@ -2517,12 +2565,6 @@ abstract class ChatLocalizations {
   /// In en, this message translates to:
   /// **'Unable to locate the original message'**
   String get quotedOriginalMessageUnreachable;
-
-  /// Label on a reaction chip when several users reacted with the same emoji. Locales phrase this either around the total ('{name} 等 {totalCount} 人') or around the remainder ('{name} and {othersCount} others'), so both counts are supplied and each translation uses whichever one it needs.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} and {othersCount} others'**
-  String reactionUserSummary(String name, int totalCount, int othersCount);
 
   /// No description provided for @messageTypeMerged.
   ///
@@ -2571,6 +2613,24 @@ abstract class ChatLocalizations {
   /// In en, this message translates to:
   /// **'Album'**
   String get album;
+
+  /// No description provided for @saveToAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Photos'**
+  String get saveToAlbum;
+
+  /// No description provided for @savedToAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Photos'**
+  String get savedToAlbum;
+
+  /// No description provided for @saveMediaFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed'**
+  String get saveMediaFailed;
 
   /// No description provided for @cancel.
   ///
@@ -2818,6 +2878,60 @@ abstract class ChatLocalizations {
   /// **'Audio playback is unavailable, replies will be shown as text'**
   String get aiCallPlaybackUnavailable;
 
+  /// No description provided for @on.
+  ///
+  /// In en, this message translates to:
+  /// **'ON'**
+  String get on;
+
+  /// No description provided for @off.
+  ///
+  /// In en, this message translates to:
+  /// **'OFF'**
+  String get off;
+
+  /// No description provided for @permissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Required permissions'**
+  String get permissionNeeded;
+
+  /// No description provided for @permissionDeniedContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the required permission.'**
+  String get permissionDeniedContent;
+
+  /// No description provided for @permissionDeniedCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the Camera permission.'**
+  String get permissionDeniedCamera;
+
+  /// No description provided for @permissionDeniedMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the Microphone permission.'**
+  String get permissionDeniedMicrophone;
+
+  /// No description provided for @permissionDeniedPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the Photos permission.'**
+  String get permissionDeniedPhotos;
+
+  /// No description provided for @permissionDeniedStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the Storage permission.'**
+  String get permissionDeniedStorage;
+
+  /// No description provided for @permissionDeniedNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Please go to Settings and enable the Notification permission.'**
+  String get permissionDeniedNotification;
+
   /// No description provided for @aiCallTrySaying.
   ///
   /// In en, this message translates to:
@@ -2859,6 +2973,90 @@ abstract class ChatLocalizations {
   /// In en, this message translates to:
   /// **'Hang up'**
   String get aiCallLabelHangup;
+
+  /// No description provided for @messageInputTranscribeGlyph.
+  ///
+  /// In en, this message translates to:
+  /// **'Aa'**
+  String get messageInputTranscribeGlyph;
+
+  /// No description provided for @deleteConversationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This chat and its history will be deleted.'**
+  String get deleteConversationDesc;
+
+  /// No description provided for @quitGroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'You will no longer receive messages from this group after leaving.'**
+  String get quitGroupDesc;
+
+  /// No description provided for @clearAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearAction;
+
+  /// No description provided for @readReceiptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read Receipts'**
+  String get readReceiptTitle;
+
+  /// No description provided for @selectGroupType.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Group Type'**
+  String get selectGroupType;
+
+  /// No description provided for @groupTypeDocPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'See '**
+  String get groupTypeDocPrefix;
+
+  /// No description provided for @groupTypeDocLink.
+  ///
+  /// In en, this message translates to:
+  /// **'product documentation'**
+  String get groupTypeDocLink;
+
+  /// No description provided for @groupCallInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already an ongoing call in this group'**
+  String get groupCallInProgress;
+
+  /// No description provided for @messageReactionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to add reaction'**
+  String get messageReactionFailed;
+
+  /// No description provided for @messageReactionCountLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This message has reached the reaction limit'**
+  String get messageReactionCountLimit;
+
+  /// No description provided for @messageReactionUserCountLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This reaction has reached the user limit'**
+  String get messageReactionUserCountLimit;
+
+  /// No description provided for @conversationMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get conversationMute;
+
+  /// No description provided for @conversationUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get conversationUnmute;
 }
 
 class _ChatLocalizationsDelegate

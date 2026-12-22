@@ -9,6 +9,12 @@ class DemoLocalizationsKo extends DemoLocalizations {
   DemoLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get report => '신고';
+
+  @override
+  String get openBrowserFailed => '링크를 열 수 있는 앱을 찾을 수 없습니다';
+
+  @override
   String get customMessageMenuTitle => '사용자 지정 메시지';
 
   @override
@@ -188,4 +194,20 @@ class DemoLocalizationsKo extends DemoLocalizations {
 
   @override
   String get aiCtaClose => 'Close';
+
+  @override
+  String get profileAvatar => '프로필 사진';
+
+  @override
+  String get profileNickname => '닉네임';
+
+  @override
+  String get personalInfo => '개인 정보';
+
+  @override
+  String get logoutConfirmDesc =>
+      '로그아웃해도 기록 데이터는 삭제되지 않으며, 다음 로그인 시에도 이 계정을 계속 사용할 수 있습니다.';
+
+  @override
+  String get clearAllUnreadDone => '읽지 않은 메시지를 모두 지웠습니다';
 }

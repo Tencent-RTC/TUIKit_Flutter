@@ -1,4 +1,6 @@
 {
+  "report": "Report",
+  "openBrowserFailed": "No app found to open the link",
   "@@locale": "en",
   "customMessageMenuTitle": "Custom Message",
   "customMessageContent": "Welcome to the Cloud Communication IM family!",
@@ -54,5 +56,10 @@
   "aiCtaTitle": "Bring the same AI agent to your app",
   "aiCtaDesc": "Built on Tencent Cloud Chat + Conversational AI",
   "aiCtaAction": "Learn more",
-  "aiCtaClose": "Close"
+  "aiCtaClose": "Close",
+  "profileAvatar": "Avatar",
+  "profileNickname": "Nickname",
+  "personalInfo": "Personal Info",
+  "logoutConfirmDesc": "Logging out will not delete any history. You can still use this account next time you log in.",
+  "clearAllUnreadDone": "All unread messages cleared"
 }

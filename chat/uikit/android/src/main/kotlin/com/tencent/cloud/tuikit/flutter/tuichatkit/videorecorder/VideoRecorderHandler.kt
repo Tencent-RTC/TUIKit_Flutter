@@ -3,9 +3,9 @@ import android.app.Application
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.trtc.tuikit.atomicx.basecomponent.theme.ThemeState
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider
-import io.trtc.tuikit.atomicx.utils.LocaleUtils
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.theme.ThemeState
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider
+import com.tencent.cloud.tuikit.flutter.tuichatkit.utils.LocaleUtils
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.view.VideoRecorderActivity
 
 class VideoRecorderHandler {

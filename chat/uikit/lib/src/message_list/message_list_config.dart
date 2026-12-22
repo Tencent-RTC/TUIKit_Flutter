@@ -1,5 +1,6 @@
 import 'package:atomic_x_core/atomicxcore.dart' show MessageInfo;
-import 'package:tuikit_atomic_x/base_component/utils/app_builder.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/metrics.dart';
+import 'package:tencent_chat_uikit/src/base_component/utils/app_builder.dart';
 
 import 'widgets/message_types/custom_message_renderer.dart';
 
@@ -74,7 +75,7 @@ class ChatMessageListConfig implements MessageListConfigProtocol {
   final bool _enableChatbotReplyPlaceholder;
 
   @override
-  double get textBubbleCornerRadius => _userTextBubbleCornerRadius ?? 10.0;
+  double get textBubbleCornerRadius => _userTextBubbleCornerRadius ?? MetricsScheme.chatBubbleRadius;
 
   @override
   String get alignment {
@@ -93,13 +94,13 @@ class ChatMessageListConfig implements MessageListConfigProtocol {
   bool get isShowLeftAvatar => _userIsShowLeftAvatar ?? true;
 
   @override
-  bool get isShowLeftNickname => _userIsShowLeftNickname ?? false;
+  bool get isShowLeftNickname => _userIsShowLeftNickname ?? true;
 
   @override
   bool get isShowRightAvatar => _userIsShowRightAvatar ?? true;
 
   @override
-  bool get isShowRightNickname => _userIsShowRightNickname ?? false;
+  bool get isShowRightNickname => _userIsShowRightNickname ?? true;
 
   @override
   bool get isShowTimeInBubble => _userIsShowTimeInBubble ?? false;
@@ -144,10 +145,10 @@ class ChatMessageListConfig implements MessageListConfigProtocol {
   }
 
   @override
-  double get horizontalPadding => _userHorizontalPadding ?? 16.0;
+  double get horizontalPadding => _userHorizontalPadding ?? 12.0;
 
   @override
-  double get avatarSpacing => _userAvatarSpacing ?? 8.0;
+  double get avatarSpacing => _userAvatarSpacing ?? MetricsScheme.chatAvatarSpacing;
 
   @override
   bool get enableReadReceipt {

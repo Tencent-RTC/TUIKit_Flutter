@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 
@@ -48,7 +48,6 @@ class _ConversationListState extends State<ConversationList> {
   bool isLoading = false;
   bool hasMoreConversations = true;
 
-  // Listener references for proper removal
   late final VoidCallback _conversationListChangedListener;
   late final VoidCallback _scrollListenerCallback;
 
@@ -56,7 +55,6 @@ class _ConversationListState extends State<ConversationList> {
   void initState() {
     super.initState();
 
-    // Initialize listener references
     _conversationListChangedListener = _onConversationListChanged;
     _scrollListenerCallback = _scrollListener;
 
@@ -134,6 +132,14 @@ class _ConversationListState extends State<ConversationList> {
     });
   }
 
+  void _handleMuteConversation(ConversationInfo conversationInfo) async {
+    final willMute = conversationInfo.receiveOption == ReceiveMessageOption.receive;
+    conversationListStore.setReceiveMessageOpt(
+      conversationID: conversationInfo.conversationID,
+      opt: willMute ? ReceiveMessageOption.notNotify : ReceiveMessageOption.receive,
+    );
+  }
+
   void _handlePinConversation(ConversationInfo conversationInfo) async {
     if (conversationInfo.isPinned) {
       conversationListStore.pinConversation(conversationID: conversationInfo.conversationID, pin: false);
@@ -145,6 +151,7 @@ class _ConversationListState extends State<ConversationList> {
   void _handleClearHistoryMessage(ConversationInfo conversationInfo) {
     _showConfirmDialog(
       content: ChatLocalizations.of(context).clearMsgTip,
+      confirmText: ChatLocalizations.of(context).clearAction,
       onConfirm: () {
         conversationListStore.clearConversationMessages(conversationID: conversationInfo.conversationID);
       },
@@ -152,11 +159,20 @@ class _ConversationListState extends State<ConversationList> {
   }
 
   void _handleDeleteConversation(ConversationInfo conversationInfo) {
-    _showConfirmDialog(
-      content: ChatLocalizations.of(context).deleteConversationTip,
-      onConfirm: () {
-        conversationListStore.deleteConversation(conversationID: conversationInfo.conversationID);
-      },
+    final locale = ChatLocalizations.of(context);
+    ActionSheet.show(
+      context,
+      title: locale.deleteConversationTip,
+      message: locale.deleteConversationDesc,
+      actions: [
+        ActionSheetItem(
+          title: locale.delete,
+          isDestructive: true,
+          onTap: () {
+            conversationListStore.deleteConversation(conversationID: conversationInfo.conversationID);
+          },
+        ),
+      ],
     );
   }
 
@@ -165,6 +181,7 @@ class _ConversationListState extends State<ConversationList> {
   void _showConfirmDialog({
     required String content,
     required VoidCallback onConfirm,
+    String? confirmText,
   }) {
     final locale = ChatLocalizations.of(context);
     AtomicAlertDialog.showWithConfig(
@@ -173,7 +190,7 @@ class _ConversationListState extends State<ConversationList> {
         content: content,
         cancelConfig: ButtonConfig(text: locale.cancel),
         confirmConfig: ButtonConfig(
-          text: locale.confirm,
+          text: confirmText ?? locale.confirm,
           type: TextColorPreset.red,
           onClick: onConfirm,
         ),
@@ -181,11 +198,8 @@ class _ConversationListState extends State<ConversationList> {
     );
   }
 
-  /// Marks a conversation as read by clearing unread count and removing unread mark.
   void _handleMarkAsRead(ConversationInfo conversationInfo) async {
-    // Clear real unread count
     conversationListStore.clearConversationUnreadCount(conversationID: conversationInfo.conversationID);
-    // Remove unread mark from markList
     conversationListStore.markConversation(
       conversationIDList: [conversationInfo.conversationID],
       markType: ConversationMarkType.unread,
@@ -193,9 +207,7 @@ class _ConversationListState extends State<ConversationList> {
     );
   }
 
-  /// Marks a conversation as unread by adding unread mark (does not affect unreadCount).
   void _handleMarkAsUnread(ConversationInfo conversationInfo) async {
-    // Add unread mark to markList
     conversationListStore.markConversation(
       conversationIDList: [conversationInfo.conversationID],
       markType: ConversationMarkType.unread,
@@ -208,7 +220,7 @@ class _ConversationListState extends State<ConversationList> {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     return Container(
-      color: colorsTheme.bgColorTopBar,
+      color: colorsTheme.listColorDefault,
       child: Stack(
         children: [
           ListView.builder(
@@ -231,6 +243,9 @@ class _ConversationListState extends State<ConversationList> {
 
               return ConversationItem(
                 conversation: conversation,
+                onMuteToggle: () {
+                  _handleMuteConversation(conversation);
+                },
                 onPinToggle: () {
                   _handlePinConversation(conversation);
                 },
@@ -247,7 +262,6 @@ class _ConversationListState extends State<ConversationList> {
                   _handleMarkAsUnread(conversation);
                 },
                 onTap: () {
-                  // Clear unread status before entering conversation (same as Swift implementation)
                   _handleMarkAsRead(conversation);
                   if (widget.onConversationClick != null) {
                     widget.onConversationClick!(conversation);

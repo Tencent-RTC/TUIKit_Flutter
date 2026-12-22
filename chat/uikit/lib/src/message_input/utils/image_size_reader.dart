@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-/// Raw pixel dimensions of an image.
 class ImageSize {
   final int width;
   final int height;

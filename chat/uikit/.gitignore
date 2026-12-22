@@ -50,3 +50,6 @@ app.*.map.json
 
 .metadata
 *.iml
+
+# Local-only unit tests (not committed)
+/test/

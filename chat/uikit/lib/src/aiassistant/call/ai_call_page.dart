@@ -5,7 +5,8 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/permission/permission.dart';
 
 import '../../common/language/gen/chat_localizations.dart';
 import '../../message_input/asr/realtime_audio_capture.dart';
@@ -54,12 +55,17 @@ class AICallPage extends StatefulWidget {
 class _AICallPageState extends State<AICallPage>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const Color _background = Color(0xFF121417);
-  static const Color _buttonBackground = Color(0x1FFFFFFF);
-  static const Color _hangupBackground = Color(0xFFFF5A5F);
-  static const Color _statusColor = Color(0xFFB8BDC4);
-  static const Color _disclaimerColor = Color(0xFF6E747C);
-  static const Color _labelColor = Color(0xFFB8BDC4);
-  static const Color _hintColor = Color(0xFF9FA6FF);
+  // Spec 07-03: white overlays on the dark call background — buttons 15%,
+  // mode pill 8%, status 85%, hint 60%, labels 80%, disclaimer 40%. Hang-up
+  // uses the buttonColorHangupDefault token.
+  static const Color _buttonBackground = Color(0x26FFFFFF);
+  static const Color _pillBackground = Color(0x14FFFFFF);
+  static const Color _pillTextColor = Color(0x99FFFFFF);
+  static const Color _statusColor = Color(0xD9FFFFFF);
+  static const Color _disclaimerColor = Color(0x66FFFFFF);
+  static const Color _labelColor = Color(0xCCFFFFFF);
+  static const Color _hintColor = Color(0x99FFFFFF);
+  static const double _roundButtonSize = 68;
   static const List<Color> _auroraBackground = [
     Color(0xFF1B1540),
     Color(0xFF0B0B18),
@@ -404,7 +410,7 @@ class _AICallPageState extends State<AICallPage>
           child: Text(
             _statusText(locale),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: _statusColor),
+            style: FontScheme.fontSubBody.copyWith(color: _statusColor),
           ),
         ),
         if (hints.isNotEmpty)
@@ -421,7 +427,7 @@ class _AICallPageState extends State<AICallPage>
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: _hintColor),
+                  style: FontScheme.fontSubBody.copyWith(height: 1.625, color: _hintColor),
                 ),
               ),
             ),
@@ -432,7 +438,7 @@ class _AICallPageState extends State<AICallPage>
           child: Text(
             locale.aiCallDisclaimer,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: _disclaimerColor),
+            style: FontScheme.fontCaption.copyWith(color: _disclaimerColor),
           ),
         ),
       ],
@@ -472,13 +478,13 @@ class _AICallPageState extends State<AICallPage>
 
   Widget _buildModePill(ChatLocalizations locale) {
     return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: 25,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-          color: _buttonBackground, borderRadius: BorderRadius.circular(16)),
+          color: _pillBackground, borderRadius: BorderRadius.circular(12)),
       child: Text(_modeText(locale),
-          style: const TextStyle(fontSize: 14, color: Colors.white)),
+          style: FontScheme.fontCaption.copyWith(color: _pillTextColor)),
     );
   }
 
@@ -561,7 +567,7 @@ class _AICallPageState extends State<AICallPage>
       (
         _buildRoundButton(
           asset: 'chat_assets/icon/aiassistant/ai_call_hangup.svg',
-          background: _hangupBackground,
+          background: BaseThemeProvider.colorsOf(context).buttonColorHangupDefault,
           onTap: _close,
         ),
         locale.aiCallLabelHangup,
@@ -577,9 +583,9 @@ class _AICallPageState extends State<AICallPage>
           for (var i = 0; i < buttons.length; i++) ...[
             if (i > 0 && !showLabels) const SizedBox(width: 16),
             if (showLabels)
-              // 72 wide keeps the same spacing as 56 + 16 without labels.
+              // 84 wide keeps the same spacing as 68 + 16 without labels.
               SizedBox(
-                width: 72,
+                width: 84,
                 child: Column(
                   children: [
                     buttons[i].$1,
@@ -588,7 +594,7 @@ class _AICallPageState extends State<AICallPage>
                       buttons[i].$2,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: _labelColor),
+                      style: FontScheme.fontTip.copyWith(color: _labelColor),
                     ),
                   ],
                 ),
@@ -609,8 +615,8 @@ class _AICallPageState extends State<AICallPage>
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        width: 56,
-        height: 56,
+        width: _roundButtonSize,
+        height: _roundButtonSize,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: background, shape: BoxShape.circle),
         child: SvgPicture.asset(

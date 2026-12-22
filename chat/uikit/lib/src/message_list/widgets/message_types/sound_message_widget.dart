@@ -1,11 +1,10 @@
-import 'package:atomic_x_core/api/message/message_action_store.dart';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tencent_chat_uikit/src/audio_player/audio_player.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_status_mixin.dart';
@@ -20,7 +19,6 @@ class SoundMessageWidget extends StatefulWidget {
   final GlobalKey? bubbleKey;
   final MessageListConfigProtocol config;
   final bool isInMergedDetailView;
-  /// Optional override for bubble background color (used for highlight animation)
   final Color? bubbleColor;
 
   const SoundMessageWidget({
@@ -41,47 +39,43 @@ class SoundMessageWidget extends StatefulWidget {
   State<SoundMessageWidget> createState() => _SoundMessageWidgetState();
 }
 
-class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageStatusMixin {
+class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageStatusMixin, SingleTickerProviderStateMixin {
+  static const _waveFrameCount = 3;
+  static const _waveFrameIntervalMs = 300;
+  late final AnimationController _waveAnimation;
   bool _isPlaying = false;
   bool _isDownloading = false;
-
-  Duration _currentPosition = Duration.zero;
 
   late AudioPlayer _audioPlayer;
 
   @override
   void initState() {
     super.initState();
+    _waveAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: _waveFrameCount * _waveFrameIntervalMs),
+    );
     _audioPlayer = AudioPlayer.createInstance().setListener(_AudioPlayerListenerImpl(
-      onProgressUpdate: (currentPosition, duration) {
-        if (mounted && _isPlaying) {
-          setState(() {
-            _currentPosition = Duration(milliseconds: currentPosition);
-          });
-        }
-      },
-      onCompletion: () {
-        if (mounted) {
-          setState(() {
-            _isPlaying = false;
-            _currentPosition = Duration.zero;
-          });
-        }
-      },
-      onError: (errorMessage) {
-        debugPrint('Audio player error: $errorMessage');
-        if (mounted) {
-          setState(() {
-            _isPlaying = false;
-          });
-        }
-      },
+      onPlayingChanged: _setPlaying,
     ));
+  }
+
+  void _setPlaying(bool isPlaying) {
+    if (!mounted || _isPlaying == isPlaying) return;
+    if (isPlaying) {
+      _waveAnimation.repeat();
+    } else {
+      _waveAnimation.reset();
+    }
+    setState(() => _isPlaying = isPlaying);
   }
 
   @override
   void dispose() {
-    _audioPlayer.dispose();
+    // 只解除本条消息的回调；不调用平台层 dispose，避免滑出屏幕的其它语音条
+    // 清掉正在播放那条的进度/完成回调。退出聊天页由 MessageList 统一停止播放。
+    _audioPlayer.setListener(null);
+    _waveAnimation.dispose();
     super.dispose();
   }
 
@@ -98,14 +92,9 @@ class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageSta
       isInMergedDetailView: widget.isInMergedDetailView,
     );
 
-    // The ASR (voice → text) bubble used to be rendered here as a sibling
-    // of the voice bubble inside a Column. That made the read-receipt
-    // and status-icon (placed by MessageItem with
-    // CrossAxisAlignment.end) drift to the bottom of the column whenever
-    // the ASR bubble was present, see Bug-956459. The ASR bubble is now
-    // built by `MessageAttachmentBuilder` and rendered by `MessageItem`
-    // *outside* the row that holds the receipt — see
-    // `lib/src/message_list/widgets/message_attachments.dart`.
+    // The ASR bubble is built by MessageAttachmentBuilder and placed by
+    // MessageItem outside the row holding the read receipt; inside this Column
+    // it would drag the receipt to the bottom (Bug-956459).
     return GestureDetector(
       onTap: _handleTap,
       onLongPress: widget.onLongPress,
@@ -115,11 +104,11 @@ class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageSta
           maxWidth: widget.maxWidth,
         ),
         margin: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          color: _getBubbleColor(colors),
-          borderRadius: _getBubbleBorderRadius(),
+        decoration: _getBubbleDecoration(colors),
+        padding: EdgeInsets.symmetric(
+          horizontal: MetricsScheme.chatBubblePaddingH,
+          vertical: MetricsScheme.chatBubblePaddingV,
         ),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(
           crossAxisAlignment: widget.isSelf ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
@@ -148,21 +137,19 @@ class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageSta
     final Color contentColor =
         widget.isSelf ? colorsTheme.textColorAntiPrimary : colorsTheme.textColorPrimary;
 
-    // The base asset points the waves to the right (received look). The sender's
-    // bubble mirrors it so the waves point back toward the sender on the right.
-    Widget soundIcon = SvgPicture.asset(
-      'chat_assets/icon/sound.svg',
-      package: 'tencent_chat_uikit',
-      height: 18,
-      colorFilter: ColorFilter.mode(contentColor, BlendMode.srcIn),
+    final soundIcon = CustomPaint(
+      size: const Size.square(22),
+      painter: _VoiceWavePainter(
+        color: contentColor,
+        mirror: widget.isSelf != (Directionality.of(context) == TextDirection.rtl),
+        animation: _isPlaying ? _waveAnimation : null,
+      ),
     );
-    if (widget.isSelf) {
-      soundIcon = Transform.flip(flipX: true, child: soundIcon);
-    }
 
     final Widget durationText = Text(
-      '${_isPlaying ? _currentPosition.inSeconds : soundDuration}"',
-      style: FontScheme.caption3Medium.copyWith(color: contentColor),
+      // 始终显示总时长（同 Android/微信），播放中气泡宽度不随秒数变化
+      '$soundDuration"',
+      style: FontScheme.fontBody.copyWith(color: contentColor, height: 24 / 17),
     );
 
     final List<Widget> content = widget.isSelf
@@ -189,71 +176,34 @@ class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageSta
   }
 
   Future<void> _playSoundMessage() async {
-    final soundPath = (widget.message.messagePayload as AudioMessagePayload?)?.audioPath;
+    if (_isDownloading) return;
+    if (_isPlaying || _audioPlayer.isPaused) {
+      await _audioPlayer.stop();
+      _setPlaying(false);
+      return;
+    }
 
+    String? soundPath = (widget.message.messagePayload as AudioMessagePayload?)?.audioPath;
     if (soundPath == null || soundPath.isEmpty || !File(soundPath).existsSync()) {
-      if (widget.messageListStore != null && widget.message.rawMessage != null) {
-        if (_audioPlayer.isPlaying) {
-          await _audioPlayer.stop();
-        }
-
-        setState(() {
-          _isDownloading = true;
-        });
-
+      if (widget.messageListStore == null || widget.message.rawMessage == null) return;
+      setState(() => _isDownloading = true);
+      try {
         await MessageActionStore.create(widget.message).downloadMedia();
-
-        final newSoundPath = (widget.message.messagePayload as AudioMessagePayload?)?.audioPath;
-        if (newSoundPath != null && newSoundPath.isNotEmpty && File(newSoundPath).existsSync()) {
-          setState(() {
-            _isDownloading = false;
-          });
-
-          setState(() {
-            _isPlaying = true;
-          });
-
-          try {
-            await _audioPlayer.play(newSoundPath);
-          } catch (e) {
-            debugPrint('play sound failed: $e');
-            setState(() {
-              _isPlaying = false;
-            });
-          }
-        } else {
-          setState(() {
-            _isDownloading = false;
-          });
-        }
+        soundPath = (widget.message.messagePayload as AudioMessagePayload?)?.audioPath;
+      } catch (e) {
+        debugPrint('download sound failed: $e');
         return;
+      } finally {
+        if (mounted) setState(() => _isDownloading = false);
       }
-      return;
     }
 
-    if (_isPlaying && soundPath == (widget.message.messagePayload as AudioMessagePayload?)?.audioPath) {
-      await _audioPlayer.stop();
-      setState(() {
-        _isPlaying = false;
-      });
-      return;
-    }
-
-    if (_audioPlayer.isPlaying) {
-      await _audioPlayer.stop();
-    }
-
-    setState(() {
-      _isPlaying = true;
-    });
-
+    if (!mounted || soundPath == null || soundPath.isEmpty || !File(soundPath).existsSync()) return;
     try {
       await _audioPlayer.play(soundPath);
     } catch (e) {
       debugPrint('play sound failed: $e');
-      setState(() {
-        _isPlaying = false;
-      });
+      _setPlaying(false);
     }
   }
 
@@ -266,38 +216,75 @@ class _SoundMessageWidgetState extends State<SoundMessageWidget> with MessageSta
     }
   }
 
-  BorderRadius _getBubbleBorderRadius() => MessageUtil.bubbleBorderRadius(
+  ShapeDecoration _getBubbleDecoration(SemanticColorScheme colors) => MessageUtil.bubbleDecoration(
+        color: _getBubbleColor(colors),
         alignment: widget.config.alignment,
         isSelf: widget.isSelf,
         radius: widget.config.textBubbleCornerRadius,
+        showTail: !widget.isInMergedDetailView,
       );
 }
 
+class _VoiceWavePainter extends CustomPainter {
+  final Color color;
+  final bool mirror;
+  final Animation<double>? animation;
+
+  _VoiceWavePainter({required this.color, required this.mirror, this.animation}) : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = animation == null
+        ? -1
+        : (animation!.value * _SoundMessageWidgetState._waveFrameCount).floor() % _SoundMessageWidgetState._waveFrameCount;
+    final paint = Paint();
+    // Android highlights only one of the three layers per frame.
+    Color layerColor(int index) => frame < 0 || frame == index ? color : color.withValues(alpha: color.a * 0.3);
+
+    canvas.save();
+    if (mirror) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.scale(size.width / 22, size.height / 22);
+    canvas.drawCircle(const Offset(6.9, 11), 1.2, paint..color = layerColor(0));
+
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.55;
+    const center = Offset(6.8, 11);
+    const halfSweep = math.pi / 4;
+    canvas.drawArc(Rect.fromCircle(center: center, radius: 4.4), -halfSweep, 2 * halfSweep, false, paint..color = layerColor(1));
+    canvas.drawArc(Rect.fromCircle(center: center, radius: 8.5), -halfSweep, 2 * halfSweep, false, paint..color = layerColor(2));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoiceWavePainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.mirror != mirror || oldDelegate.animation != animation;
+}
+
 class _AudioPlayerListenerImpl extends AudioPlayerListener {
-  final Function(int currentPosition, int duration)? _onProgressUpdate;
-  final VoidCallback? _onCompletion;
-  final Function(String errorMessage)? _onError;
+  _AudioPlayerListenerImpl({required this.onPlayingChanged});
 
-  _AudioPlayerListenerImpl({
-    Function(int currentPosition, int duration)? onProgressUpdate,
-    VoidCallback? onCompletion,
-    Function(String errorMessage)? onError,
-  })  : _onProgressUpdate = onProgressUpdate,
-        _onCompletion = onCompletion,
-        _onError = onError;
+  final ValueChanged<bool> onPlayingChanged;
 
   @override
-  void onProgressUpdate(int currentPosition, int duration) {
-    _onProgressUpdate?.call(currentPosition, duration);
-  }
+  void onPlay() => onPlayingChanged(true);
 
   @override
-  void onCompletion() {
-    _onCompletion?.call();
-  }
+  void onResume() => onPlayingChanged(true);
+
+  @override
+  void onPause() => onPlayingChanged(false);
+
+  @override
+  void onCompletion() => onPlayingChanged(false);
 
   @override
   void onError(String errorMessage) {
-    _onError?.call(errorMessage);
+    debugPrint('Audio player error: $errorMessage');
+    onPlayingChanged(false);
   }
 }

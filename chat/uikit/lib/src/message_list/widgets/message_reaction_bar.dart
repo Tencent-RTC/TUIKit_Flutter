@@ -2,164 +2,451 @@ import 'dart:math' as math;
 
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/emoji_picker/emoji_picker_model.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_reaction_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/recent_emoji_manager.dart';
-import '../../common/language/gen/chat_localizations.dart';
 
-/// Reactions beyond this count are dropped rather than collapsed into a
-/// "+N" chip — the detail sheet is the place to see the full list.
-const int _maxDisplayReactions = 5;
-
-const double _chipSpacing = 8;
+const int _emojiClickThrottleMs = 500;
+const double _chipSpacing = 6;
 const double _chipRunSpacing = 6;
-const double _chipCornerRadius = 12;
-const double _emojiSize = 16;
-const double _dividerWidth = 1;
-const double _dividerHeight = 14;
-const double _labelMaxWidth = 120;
-const double _chipMaxWidth = 180;
+const double _chipCornerRadius = 6;
+const double _chipHorizontalPadding = 9;
+const double _chipVerticalPadding = 5;
+const double _chipInnerSpacing = 6;
+const double _chipEmojiSize = 20;
+const double _chipDividerWidth = 1;
+const double _chipDividerHeight = 12;
+const double _chipPressedAlpha = 31 / 255;
+const double _headerInsetWidth =
+    _chipEmojiSize + _chipInnerSpacing + _chipDividerWidth + _chipInnerSpacing;
+const double _emojiBoxWidth =
+    _chipHorizontalPadding + _chipEmojiSize + _chipInnerSpacing;
 
-/// Chip fill and divider are tinted with the bubble's own text colour so they
-/// stay legible against either bubble background. Alphas are 0-255 to keep the
-/// values directly comparable with the Android implementation.
-const double _selfChipFillAlpha = 24 / 255;
-const double _otherChipFillAlpha = 16 / 255;
-const double _selfChipDividerAlpha = 64 / 255;
-const double _otherChipDividerAlpha = 32 / 255;
+const String _lrm = '\u200E';
+const String _rlm = '\u200F';
+const String _wordJoiner = '\u2060';
 
-/// Reaction chips rendered at the bottom of a message bubble.
-///
-/// Each chip pairs the emoji with who reacted, e.g. "🙂 | Alice and 2 others",
-/// and tapping any of them opens the full reaction detail sheet.
-class MessageReactionBar extends StatelessWidget {
+class MessageReactionBar extends StatefulWidget {
   final List<MessageReaction> reactionList;
-
-  /// Drives both the tint palette and which edge the chips line up against.
   final bool isSelf;
-
-  final VoidCallback onClick;
+  final MessageInfo? message;
+  final double? maxWidth;
+  final void Function(MessageReaction reaction)? onEmojiClick;
+  final List<UserProfile> Function(MessageReaction reaction)? reactionUsersProvider;
+  final MessageReactionUsersCache? usersCache;
+  final int Function()? clockMs;
 
   const MessageReactionBar({
     super.key,
     required this.reactionList,
     required this.isSelf,
-    required this.onClick,
+    this.message,
+    this.maxWidth,
+    this.onEmojiClick,
+    this.reactionUsersProvider,
+    this.usersCache,
+    this.clockMs,
   });
 
   @override
+  State<MessageReactionBar> createState() => _MessageReactionBarState();
+}
+
+class _MessageReactionBarState extends State<MessageReactionBar> {
+  String _subscribedMsgID = '';
+  int _lastEmojiClickTimeMs = 0;
+
+  MessageReactionUsersCache get _cache =>
+      widget.usersCache ?? MessageReactionUsersCache.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSubscription();
+    _ensureUsersLoaded();
+  }
+
+  @override
+  void didUpdateWidget(MessageReactionBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSubscription();
+    _ensureUsersLoaded();
+  }
+
+  @override
+  void dispose() {
+    if (_subscribedMsgID.isNotEmpty) {
+      _cache.unsubscribe(_subscribedMsgID, _onReactionUsersUpdated);
+      _subscribedMsgID = '';
+    }
+    super.dispose();
+  }
+
+  void _syncSubscription() {
+    final nextMsgID = widget.message?.msgID ?? '';
+    if (nextMsgID == _subscribedMsgID) return;
+    if (_subscribedMsgID.isNotEmpty) {
+      _cache.unsubscribe(_subscribedMsgID, _onReactionUsersUpdated);
+    }
+    _subscribedMsgID = nextMsgID;
+    if (nextMsgID.isNotEmpty) {
+      _cache.subscribe(nextMsgID, _onReactionUsersUpdated);
+    }
+  }
+
+  void _ensureUsersLoaded() {
+    final displayable =
+        MessageReactionActionPolicy.displayableReactions(widget.reactionList);
+    if (displayable.isEmpty) return;
+    _cache.ensureLoaded(widget.message, displayable);
+  }
+
+  void _onReactionUsersUpdated() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _handleEmojiTap(MessageReaction reaction) {
+    final callback = widget.onEmojiClick;
+    if (callback == null) return;
+    final now = widget.clockMs?.call() ?? DateTime.now().millisecondsSinceEpoch;
+    if (_lastEmojiClickTimeMs > 0 && now - _lastEmojiClickTimeMs < _emojiClickThrottleMs) {
+      return;
+    }
+    _lastEmojiClickTimeMs = now;
+    callback(reaction);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (reactionList.isEmpty) return const SizedBox.shrink();
+    final displayable =
+        MessageReactionActionPolicy.displayableReactions(widget.reactionList);
+    if (displayable.isEmpty) return const SizedBox.shrink();
 
     final colors = BaseThemeProvider.colorsOf(context);
-    final baseColor = isSelf ? colors.textColorAntiPrimary : colors.textColorPrimary;
-    final labelColor = isSelf ? colors.textColorAntiPrimary : colors.textColorSecondary;
 
-    return Wrap(
-      spacing: _chipSpacing,
-      runSpacing: _chipRunSpacing,
-      alignment: isSelf ? WrapAlignment.end : WrapAlignment.start,
-      children: reactionList
-          .take(_maxDisplayReactions)
-          .map((reaction) => _buildChip(context, reaction, baseColor, labelColor))
-          .toList(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double availableMaxWidth;
+        if (widget.maxWidth != null && widget.maxWidth! > 0) {
+          availableMaxWidth = constraints.hasBoundedWidth
+              ? math.min(widget.maxWidth!, constraints.maxWidth)
+              : widget.maxWidth!;
+        } else if (constraints.hasBoundedWidth) {
+          availableMaxWidth = constraints.maxWidth;
+        } else {
+          availableMaxWidth = MetricsScheme.chatBubbleMaxW;
+        }
+
+        return Wrap(
+          spacing: _chipSpacing,
+          runSpacing: _chipRunSpacing,
+          alignment: widget.isSelf ? WrapAlignment.end : WrapAlignment.start,
+          children: displayable
+              .map(
+                (reaction) => _buildChip(
+                  context,
+                  reaction,
+                  colors,
+                  availableMaxWidth,
+                ),
+              )
+              .toList(),
+        );
+      },
     );
   }
 
   Widget _buildChip(
     BuildContext context,
     MessageReaction reaction,
-    Color baseColor,
-    Color labelColor,
+    SemanticColorScheme colors,
+    double maxChipWidth,
   ) {
-    final label = _buildLabel(context, reaction);
+    final emoji =
+        RecentEmojiManager.getEmojiByReactionID(context, reaction.reactionID);
+    final users = widget.reactionUsersProvider?.call(reaction) ??
+        _cache.resolveUsers(widget.message, reaction);
+    final label = MessageReactionActionPolicy.buildUsersLabel(reaction, users);
+    final hasLabel = label.isNotEmpty;
 
-    return GestureDetector(
-      onTap: onClick,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: _chipMaxWidth),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: baseColor.withValues(
-            alpha: isSelf ? _selfChipFillAlpha : _otherChipFillAlpha,
+    final textDirection = Directionality.of(context);
+    final isRtl = textDirection == TextDirection.rtl;
+    final effectiveTextStyle = DefaultTextStyle.of(context).style.merge(
+          FontScheme.fontCaption.copyWith(
+            color: colors.textColorSecondary,
           ),
-          borderRadius: BorderRadius.circular(_chipCornerRadius),
+        );
+    final pressedColor =
+        colors.textColorPrimary.withValues(alpha: _chipPressedAlpha);
+    final canClick = widget.onEmojiClick != null;
+
+    if (emoji != null && hasLabel) {
+      return _buildEmojiWithLabelChip(
+        context: context,
+        reaction: reaction,
+        emoji: emoji,
+        label: label,
+        colors: colors,
+        textStyle: effectiveTextStyle,
+        textDirection: textDirection,
+        isRtl: isRtl,
+        maxChipWidth: maxChipWidth,
+        pressedColor: pressedColor,
+        canClick: canClick,
+      );
+    }
+
+    if (emoji != null) {
+      return _buildEmojiOnlyChip(
+        reaction: reaction,
+        emoji: emoji,
+        colors: colors,
+        pressedColor: pressedColor,
+        canClick: canClick,
+      );
+    }
+
+    if (hasLabel) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxChipWidth),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.bgColorTagMask,
+            borderRadius: BorderRadius.circular(_chipCornerRadius),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _chipHorizontalPadding,
+              vertical: _chipVerticalPadding,
+            ),
+            child: Text(
+              label,
+              style: effectiveTextStyle,
+              textAlign: TextAlign.start,
+              textDirection: textDirection,
+            ),
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildEmojiWithLabelChip({
+    required BuildContext context,
+    required MessageReaction reaction,
+    required EmojiPickerModelItem emoji,
+    required String label,
+    required SemanticColorScheme colors,
+    required TextStyle textStyle,
+    required TextDirection textDirection,
+    required bool isRtl,
+    required double maxChipWidth,
+    required Color pressedColor,
+    required bool canClick,
+  }) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final leadingMark = isRtl ? _rlm : _lrm;
+    final span = TextSpan(
+      style: textStyle,
+      children: [
+        const WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: SizedBox(
+            width: _headerInsetWidth,
+            height: _chipEmojiSize,
+          ),
+        ),
+        TextSpan(text: '$leadingMark$_wordJoiner$label'),
+      ],
+    );
+
+    final maxTextWidth = math.max(0.0, maxChipWidth - _chipHorizontalPadding * 2);
+    final textPainter = TextPainter(
+      text: span,
+      textDirection: textDirection,
+      textScaler: textScaler,
+      textAlign: TextAlign.start,
+    )..setPlaceholderDimensions(const [
+        PlaceholderDimensions(
+          size: Size(_headerInsetWidth, _chipEmojiSize),
+          alignment: PlaceholderAlignment.middle,
+        ),
+      ]);
+    textPainter.layout(maxWidth: maxTextWidth);
+
+    final lines = textPainter.computeLineMetrics();
+    final lineCount = math.max(lines.length, 1);
+    final isMultiLine = lineCount > 1;
+    final firstLineHeight = lines.isNotEmpty
+        ? math.max(lines.first.height, _chipEmojiSize)
+        : math.max(textPainter.height, _chipEmojiSize);
+
+    double maxLineWidth = textPainter.width;
+    if (lines.isNotEmpty) {
+      maxLineWidth = 0;
+      for (final line in lines) {
+        if (line.width > maxLineWidth) {
+          maxLineWidth = line.width;
+        }
+      }
+    }
+    final measuredTextHeight = math.max(textPainter.height, _chipEmojiSize);
+    textPainter.dispose();
+
+    final contentWidth =
+        math.min(maxTextWidth, maxLineWidth.ceilToDouble() + 1.0);
+    final chipWidth =
+        math.min(maxChipWidth, contentWidth + _chipHorizontalPadding * 2);
+    final chipHeight = measuredTextHeight + _chipVerticalPadding * 2;
+
+    final firstLineCenterY = _chipVerticalPadding + firstLineHeight / 2;
+    final emojiTop = math.max(0.0, firstLineCenterY - _chipEmojiSize / 2);
+    final dividerTop =
+        math.max(0.0, firstLineCenterY - _chipDividerHeight / 2);
+    final emojiClickableHeight = isMultiLine
+        ? math.min(chipHeight, _chipVerticalPadding + firstLineHeight)
+        : chipHeight;
+
+    final emojiBorderRadius = BorderRadiusDirectional.only(
+      topStart: const Radius.circular(_chipCornerRadius),
+      bottomStart: Radius.circular(isMultiLine ? 0 : _chipCornerRadius),
+    ).resolve(textDirection);
+
+    Widget emojiContent = Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: _chipHorizontalPadding,
+        end: _chipInnerSpacing,
+        top: emojiTop,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: _buildEmojiImage(emoji, colors),
+      ),
+    );
+
+    if (canClick) {
+      emojiContent = Semantics(
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: emojiBorderRadius,
+            splashColor: pressedColor,
+            highlightColor: pressedColor,
+            onTap: () => _handleEmojiTap(reaction),
+            child: emojiContent,
+          ),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(_chipCornerRadius),
+      child: Container(
+        width: chipWidth,
+        color: colors.bgColorTagMask,
+        child: Stack(
           children: [
-            _buildEmoji(context, reaction),
-            if (label != null) ...[
-              const SizedBox(width: _chipSpacing / 2),
-              Container(
-                width: _dividerWidth,
-                height: _dividerHeight,
-                decoration: BoxDecoration(
-                  color: baseColor.withValues(
-                    alpha: isSelf ? _selfChipDividerAlpha : _otherChipDividerAlpha,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _chipHorizontalPadding,
+                vertical: _chipVerticalPadding,
+              ),
+              child: Text.rich(
+                span,
+                textAlign: TextAlign.start,
+                textDirection: textDirection,
+              ),
+            ),
+            PositionedDirectional(
+              start: _emojiBoxWidth,
+              top: dividerTop,
+              child: IgnorePointer(
+                child: Container(
+                  width: _chipDividerWidth,
+                  height: _chipDividerHeight,
+                  decoration: BoxDecoration(
+                    color: colors.strokeColorModule,
+                    borderRadius: BorderRadius.circular(_chipDividerWidth / 2),
                   ),
-                  borderRadius: BorderRadius.circular(_dividerWidth),
                 ),
               ),
-              const SizedBox(width: _chipSpacing / 2),
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _labelMaxWidth),
-                  child: Text(
-                    label,
-                    style: FontScheme.caption3Regular.copyWith(color: labelColor),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
+            ),
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: isMultiLine ? null : 0,
+              height: isMultiLine ? emojiClickableHeight : null,
+              width: _emojiBoxWidth,
+              child: emojiContent,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildEmoji(BuildContext context, MessageReaction reaction) {
-    final colors = BaseThemeProvider.colorsOf(context);
-    final emoji = RecentEmojiManager.getEmojiByReactionID(context, reaction.reactionID);
-    final fallback = Icon(
-      Icons.sentiment_satisfied_alt,
-      size: _emojiSize,
-      color: colors.textColorSecondary,
+  Widget _buildEmojiOnlyChip({
+    required MessageReaction reaction,
+    required EmojiPickerModelItem emoji,
+    required SemanticColorScheme colors,
+    required Color pressedColor,
+    required bool canClick,
+  }) {
+    final borderRadius = BorderRadius.circular(_chipCornerRadius);
+    Widget content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: _chipHorizontalPadding,
+        vertical: _chipVerticalPadding,
+      ),
+      child: _buildEmojiImage(emoji, colors),
     );
 
-    if (emoji == null) return fallback;
-    return Image.asset(
-      emoji.path,
-      package: 'tencent_chat_uikit',
-      width: _emojiSize,
-      height: _emojiSize,
-      errorBuilder: (context, error, stackTrace) => fallback,
+    if (canClick) {
+      content = Semantics(
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: borderRadius,
+            splashColor: pressedColor,
+            highlightColor: pressedColor,
+            onTap: () => _handleEmojiTap(reaction),
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: colors.bgColorTagMask),
+        child: content,
+      ),
     );
   }
 
-  /// Who reacted, as shown next to the emoji.
-  ///
-  /// Only the first user of [MessageReaction.partialUserList] is named; the
-  /// rest are folded into a count. Falls back to the bare count when the
-  /// profile hasn't been resolved yet, and to nothing at all when the reaction
-  /// has no users (which shouldn't happen, but would otherwise render a lone
-  /// divider).
-  String? _buildLabel(BuildContext context, MessageReaction reaction) {
-    final totalCount = reaction.totalUserCount;
-    if (totalCount <= 0) return null;
-
-    final firstUser = reaction.partialUserList.firstOrNull;
-    final name = firstUser?.nickname?.trim().isNotEmpty == true
-        ? firstUser!.nickname!.trim()
-        : firstUser?.userID.trim();
-    if (name == null || name.isEmpty) return '$totalCount';
-    if (totalCount == 1) return name;
-
-    return ChatLocalizations.of(context).reactionUserSummary(
-      name,
-      totalCount,
-      math.max(totalCount - 1, 1),
+  Widget _buildEmojiImage(
+    EmojiPickerModelItem emoji,
+    SemanticColorScheme colors,
+  ) {
+    return Image.asset(
+      emoji.path,
+      package: 'tencent_chat_uikit',
+      width: _chipEmojiSize,
+      height: _chipEmojiSize,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => Icon(
+        Icons.sentiment_satisfied_alt,
+        size: _chipEmojiSize,
+        color: colors.textColorSecondary,
+      ),
     );
   }
 }

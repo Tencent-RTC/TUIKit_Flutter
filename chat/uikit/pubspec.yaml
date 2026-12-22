@@ -1,5 +1,5 @@
 name: tencent_chat_uikit
-description: "tencent_chat_uikit is a chat-specific UI library built on top of tuikit_atomic_x."
+description: "tencent_chat_uikit is a chat-specific UI library built on top of atomic_x_core."
 version: 1.0.0
 homepage: https://trtc.io
 
@@ -30,10 +30,14 @@ dependencies:
   url_launcher: ^6.3.1
   shared_preferences: ^2.5.0
   http: ^1.2.0
-  tencent_cloud_chat_sdk: any
+  tencent_cloud_chat_sdk: ^9.1.7834+1
 
+  # Shared TUIEventBus for the CallKit bridge.
   tuikit_atomic_x:
     path: ../../atomic-x
+
+  # Use the latest published atomic_x_core from pub.dev.
+  atomic_x_core: ^5.4.2+1
 
 dev_dependencies:
   flutter_test:
@@ -56,6 +60,7 @@ flutter:
         pluginClass: TencentChatUikitPlugin
 
   assets:
+    - chat_assets/base_component/
     - chat_assets/emoji/
     - chat_assets/icon/
     - chat_assets/icon/aiassistant/

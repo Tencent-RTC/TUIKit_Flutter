@@ -1,6 +1,6 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 /// What the message list knows about the custom message being rendered, handed
 /// to a [CustomMessageBuilder].
@@ -58,7 +58,7 @@ class CustomMessageRenderInfo {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
         color: isSelf ? colorsTheme.bgColorBubbleOwn : colorsTheme.bgColorBubbleReciprocal,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
       ),
       child: child,
     );

@@ -178,10 +178,10 @@ class ChatLocalizationsAr extends ChatLocalizations {
   String get themeLight => 'فاتح';
 
   @override
-  String get themeDark => 'مظلم';
+  String get themeDark => 'داكن';
 
   @override
-  String get followSystem => 'اتبع النظام';
+  String get followSystem => 'اتباع النظام';
 
   @override
   String get color => 'لون';
@@ -203,6 +203,24 @@ class ChatLocalizationsAr extends ChatLocalizations {
 
   @override
   String get colorHex => 'القيمة اللونية';
+
+  @override
+  String get themeColorRed => 'أحمر';
+
+  @override
+  String get themeColorOrange => 'برتقالي';
+
+  @override
+  String get themeColorYellow => 'أصفر';
+
+  @override
+  String get themeColorGreen => 'أخضر';
+
+  @override
+  String get themeColorBlue => 'أزرق';
+
+  @override
+  String get themeColorPurple => 'بنفسجي';
 
   @override
   String get reset => 'إعادة تعيين';
@@ -431,7 +449,7 @@ class ChatLocalizationsAr extends ChatLocalizations {
   String get startConversation => 'بدء دردشة';
 
   @override
-  String get createGroupChat => 'إنشاء مجموعة';
+  String get createGroupChat => 'إنشاء دردشة جماعية';
 
   @override
   String get addFriend => 'أضف أصدقاء';
@@ -487,19 +505,19 @@ class ChatLocalizationsAr extends ChatLocalizations {
 
   @override
   String get groupWorkDesc =>
-      'مجموعة عمل الأصدقاء (Work): تشبه محادثات WeChat العادية، بعد الإنشاء، يمكن للأصدقاء الموجودين في المجموعة دعوة أصدقائهم للانضمام دون الحاجة إلى موافقة المضافين أو الموافقة من قبل مالك المجموعة.';
+      'تشبه محادثات WeChat العادية، بعد الإنشاء، يمكن للأصدقاء الموجودين في المجموعة دعوة أصدقائهم للانضمام دون الحاجة إلى موافقة المضافين أو الموافقة من قبل مالك المجموعة.';
 
   @override
   String get groupPublicDesc =>
-      'مجموعة تواصل الغرباء (Public): تشبه مجموعات QQ، بعد الإنشاء، يمكن لمالك المجموعة تعيين مشرفين للمجموعة، عندما يبحث المستخدمون عن معرف المجموعة ويطلبون الانضمام، يجب عليهم الحصول على موافقة من مالك المجموعة أو المشرفين قبل الانضمام إلى المجموعة.';
+      'تشبه مجموعات QQ، بعد الإنشاء، يمكن لمالك المجموعة تعيين مشرفين للمجموعة، عندما يبحث المستخدمون عن معرف المجموعة ويطلبون الانضمام، يجب عليهم الحصول على موافقة من مالك المجموعة أو المشرفين قبل الانضمام إلى المجموعة.';
 
   @override
   String get groupMeetingDesc =>
-      'مجموعة اجتماعات مؤقتة (Meeting): بعد الإنشاء، يمكن للمستخدمين الانضمام والخروج من المجموعة بحرية، ويمكنهم عرض الرسائل قبل الانضمام إلى المجموعة. تستخدم هذه المجموعات في سيناريوهات الاجتماعات الصوتية والمرئية والتعليم عبر الإنترنت وغيرها من السيناريوهات التي تتطلب منتجات الصوت والفيديو الفورية.';
+      'بعد الإنشاء، يمكن للمستخدمين الانضمام والخروج من المجموعة بحرية، ويمكنهم عرض الرسائل قبل الانضمام إلى المجموعة. تستخدم هذه المجموعات في سيناريوهات الاجتماعات الصوتية والمرئية والتعليم عبر الإنترنت وغيرها من السيناريوهات التي تتطلب منتجات الصوت والفيديو الفورية.';
 
   @override
   String get groupCommunityDesc =>
-      ' المجتمع (Community): بعد الإنشاء يمكن الدخول والخروج بحرية، يدعم حتى 100000 شخص، يدعم تخزين الرسائل السابقة، بعد البحث عن معرف المجموعة وإرسال طلب الانضمام، يمكن الانضمام إلى المجموعة دون حاجة لموافقة المشرف.';
+      'بعد الإنشاء يمكن الدخول والخروج بحرية، يدعم حتى 100000 شخص، يدعم تخزين الرسائل السابقة، بعد البحث عن معرف المجموعة وإرسال طلب الانضمام، يمكن الانضمام إلى المجموعة دون حاجة لموافقة المشرف.';
 
   @override
   String get groupDetail => 'تفاصيل المحادثة الجماعية';
@@ -1074,6 +1092,9 @@ class ChatLocalizationsAr extends ChatLocalizations {
   String get sendMessageFail => 'فشل الإرسال';
 
   @override
+  String get fileSizeCheckLimited => 'حجم الملف يتجاوز الحد المسموح به';
+
+  @override
   String get resendTips => 'هل تريد إعادة الإرسال؟';
 
   @override
@@ -1213,9 +1234,6 @@ class ChatLocalizationsAr extends ChatLocalizations {
   String get selectMentionMember => 'اختر الأعضاء';
 
   @override
-  String get tapToRemove => 'اضغط للإزالة';
-
-  @override
   String get messageTypeSecurityStrike => 'يتضمن محتوى حساس';
 
   @override
@@ -1271,7 +1289,15 @@ class ChatLocalizationsAr extends ChatLocalizations {
   String get backToQuotePosition => 'العودة إلى موضع الاقتباس';
 
   @override
-  String get quotedMessageRevoked => 'تم استدعاء المحتوى المقتبس';
+  String get quotedMessageRevoked => 'تم سحب الرسالة الأصلية';
+
+  @override
+  String get quotedMessageDeleted => 'تم حذف الرسالة الأصلية';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender:';
+  }
 
   @override
   String get quotedMessageNotFound => 'المحتوى المقتبس غير متوفر';
@@ -1279,11 +1305,6 @@ class ChatLocalizationsAr extends ChatLocalizations {
   @override
   String get quotedOriginalMessageUnreachable =>
       'تعذر تحديد موقع الرسالة الأصلية';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name و$othersCount آخرين';
-  }
 
   @override
   String get messageTypeMerged => '[سجلات الدردشة]';
@@ -1308,6 +1329,15 @@ class ChatLocalizationsAr extends ChatLocalizations {
 
   @override
   String get album => 'ألبوم';
+
+  @override
+  String get saveToAlbum => 'حفظ في ألبوم الصور';
+
+  @override
+  String get savedToAlbum => 'تم الحفظ في ألبوم الصور';
+
+  @override
+  String get saveMediaFailed => 'فشل الحفظ';
 
   @override
   String get cancel => 'إلغاء';
@@ -1440,6 +1470,39 @@ class ChatLocalizationsAr extends ChatLocalizations {
       'تشغيل الصوت غير متاح، وسيتم عرض الردود كنص';
 
   @override
+  String get on => 'يفتح';
+
+  @override
+  String get off => 'يغلق';
+
+  @override
+  String get permissionNeeded => 'الأذونات المطلوبة';
+
+  @override
+  String get permissionDeniedContent =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل الأذونات المطلوبة.';
+
+  @override
+  String get permissionDeniedCamera =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل أذونات الكاميرا.';
+
+  @override
+  String get permissionDeniedMicrophone =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل أذونات الميكروفون.';
+
+  @override
+  String get permissionDeniedPhotos =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل أذونات الصور.';
+
+  @override
+  String get permissionDeniedStorage =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل أذونات التخزين.';
+
+  @override
+  String get permissionDeniedNotification =>
+      'يرجى الذهاب إلى الإعدادات وتفعيل أذونات الإشعارات.';
+
+  @override
   String aiCallTrySaying(String hint) {
     return 'جرّب أن تقول: \"$hint\"';
   }
@@ -1463,4 +1526,49 @@ class ChatLocalizationsAr extends ChatLocalizations {
 
   @override
   String get aiCallLabelHangup => 'إنهاء';
+
+  @override
+  String get messageInputTranscribeGlyph => 'نص';
+
+  @override
+  String get deleteConversationDesc =>
+      'سيتم حذف هذه الدردشة وسجل الرسائل بالكامل';
+
+  @override
+  String get quitGroupDesc => 'لن تتلقى رسائل هذه المجموعة بعد مغادرتها';
+
+  @override
+  String get clearAction => 'مسح';
+
+  @override
+  String get readReceiptTitle => 'إيصالات القراءة';
+
+  @override
+  String get selectGroupType => 'اختر نوع المجموعة';
+
+  @override
+  String get groupTypeDocPrefix => 'راجع ';
+
+  @override
+  String get groupTypeDocLink => 'وثائق المنتج';
+
+  @override
+  String get groupCallInProgress => 'توجد مكالمة جارية بالفعل في هذه المجموعة';
+
+  @override
+  String get messageReactionFailed => 'تعذّر إضافة التفاعل';
+
+  @override
+  String get messageReactionCountLimit =>
+      'بلغت التفاعلات على هذه الرسالة الحد الأقصى';
+
+  @override
+  String get messageReactionUserCountLimit =>
+      'بلغ عدد المستخدمين لهذا التفاعل الحد الأقصى';
+
+  @override
+  String get conversationMute => 'كتم الإشعارات';
+
+  @override
+  String get conversationUnmute => 'إلغاء كتم الإشعارات';
 }

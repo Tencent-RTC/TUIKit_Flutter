@@ -206,6 +206,24 @@ class ChatLocalizationsEn extends ChatLocalizations {
   String get colorHex => 'Hex';
 
   @override
+  String get themeColorRed => 'Red';
+
+  @override
+  String get themeColorOrange => 'Orange';
+
+  @override
+  String get themeColorYellow => 'Yellow';
+
+  @override
+  String get themeColorGreen => 'Green';
+
+  @override
+  String get themeColorBlue => 'Blue';
+
+  @override
+  String get themeColorPurple => 'Purple';
+
+  @override
   String get reset => 'Reset';
 
   @override
@@ -432,7 +450,7 @@ class ChatLocalizationsEn extends ChatLocalizations {
   String get startConversation => 'Start Chat';
 
   @override
-  String get createGroupChat => 'Create Group';
+  String get createGroupChat => 'Create Group Chat';
 
   @override
   String get addFriend => 'Add friends';
@@ -488,19 +506,19 @@ class ChatLocalizationsEn extends ChatLocalizations {
 
   @override
   String get groupWorkDesc =>
-      'Friends work group (Work): Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.';
+      'Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.';
 
   @override
   String get groupPublicDesc =>
-      'Stranger social group (Public): Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.';
+      'Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.';
 
   @override
   String get groupMeetingDesc =>
-      'Temporary meeting group (Meeting): After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.';
+      'After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.';
 
   @override
   String get groupCommunityDesc =>
-      'Community(Community)：After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.';
+      'After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.';
 
   @override
   String get groupDetail => 'Group Chat Details';
@@ -1076,6 +1094,9 @@ class ChatLocalizationsEn extends ChatLocalizations {
   String get sendMessageFail => 'Send Failed';
 
   @override
+  String get fileSizeCheckLimited => 'File size exceeds the limit.';
+
+  @override
   String get resendTips => 'Are you sure you want to resend?';
 
   @override
@@ -1217,9 +1238,6 @@ class ChatLocalizationsEn extends ChatLocalizations {
   String get selectMentionMember => 'Select Members';
 
   @override
-  String get tapToRemove => 'Tap to remove';
-
-  @override
   String get messageTypeSecurityStrike => 'Sensitive content involved';
 
   @override
@@ -1275,7 +1293,15 @@ class ChatLocalizationsEn extends ChatLocalizations {
   String get backToQuotePosition => 'Back to quote';
 
   @override
-  String get quotedMessageRevoked => 'Quoted content recalled';
+  String get quotedMessageRevoked => 'Original message recalled';
+
+  @override
+  String get quotedMessageDeleted => 'Original message deleted';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender:';
+  }
 
   @override
   String get quotedMessageNotFound => 'Quoted content unavailable';
@@ -1283,11 +1309,6 @@ class ChatLocalizationsEn extends ChatLocalizations {
   @override
   String get quotedOriginalMessageUnreachable =>
       'Unable to locate the original message';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name and $othersCount others';
-  }
 
   @override
   String get messageTypeMerged => '[Chat Records]';
@@ -1312,6 +1333,15 @@ class ChatLocalizationsEn extends ChatLocalizations {
 
   @override
   String get album => 'Album';
+
+  @override
+  String get saveToAlbum => 'Save to Photos';
+
+  @override
+  String get savedToAlbum => 'Saved to Photos';
+
+  @override
+  String get saveMediaFailed => 'Save failed';
 
   @override
   String get cancel => 'Cancel';
@@ -1446,6 +1476,39 @@ class ChatLocalizationsEn extends ChatLocalizations {
       'Audio playback is unavailable, replies will be shown as text';
 
   @override
+  String get on => 'ON';
+
+  @override
+  String get off => 'OFF';
+
+  @override
+  String get permissionNeeded => 'Required permissions';
+
+  @override
+  String get permissionDeniedContent =>
+      'Please go to Settings and enable the required permission.';
+
+  @override
+  String get permissionDeniedCamera =>
+      'Please go to Settings and enable the Camera permission.';
+
+  @override
+  String get permissionDeniedMicrophone =>
+      'Please go to Settings and enable the Microphone permission.';
+
+  @override
+  String get permissionDeniedPhotos =>
+      'Please go to Settings and enable the Photos permission.';
+
+  @override
+  String get permissionDeniedStorage =>
+      'Please go to Settings and enable the Storage permission.';
+
+  @override
+  String get permissionDeniedNotification =>
+      'Please go to Settings and enable the Notification permission.';
+
+  @override
   String aiCallTrySaying(String hint) {
     return 'Try saying: \"$hint\"';
   }
@@ -1469,4 +1532,51 @@ class ChatLocalizationsEn extends ChatLocalizations {
 
   @override
   String get aiCallLabelHangup => 'Hang up';
+
+  @override
+  String get messageInputTranscribeGlyph => 'Aa';
+
+  @override
+  String get deleteConversationDesc =>
+      'This chat and its history will be deleted.';
+
+  @override
+  String get quitGroupDesc =>
+      'You will no longer receive messages from this group after leaving.';
+
+  @override
+  String get clearAction => 'Clear';
+
+  @override
+  String get readReceiptTitle => 'Read Receipts';
+
+  @override
+  String get selectGroupType => 'Select Group Type';
+
+  @override
+  String get groupTypeDocPrefix => 'See ';
+
+  @override
+  String get groupTypeDocLink => 'product documentation';
+
+  @override
+  String get groupCallInProgress =>
+      'There is already an ongoing call in this group';
+
+  @override
+  String get messageReactionFailed => 'Failed to add reaction';
+
+  @override
+  String get messageReactionCountLimit =>
+      'This message has reached the reaction limit';
+
+  @override
+  String get messageReactionUserCountLimit =>
+      'This reaction has reached the user limit';
+
+  @override
+  String get conversationMute => 'Mute';
+
+  @override
+  String get conversationUnmute => 'Unmute';
 }

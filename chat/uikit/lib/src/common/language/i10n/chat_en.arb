@@ -99,6 +99,12 @@
   "colorSaturation": "Saturation",
   "colorBrightness": "Brightness",
   "colorHex": "Hex",
+  "themeColorRed": "Red",
+  "themeColorOrange": "Orange",
+  "themeColorYellow": "Yellow",
+  "themeColorGreen": "Green",
+  "themeColorBlue": "Blue",
+  "themeColorPurple": "Purple",
   "reset": "Reset",
   "language": "Language",
   "languageZh": "简体中文",
@@ -190,7 +196,7 @@
   "pin": "Pin chat",
   "unpin": "Unpin chat",
   "startConversation": "Start Chat",
-  "createGroupChat": "Create Group",
+  "createGroupChat": "Create Group Chat",
   "addFriend": "Add friends",
   "addGroup": "Add Group",
   "addContact": "Add Contact",
@@ -208,10 +214,10 @@
   "groupPublicType": "Stranger Social group(Public）",
   "groupMeetingType": "Temporary Meeting group(Meeting）",
   "groupCommunityType": "Community(Community)",
-  "groupWorkDesc": "Friends work group (Work): Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.",
-  "groupPublicDesc": "Stranger social group (Public): Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.",
-  "groupMeetingDesc": "Temporary meeting group (Meeting): After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.",
-  "groupCommunityDesc": "Community(Community)：After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.",
+  "groupWorkDesc": "Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.",
+  "groupPublicDesc": "Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.",
+  "groupMeetingDesc": "After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.",
+  "groupCommunityDesc": "After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.",
   "groupDetail": "Group Chat Details",
   "transferGroupOwner": "Transfer Group Owner",
   "publicGroup": "Public Group",
@@ -400,6 +406,7 @@
   "messageNum": "messages",
   "draft": "[Draft]",
   "sendMessageFail": "Send Failed",
+  "fileSizeCheckLimited": "File size exceeds the limit.",
   "resendTips": "Are you sure you want to resend?",
   "stopCallTip": "Duration",
   "startCall": "Start Call",
@@ -473,7 +480,6 @@
   "conversationListAtMe": "[@Me]",
   "messageInputAllMembers": "All",
   "selectMentionMember": "Select Members",
-  "tapToRemove": "Tap to remove",
   "messageTypeSecurityStrike": "Sensitive content involved",
   "convertToText": "Convert to Text",
   "convertToTextFailed": "Unable to convert",
@@ -505,24 +511,18 @@
     }
   },
   "backToQuotePosition": "Back to quote",
-  "quotedMessageRevoked": "Quoted content recalled",
-  "quotedMessageNotFound": "Quoted content unavailable",
-  "quotedOriginalMessageUnreachable": "Unable to locate the original message",
-  "reactionUserSummary": "{name} and {othersCount} others",
-  "@reactionUserSummary": {
-    "description": "Label on a reaction chip when several users reacted with the same emoji. Locales phrase this either around the total ('{name} 等 {totalCount} 人') or around the remainder ('{name} and {othersCount} others'), so both counts are supplied and each translation uses whichever one it needs.",
+  "quotedMessageRevoked": "Original message recalled",
+  "quotedMessageDeleted": "Original message deleted",
+  "quotedMessageSender": "{sender}:",
+  "@quotedMessageSender": {
     "placeholders": {
-      "name": {
+      "sender": {
         "type": "String"
-      },
-      "totalCount": {
-        "type": "int"
-      },
-      "othersCount": {
-        "type": "int"
       }
     }
   },
+  "quotedMessageNotFound": "Quoted content unavailable",
+  "quotedOriginalMessageUnreachable": "Unable to locate the original message",
   "messageTypeMerged": "[Chat Records]",
   "messageTypeUnknown": "[Message]",
   "releaseToConvert": "Release to convert",
@@ -531,6 +531,9 @@
   "addMembers": "Add Members",
   "removeMembers": "Remove Member",
   "album": "Album",
+  "saveToAlbum": "Save to Photos",
+  "savedToAlbum": "Saved to Photos",
+  "saveMediaFailed": "Save failed",
   "cancel": "Cancel",
   "confirm": "Confirm",
   "takeAPhoto": "Take Photo",
@@ -578,6 +581,15 @@
   "aiCallReplyTimeout": "The assistant did not respond, please try again",
   "aiCallAudioUnavailable": "Microphone is unavailable",
   "aiCallPlaybackUnavailable": "Audio playback is unavailable, replies will be shown as text",
+  "on": "ON",
+  "off": "OFF",
+  "permissionNeeded": "Required permissions",
+  "permissionDeniedContent": "Please go to Settings and enable the required permission.",
+  "permissionDeniedCamera": "Please go to Settings and enable the Camera permission.",
+  "permissionDeniedMicrophone": "Please go to Settings and enable the Microphone permission.",
+  "permissionDeniedPhotos": "Please go to Settings and enable the Photos permission.",
+  "permissionDeniedStorage": "Please go to Settings and enable the Storage permission.",
+  "permissionDeniedNotification": "Please go to Settings and enable the Notification permission.",
   "aiCallTrySaying": "Try saying: \"{hint}\"",
   "@aiCallTrySaying": {
     "placeholders": {
@@ -598,5 +610,19 @@
   "aiCallLabelMute": "Mute",
   "aiCallLabelUnmute": "Unmute",
   "aiCallLabelSubtitle": "Subtitles",
-  "aiCallLabelHangup": "Hang up"
+  "aiCallLabelHangup": "Hang up",
+  "messageInputTranscribeGlyph": "Aa",
+  "deleteConversationDesc": "This chat and its history will be deleted.",
+  "quitGroupDesc": "You will no longer receive messages from this group after leaving.",
+  "clearAction": "Clear",
+  "readReceiptTitle": "Read Receipts",
+  "selectGroupType": "Select Group Type",
+  "groupTypeDocPrefix": "See ",
+  "groupTypeDocLink": "product documentation",
+  "groupCallInProgress": "There is already an ongoing call in this group",
+  "messageReactionFailed": "Failed to add reaction",
+  "messageReactionCountLimit": "This message has reached the reaction limit",
+  "messageReactionUserCountLimit": "This reaction has reached the user limit",
+  "conversationMute": "Mute",
+  "conversationUnmute": "Unmute"
 }

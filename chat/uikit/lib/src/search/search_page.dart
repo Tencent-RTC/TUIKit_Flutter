@@ -1,11 +1,9 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 import 'search_bar.dart';
 import 'search_result_widget.dart';
-import '../common/language/gen/chat_localizations.dart';
 
 class SearchPage extends StatefulWidget {
   final OnContactSelect? onContactSelect;
@@ -30,7 +28,6 @@ class _SearchPageState extends State<SearchPage> {
   final FocusNode _focusNode = FocusNode();
   late SearchStore _searchStore;
   late SemanticColorScheme _colorScheme;
-  late ChatLocalizations _chatLocale;
   String _keyword = '';
   bool _isSearching = false;
 
@@ -44,7 +41,6 @@ class _SearchPageState extends State<SearchPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _colorScheme = BaseThemeProvider.colorsOf(context);
-    _chatLocale = ChatLocalizations.of(context);
   }
 
   @override
@@ -94,76 +90,18 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _colorScheme.bgColorOperate,
-      appBar: AppBar(
-        backgroundColor: _colorScheme.bgColorOperate,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _colorScheme.bgColorInput,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    SvgPicture.asset(
-                      'chat_assets/icon/search.svg',
-                      width: 14,
-                      height: 14,
-                      colorFilter: ColorFilter.mode(_colorScheme.textColorSecondary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        autofocus: true,
-                        onChanged: _onSearch,
-                        textAlignVertical: TextAlignVertical.center,
-                        style: FontScheme.caption2Regular.copyWith(
-                          color: _colorScheme.textColorPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: _chatLocale.search,
-                          hintStyle: FontScheme.caption2Regular.copyWith(
-                            color: _colorScheme.textColorSecondary,
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 14),
-              child: GestureDetector(
-                onTap: () {
-                  _controller.clear();
-                  _onSearch('');
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  _chatLocale.cancel,
-                  style: TextStyle(
-                    color: _colorScheme.textColorSecondary,
-                    fontSize: 17,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: _colorScheme.bgColorDefault,
+      appBar: buildSearchPageAppBar(
+        context: context,
+        controller: _controller,
+        focusNode: _focusNode,
+        autofocus: true,
+        onChanged: _onSearch,
+        onCancel: () {
+          _controller.clear();
+          _onSearch('');
+          Navigator.of(context).pop();
+        },
       ),
       body: _buildBody(),
     );

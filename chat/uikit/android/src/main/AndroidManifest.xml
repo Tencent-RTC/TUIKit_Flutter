@@ -8,7 +8,41 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- album_picker: Android 12 or lower -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <!-- album_picker: Android 13 or higher -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- album_picker: Android 14 or higher -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
     <application>
+        <activity
+            android:name="com.tencent.cloud.tuikit.flutter.tuichatkit.albumpicker.AlbumPickerHostActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <provider
+            android:name="com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider"
+            android:authorities="${applicationId}.BaseComponent.ContextProvider"
+            android:exported="false"
+            android:initOrder="10000" />
+
+        <!-- FileProvider for opening files -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.BaseComponent.FileProvider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/base_component_file_paths" />
+        </provider>
+
         <activity
             android:name="com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.view.VideoRecorderBridgeActivity"
             android:exported="false"
@@ -18,7 +52,8 @@
         <activity
             android:name="com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.view.VideoRecorderActivity"
             android:exported="true"
-            android:theme="@style/BaseComponent.Theme.FullScreen" />
+            android:theme="@style/BaseComponent.Theme.FullScreen"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="com.tencent.cloud.tuikit.flutter.tuichatkit.filepicker.impl.FilePickerBridgeActivity"

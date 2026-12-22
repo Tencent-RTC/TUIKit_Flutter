@@ -1,14 +1,129 @@
+import 'dart:async';
+
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
 import 'package:tencent_chat_uikit/src/third_party/extended_text/extended_text.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../utils/message_utils.dart';
 
-/// A quote message preview block shown under a message bubble.
-/// Displays the quoted message's sender name + content summary/thumbnail.
-/// Tapping triggers navigation to the quoted message.
+OverlayEntry? _quotedUnreachableToastEntry;
+Timer? _quotedUnreachableToastTimer;
+
+void _hideQuotedOriginalUnreachableToast() {
+  _quotedUnreachableToastTimer?.cancel();
+  _quotedUnreachableToastTimer = null;
+
+  final entry = _quotedUnreachableToastEntry;
+  if (entry != null) {
+    try {
+      entry.remove();
+    } catch (_) {}
+    _quotedUnreachableToastEntry = null;
+  }
+}
+
+void showQuotedOriginalUnreachableToast(
+  BuildContext context, {
+  Duration duration = const Duration(seconds: 2),
+  bool useRootOverlay = false,
+}) {
+  Toast.hide();
+  _hideQuotedOriginalUnreachableToast();
+
+  final message = ChatLocalizations.of(context).quotedOriginalMessageUnreachable;
+  final entry = OverlayEntry(
+    builder: (overlayContext) => _QuotedOriginalUnreachableToast(
+      message: message,
+      onDismiss: _hideQuotedOriginalUnreachableToast,
+    ),
+  );
+  _quotedUnreachableToastEntry = entry;
+
+  try {
+    final overlay = Overlay.of(context, rootOverlay: useRootOverlay);
+    overlay.insert(entry);
+    _quotedUnreachableToastTimer = Timer(duration, _hideQuotedOriginalUnreachableToast);
+  } catch (e) {
+    debugPrint('QuoteMessagePreview: Failed to show toast - $e');
+    _quotedUnreachableToastEntry = null;
+  }
+}
+
+class _QuotedOriginalUnreachableToast extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _QuotedOriginalUnreachableToast({
+    required this.message,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorsTheme = BaseThemeProvider.colorsOf(context);
+
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: true,
+        child: Container(
+          color: Colors.transparent,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: SpacingScheme.normalSpacing),
+          child: IgnorePointer(
+            ignoring: false,
+            child: GestureDetector(
+              onTap: onDismiss,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 40, maxWidth: 340),
+                padding: EdgeInsets.symmetric(
+                  horizontal: SpacingScheme.bubbleSpacing,
+                  vertical: SpacingScheme.smallSpacing,
+                ),
+                decoration: BoxDecoration(
+                  color: colorsTheme.toastColorDefault,
+                  borderRadius: BorderRadius.circular(RadiusScheme.alertRadius),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SvgPicture.asset(
+                      ToastTypeHelper.getIconName(ToastType.info),
+                      width: 18,
+                      height: 18,
+                      package: 'tencent_chat_uikit',
+                      colorFilter: const ColorFilter.mode(
+                        BaseColors.themeLight6,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                    SizedBox(width: SpacingScheme.iconTextSpacing),
+                    Flexible(
+                      child: Text(
+                        message,
+                        style: FontScheme.fontActionRegular.copyWith(
+                          color: colorsTheme.textColorButton,
+                          decoration: TextDecoration.none,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class QuoteMessagePreview extends StatelessWidget {
   final MessageQuoteInfo quoteInfo;
   final VoidCallback? onTap;
@@ -27,13 +142,13 @@ class QuoteMessagePreview extends StatelessWidget {
     final locale = ChatLocalizations.of(context);
 
     return GestureDetector(
-      onTap: () => _handleTap(context, locale),
+      onTap: () => _handleTap(context),
       child: Container(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: colors.bgColorBubbleReciprocal,
-          borderRadius: BorderRadius.circular(8),
+          color: colors.bgColorTagMask,
+          borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
         ),
         child: _buildContent(colors, locale),
       ),
@@ -41,43 +156,40 @@ class QuoteMessagePreview extends StatelessWidget {
   }
 
   Widget _buildContent(SemanticColorScheme colors, ChatLocalizations locale) {
-    // Display priority — derived from (status, payload) only; no extra
-    // "isNotFound" flag is needed because the engine repurposes
-    // `status = deleted` to mean "original unreachable" when cloud
-    // lookup also fails (see MessageListStoreImpl._fillQuoteInfoFromCloud).
+    // Display priority — aligned with Android MessageQuoteDisplayPolicy.resolve:
     //
     //   1. `status == revoked`
-    //        → "引用内容已撤回". `ChatUtil.getMessagePayload` returns
-    //          null for revoked messages by global convention, so this
-    //          must come BEFORE any payload-null check.
+    //        → sender name (if present) + `locale.quotedMessageRevoked` (italic).
+    //          `ChatUtil.getMessagePayload` returns null for revoked
+    //          messages by global convention, so this must come BEFORE
+    //          any payload-null check.
     //
-    //   2. `status == deleted` AND `payload != null`
-    //        → render the original payload preview (per product spec:
-    //          "if the deleted original message is still loadable, show
-    //          its content"). Tap-time navigation is still blocked and
-    //          shows "无法定位到原消息" (see `_handleTap`).
+    //   2. `status == deleted` AND `payload == null`
+    //        → sender name (if present) + `locale.quotedMessageNotFound` (italic).
+    //          This is the "unreachable" branch the engine routes to when
+    //          both local DB and cloud history can't find the quoted message.
     //
-    //   3. `status == deleted` AND `payload == null`
-    //        → "无法找到引用内容". This is the "unreachable" branch the
-    //          engine routes to when both local DB and cloud history
-    //          can't find the quoted message anymore.
-    //
-    //   4. `payload == null` AND status is neither revoked nor deleted
-    //        → partial loading placeholder. Engine is still
+    //   3. `payload == null` AND status is neither revoked nor deleted
+    //        → partial loading placeholder ('...', non-italic). Engine is still
     //          asynchronously filling quoteInfo.
+    //
+    //   4. `status == deleted` AND `payload != null`
+    //        → sender name (if present) + `locale.quotedMessageDeleted` (italic).
+    //          The quoted original message was deleted while its payload was
+    //          already resolved.
     //
     //   5. Otherwise → render full original content normally.
     if (quoteInfo.status == MessageStatus.revoked) {
-      return _buildStatusContent(colors, locale.quotedMessageRevoked);
+      return _buildStatusContent(colors, locale, locale.quotedMessageRevoked);
     }
-    if (quoteInfo.status == MessageStatus.deleted) {
-      if (quoteInfo.messagePayload == null) {
-        return _buildStatusContent(colors, locale.quotedMessageNotFound);
-      }
-      return _buildFullContent(colors, locale);
+    if (quoteInfo.status == MessageStatus.deleted && quoteInfo.messagePayload == null) {
+      return _buildStatusContent(colors, locale, locale.quotedMessageNotFound);
     }
     if (quoteInfo.messagePayload == null) {
-      return _buildPartialContent(colors);
+      return _buildPartialContent(colors, locale);
+    }
+    if (quoteInfo.status == MessageStatus.deleted) {
+      return _buildStatusContent(colors, locale, locale.quotedMessageDeleted);
     }
     return _buildFullContent(colors, locale);
   }
@@ -93,48 +205,52 @@ class QuoteMessagePreview extends StatelessWidget {
   ///     repurposed by the engine to mean "cloud lookup gave up" —
   ///     either way it can't be located in the list)
   ///   - any other state (including partial-loading) → defer to caller
-  void _handleTap(BuildContext context, ChatLocalizations locale) {
+  void _handleTap(BuildContext context) {
     final unreachable = quoteInfo.status == MessageStatus.revoked ||
         quoteInfo.status == MessageStatus.deleted;
     if (unreachable) {
-      Toast.info(context, locale.quotedOriginalMessageUnreachable);
+      showQuotedOriginalUnreachableToast(context);
       return;
     }
     onTap?.call();
   }
 
-  Widget _buildPartialContent(SemanticColorScheme colors) {
+  Widget _buildPartialContent(SemanticColorScheme colors, ChatLocalizations locale) {
+    return _buildStatusContent(colors, locale, '...', isStatusText: false);
+  }
+
+  Widget _buildStatusContent(
+    SemanticColorScheme colors,
+    ChatLocalizations locale,
+    String statusText, {
+    bool isStatusText = true,
+  }) {
     final senderName = _getSenderName();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (senderName.isNotEmpty)
+        if (senderName.isNotEmpty) ...[
           Text(
-            '$senderName:',
-            style: FontScheme.caption3Medium.copyWith(
+            locale.quotedMessageSender(senderName),
+            style: FontScheme.fontTip.copyWith(
               color: colors.textColorSecondary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-        const SizedBox(height: 2),
+          const SizedBox(height: 2),
+        ],
         Text(
-          '...',
-          style: FontScheme.caption3Regular.copyWith(
+          statusText,
+          style: FontScheme.fontTip.copyWith(
             color: colors.textColorSecondary,
+            fontStyle: isStatusText ? FontStyle.italic : FontStyle.normal,
           ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
-    );
-  }
-
-  Widget _buildStatusContent(SemanticColorScheme colors, String statusText) {
-    return Text(
-      statusText,
-      style: FontScheme.caption3Regular.copyWith(
-        color: colors.textColorSecondary,
-      ),
     );
   }
 
@@ -154,8 +270,8 @@ class QuoteMessagePreview extends StatelessWidget {
             children: [
               if (senderName.isNotEmpty)
                 Text(
-                  '$senderName:',
-                  style: FontScheme.caption3Medium.copyWith(
+                  locale.quotedMessageSender(senderName),
+                  style: FontScheme.fontTip.copyWith(
                     color: colors.textColorSecondary,
                   ),
                   maxLines: 1,
@@ -166,7 +282,7 @@ class QuoteMessagePreview extends StatelessWidget {
               // text label — the thumbnail itself IS the content
               // summary, and showing both is visual noise.
               if (thumbnail == null) ...[
-                const SizedBox(height: 2),
+                if (senderName.isNotEmpty) const SizedBox(height: 2),
                 _buildContentWidget(payload, colors, locale),
               ],
             ],
@@ -181,24 +297,17 @@ class QuoteMessagePreview extends StatelessWidget {
   }
 
   Widget _buildContentWidget(MessagePayload payload, SemanticColorScheme colors, ChatLocalizations locale) {
-    final textStyle = FontScheme.caption3Regular.copyWith(
+    final textStyle = FontScheme.fontTip.copyWith(
       color: colors.textColorSecondary,
     );
 
-    // Audio and file types use Icon prefix instead of emoji
     switch (payload) {
       case AudioMessagePayload p:
-        final duration = p.audioDuration;
-        final minutes = duration ~/ 60;
-        final seconds = duration % 60;
-        final timeText = '${minutes > 0 ? "$minutes:" : ""}${seconds.toString().padLeft(2, '0')}"';
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.volume_up, size: 14, color: colors.textColorSecondary),
-            const SizedBox(width: 2),
-            Text(timeText, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ],
+        return Text(
+          MessageUtil.quoteAudioText(p, locale),
+          style: textStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         );
       case FileMessagePayload p:
         return Row(
@@ -251,10 +360,7 @@ class QuoteMessagePreview extends StatelessWidget {
       case VideoMessagePayload _:
         return locale.messageTypeVideo;
       case AudioMessagePayload p:
-        final duration = p.audioDuration;
-        final minutes = duration ~/ 60;
-        final seconds = duration % 60;
-        return '${minutes > 0 ? "$minutes:" : ""}${seconds.toString().padLeft(2, '0')}"';
+        return MessageUtil.quoteAudioText(p, locale);
       case FileMessagePayload p:
         return p.fileName ?? locale.messageTypeFile;
       case FaceMessagePayload _:

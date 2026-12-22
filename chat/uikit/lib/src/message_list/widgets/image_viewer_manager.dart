@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_chat_uikit/src/image_viewer/image_element.dart';
+import 'package:tencent_chat_uikit/src/image_viewer/image_viewer.dart';
 
 class ImageViewerManager {
   bool _isShowingImageViewer = false;
@@ -35,7 +36,6 @@ class ImageViewerManager {
         _currentMessage = currentMessage,
         _presetMediaMessages = presetMediaMessages;
 
-  // Getters
   bool get isShowingImageViewer => _isShowingImageViewer;
 
   List<ImageElement> get initialImageElements => _initialImageElements;
@@ -43,6 +43,18 @@ class ImageViewerManager {
   int get initialImageIndex => _initialImageIndex;
 
   bool get isLoadingImageData => _isLoadingImageData;
+
+  Future<void> open(BuildContext context) async {
+    await showImageViewerIfAvailable();
+    if (initialImageElements.isNotEmpty && context.mounted) {
+      ImageViewer.view(
+        context,
+        imageElements: initialImageElements,
+        initialIndex: initialImageIndex,
+        onEventTriggered: handleImageViewerEvent,
+      );
+    }
+  }
 
   Future<void> showImageViewerIfAvailable() async {
     if (_isLoadingImageData) return;
@@ -59,11 +71,17 @@ class ImageViewerManager {
     );
     _imageViewerDataManager = dataManager;
 
-    final result = await dataManager.loadInitialData();
-    _initialImageElements = result.mediaElements;
-    _initialImageIndex = result.currentIndex;
-    _isLoadingImageData = false;
-    _isShowingImageViewer = true;
+    // 加载异常时也要复位，否则之后点击一直被拦截（表现为点击无反应）
+    try {
+      final result = await dataManager.loadInitialData();
+      _initialImageElements = result.mediaElements;
+      _initialImageIndex = result.currentIndex;
+      _isShowingImageViewer = true;
+    } catch (e) {
+      debugPrint('ImageViewerManager loadInitialData failed: $e');
+    } finally {
+      _isLoadingImageData = false;
+    }
   }
 
   void hideImageViewer() {
@@ -128,22 +146,18 @@ class ImageViewerManager {
       }
     }
 
-    await MessageActionStore.create(targetMessage).downloadMedia();
-
-    final updatedMessage = _messageListStore.state.messageList.value.firstWhere(
-      (message) => message.msgID == targetMessage.msgID,
-      orElse: () => targetMessage,
-    );
-
-    final newVideoPath = (updatedMessage.messagePayload as VideoMessagePayload?)?.videoPath;
-    if (newVideoPath != null && newVideoPath.isNotEmpty) {
-      final newFile = File(newVideoPath);
-      if (await newFile.exists()) {
+    // 必须保证 callback 被调用，否则查看器一直显示「下载中」
+    try {
+      await MessageActionStore.create(targetMessage).downloadMedia();
+      // downloadMedia 直接更新传入的 targetMessage 的 payload
+      final newVideoPath = (targetMessage.messagePayload as VideoMessagePayload?)?.videoPath;
+      if (newVideoPath != null && newVideoPath.isNotEmpty && await File(newVideoPath).exists()) {
         callback([newVideoPath]);
       } else {
         callback([]);
       }
-    } else {
+    } catch (e) {
+      debugPrint('ImageViewerManager download video failed: $e');
       callback([]);
     }
   }
@@ -282,7 +296,9 @@ class ImageViewerDataManager {
   }
 
   MessageInfo? findMessage({required String byImagePath}) {
-    return _mediaMessages.firstWhere((message) {
+    // 找不到时返回 null，不能抛 StateError，否则视频一直「下载中」
+    return _mediaMessages.cast<MessageInfo?>().firstWhere((message) {
+      if (message == null) return false;
       if (message.messageType == MessageType.image) {
         final originalImagePath = (message.messagePayload as ImageMessagePayload?)?.originalImagePath;
         final largeImagePath = (message.messagePayload as ImageMessagePayload?)?.largeImagePath;
@@ -293,7 +309,7 @@ class ImageViewerDataManager {
         return videoSnapshotPath == byImagePath;
       }
       return false;
-    });
+    }, orElse: () => null);
   }
 
   Future<List<ImageElement>> _buildElementsFromPreset() async {
@@ -415,10 +431,14 @@ class ImageViewerDataManager {
       imagePath = (updatedMessage.messagePayload as VideoMessagePayload?)?.videoSnapshotPath ?? (updatedMessage.messagePayload as ImageMessagePayload?)?.thumbImagePath ?? '';
     }
 
+    // 本地视频文件可能已不存在（如自己发的视频在卸载重装后），此时不传路径，走下载流程
+    final videoPath = videoPayload2?.videoPath;
+    final hasLocalVideo = videoPath != null && videoPath.isNotEmpty && await File(videoPath).exists();
+
     return ImageElement(
       type: 1,
       imagePath: imagePath,
-      videoPath: videoPayload2?.videoPath,
+      videoPath: hasLocalVideo ? videoPath : null,
     );
   }
 

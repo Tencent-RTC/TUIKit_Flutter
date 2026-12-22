@@ -1,3 +1,4 @@
 NSCameraUsageDescription = "Camera access is required.";
 NSMicrophoneUsageDescription = "Microphone access is required.";
 NSPhotoLibraryUsageDescription = "Photo library access is required.";
+NSPhotoLibraryAddUsageDescription = "Save photos and videos from chats to your photo library.";

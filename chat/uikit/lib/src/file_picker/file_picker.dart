@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' hide AlertDialog;
-import 'package:tuikit_atomic_x/device_info/device.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -95,8 +94,8 @@ class FilePicker {
 
     PermissionType permissionType;
     if (Platform.isAndroid) {
-      final sdkInt = await Device.sdkInt;
-      if (sdkInt! >= 33) {
+      final sdkInt = await Permission.androidSdkInt();
+      if (sdkInt != null && sdkInt >= 33) {
         permissionType = PermissionType.photos;
       } else {
         permissionType = PermissionType.storage;
@@ -145,20 +144,17 @@ class FilePicker {
 
   static void _showErrorDialog(BuildContext context, String message) {
     ChatLocalizations chatLocal = ChatLocalizations.of(context);
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(chatLocal.error),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(chatLocal.confirm),
-            ),
-          ],
-        );
-      },
+    AtomicAlertDialog.showWithConfig(
+      context,
+      config: AlertDialogConfig(
+        title: chatLocal.error,
+        content: message,
+        confirmConfig: ButtonConfig(
+          text: chatLocal.confirm,
+          type: TextColorPreset.blue,
+          isBold: true,
+        ),
+      ),
     );
   }
 }

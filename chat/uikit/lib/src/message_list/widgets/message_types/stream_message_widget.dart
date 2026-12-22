@@ -7,7 +7,7 @@ import 'package:tencent_chat_uikit/src/message_list/stream/typewriter_controller
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_status_mixin.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_types/text_message_widget.dart' show BackgroundBuilder;
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 /// A stream message bubble, revealed one grapheme at a time.
 ///
@@ -25,7 +25,6 @@ class StreamMessageWidget extends StatefulWidget {
   final BackgroundBuilder? backgroundBuilder;
   final bool isInMergedDetailView;
 
-  /// Overrides the default reveal pacing for this bubble.
   final TypewriterPacing? pacing;
 
   const StreamMessageWidget({
@@ -137,16 +136,16 @@ class _StreamMessageWidgetState extends State<StreamMessageWidget>
       constraints: BoxConstraints(
         maxWidth: widget.maxWidth,
       ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: MetricsScheme.chatBubblePaddingH,
+        vertical: MetricsScheme.chatBubblePaddingV,
+      ),
       child: _buildContentWithStatusAndTime(colors),
     );
 
     final bubble = widget.backgroundBuilder?.call(content) ??
         Container(
-          decoration: BoxDecoration(
-            color: _getBubbleColor(colors),
-            borderRadius: _getBubbleBorderRadius(),
-          ),
+          decoration: _getBubbleDecoration(colors),
           child: content,
         );
 
@@ -200,9 +199,11 @@ class _StreamMessageWidgetState extends State<StreamMessageWidget>
     return widget.isSelf ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal;
   }
 
-  BorderRadius _getBubbleBorderRadius() => MessageUtil.bubbleBorderRadius(
+  ShapeDecoration _getBubbleDecoration(SemanticColorScheme colors) => MessageUtil.bubbleDecoration(
+        color: _getBubbleColor(colors),
         alignment: widget.config.alignment,
         isSelf: widget.isSelf,
         radius: widget.config.textBubbleCornerRadius,
+        showTail: !widget.isInMergedDetailView,
       );
 }

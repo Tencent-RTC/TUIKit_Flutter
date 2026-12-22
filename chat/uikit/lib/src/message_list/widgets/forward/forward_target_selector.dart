@@ -1,10 +1,9 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide IconButton;
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_checkbox.dart';
 import '../../../common/language/gen/chat_localizations.dart';
 
-/// Forward target selection result
 class ForwardTargetSelectResult {
   final List<String> conversationIDs;
   final List<ConversationInfo> conversations;
@@ -15,7 +14,6 @@ class ForwardTargetSelectResult {
   });
 }
 
-/// Forward target selector page
 class ForwardTargetSelectorPage extends StatefulWidget {
   final bool allowMultiSelect;
   final int maxSelectCount;
@@ -31,7 +29,6 @@ class ForwardTargetSelectorPage extends StatefulWidget {
   @override
   State<ForwardTargetSelectorPage> createState() => _ForwardTargetSelectorPageState();
 
-  /// Show forward target selector
   static Future<ForwardTargetSelectResult?> show(
     BuildContext context, {
     bool allowMultiSelect = true,
@@ -121,31 +118,58 @@ class _ForwardTargetSelectorPageState extends State<ForwardTargetSelectorPage> {
     final locale = ChatLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: colors.bgColorOperate,
+      backgroundColor: colors.listColorDefault,
       appBar: AppBar(
-        backgroundColor: colors.bgColorOperate,
+        backgroundColor: colors.bgColorBottomBar,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: MetricsScheme.navBarH,
+        leadingWidth: 80,
         leading: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).pop(),
-          child: Center(
-            child: Icon(Icons.close, color: colors.textColorPrimary),
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(start: MetricsScheme.screenPaddingH),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                locale.cancel,
+                style: FontScheme.fontBody.copyWith(color: colors.textColorPrimary),
+              ),
+            ),
           ),
         ),
         title: Text(
           _getTitle(locale),
-          style: FontScheme.body4Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colors.textColorPrimary,
           ),
         ),
         centerTitle: true,
         actions: [
           if (widget.allowMultiSelect && _selectedConversationIDs.isNotEmpty)
-            TextButton(
-              onPressed: _confirmSelection,
-              child: Text(
-                '${locale.confirm}(${_selectedConversationIDs.length})',
-                style: FontScheme.caption1Medium.copyWith(
-                  color: colors.buttonColorPrimaryDefault,
+            Padding(
+              padding: EdgeInsetsDirectional.only(end: MetricsScheme.screenPaddingH),
+              child: Center(
+                child: GestureDetector(
+                  onTap: _confirmSelection,
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.buttonColorPrimaryDefault,
+                      borderRadius: BorderRadius.circular(MetricsScheme.smallButtonRadius),
+                    ),
+                    child: Text(
+                      '${locale.confirm}(${_selectedConversationIDs.length})',
+                      style: FontScheme.fontAction.copyWith(
+                        color: colors.textColorButton,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -157,7 +181,7 @@ class _ForwardTargetSelectorPageState extends State<ForwardTargetSelectorPage> {
               ? Center(
                   child: Text(
                     _getEmptyText(locale),
-                    style: FontScheme.caption2Regular.copyWith(
+                    style: FontScheme.fontSummary.copyWith(
                       color: colors.textColorSecondary,
                     ),
                   ),
@@ -188,49 +212,50 @@ class _ForwardTargetSelectorPageState extends State<ForwardTargetSelectorPage> {
         if (widget.allowMultiSelect) {
           _toggleSelection(conversation);
         } else {
-          // Single select mode, return directly
           Navigator.of(context).pop(ForwardTargetSelectResult(
             conversationIDs: [conversation.conversationID],
             conversations: [conversation],
           ));
         }
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SizedBox(
+        height: 64,
         child: Row(
           children: [
-            // Checkbox
+            SizedBox(width: MetricsScheme.screenPaddingH),
             if (widget.allowMultiSelect)
               Padding(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsetsDirectional.only(end: 12),
                 child: MessageCheckbox(
                   isSelected: isSelected,
                   isEnabled: true,
                 ),
               ),
-            // Avatar
             Avatar(
               content: AvatarImageContent(
                 url: conversation.avatarURL,
                 name: conversation.title ?? '',
               ),
-              size: AvatarSize.l,
+              size: AvatarSize.m,
             ),
             const SizedBox(width: 12),
-            // Conversation info
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    conversation.title ?? conversation.conversationID,
-                    style: FontScheme.caption1Medium.copyWith(
-                      color: colors.textColorPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              child: Container(
+                height: 64,
+                alignment: AlignmentDirectional.centerStart,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: colors.strokeColorSecondary, width: MetricsScheme.dividerThickness),
                   ),
-                ],
+                ),
+                child: Text(
+                  conversation.title ?? conversation.conversationID,
+                  style: FontScheme.fontBody.copyWith(
+                    color: colors.textColorPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],

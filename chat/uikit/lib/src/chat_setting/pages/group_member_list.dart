@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/material.dart' hide IconButton, AlertDialog;
@@ -170,18 +170,18 @@ class _GroupMemberListState extends State<GroupMemberList> {
       return const SizedBox.shrink();
     }
     final colorsTheme = BaseThemeProvider.colorsOf(context);
+    final tagColor = member.role == GroupMemberRole.owner
+        ? colorsTheme.tagColorLevel2
+        : colorsTheme.tagColorLevel1;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: colorsTheme.bgColorBubbleOwn,
-        border: Border.all(color: colorsTheme.buttonColorPrimaryDefault),
+        color: tagColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         member.role == GroupMemberRole.owner ? chatLocale.groupOwner : chatLocale.admin,
-        style: FontScheme.caption4Regular.copyWith(
-          color: colorsTheme.buttonColorPrimaryHover,
-        ),
+        style: FontScheme.caption4Regular.copyWith(color: tagColor),
       ),
     );
   }
@@ -194,25 +194,18 @@ class _GroupMemberListState extends State<GroupMemberList> {
         backgroundColor: colorsTheme.bgColorTopBar,
         scrolledUnderElevation: 0,
         leading: IconButton.buttonContent(
-          content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: ButtonType.noBorder,
           size: ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
           '${chatLocale.groupMember}(${widget.groupInfo.memberCount ?? 0})',
-          style: FontScheme.caption1Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
       ),
       body: ValueListenableBuilder<List<GroupMember>>(
         valueListenable: widget.memberStore.state.memberList,

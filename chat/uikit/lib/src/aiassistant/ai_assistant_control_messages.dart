@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
 
 /// Online-only control messages used by the AI assistant voice session.
 class AIAssistantControlMessages {

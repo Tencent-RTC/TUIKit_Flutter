@@ -6,7 +6,7 @@ import androidx.annotation.IntDef;
 import com.tencent.qcloud.tuicore.ServiceInitializer;
 import com.tencent.qcloud.tuicore.util.PermissionRequester;
 import com.tencent.cloud.tuikit.flutter.tuichatkit.R;
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider;
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider;
 
 public class VideoRecorderPermissionHelper {
     public static final int PERMISSION_MICROPHONE = 1;

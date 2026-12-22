@@ -1,6 +1,6 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/asr_display_manager.dart';
@@ -98,7 +98,6 @@ class MessageAttachmentBuilder {
   }
 }
 
-/// ASR (voice → text) bubble shown directly underneath the audio bubble.
 class AsrAttachmentBubble extends StatefulWidget {
   final MessageInfo message;
   final bool isSelf;
@@ -134,11 +133,14 @@ class _AsrAttachmentBubbleState extends State<AsrAttachmentBubble> {
       child: Container(
         key: _asrBubbleKey,
         margin: const EdgeInsets.only(top: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        constraints: BoxConstraints(maxWidth: widget.maxWidth * 0.7),
+        padding: EdgeInsets.symmetric(
+          horizontal: MetricsScheme.chatBubblePaddingH,
+          vertical: MetricsScheme.chatBubblePaddingV,
+        ),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         decoration: BoxDecoration(
-          color: _bubbleColor(colors),
-          borderRadius: BorderRadius.circular(12),
+          color: colors.bgColorBubbleReciprocal,
+          borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
         ),
         child: widget.isConverting
             ? SizedBox(
@@ -147,9 +149,7 @@ class _AsrAttachmentBubbleState extends State<AsrAttachmentBubble> {
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    widget.isSelf
-                        ? colors.textColorAntiPrimary
-                        : colors.textColorPrimary,
+                    colors.textColorPrimary,
                   ),
                 ),
               )
@@ -157,18 +157,14 @@ class _AsrAttachmentBubbleState extends State<AsrAttachmentBubble> {
                 (widget.message.messagePayload as AudioMessagePayload?)
                         ?.asrText ??
                     '',
-                style: FontScheme.caption2Regular.copyWith(
-                  color: widget.isSelf
-                      ? colors.textColorAntiPrimary
-                      : colors.textColorPrimary,
+                style: FontScheme.fontBody.copyWith(
+                  color: colors.textColorPrimary,
+                  height: 24 / 17,
                 ),
               ),
       ),
     );
   }
-
-  Color _bubbleColor(SemanticColorScheme colors) =>
-      widget.isSelf ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal;
 }
 
 /// Translation bubble shown directly underneath the text bubble.
@@ -282,15 +278,15 @@ class _TranslationAttachmentBubbleState
           const SizedBox(width: 8),
           Text(
             localizations.translating,
-            style: FontScheme.caption2Regular.copyWith(
+            style: FontScheme.fontSummary.copyWith(
               color: colors.textColorSecondary,
             ),
           ),
         ],
       );
     } else if (!_atUserNamesLoaded) {
-      // Same gating as the legacy in-bubble translation: until names are
-      // resolved, render nothing rather than a half-resolved string.
+      // Until names are resolved, render nothing rather than a half-resolved
+      // string.
       return const SizedBox.shrink();
     } else {
       final originalText =
@@ -300,6 +296,10 @@ class _TranslationAttachmentBubbleState
         originalText,
         translatedTextMap ?? {},
         _atUserNames,
+      );
+      final translatedStyle = FontScheme.fontBody.copyWith(
+        color: colors.textColorPrimary,
+        height: 24 / 17,
       );
       bubbleContent = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,35 +311,17 @@ class _TranslationAttachmentBubbleState
               colorScheme: colors,
               onTapUrl: _launchUrl,
               showAtBackground: true,
+              emojiSize: MetricsScheme.chatBubbleEmojiSize,
             ),
-            style: FontScheme.caption2Regular.copyWith(
-              color: widget.isSelf
-                  ? colors.textColorAntiPrimary
-                  : colors.textColorPrimary,
-              height: 1.4,
-            ),
+            style: translatedStyle,
+            strutStyle: StrutStyle.fromTextStyle(translatedStyle, forceStrutHeight: true),
           ),
           const SizedBox(height: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.check_circle,
-                size: 10,
-                color: widget.isSelf
-                    ? colors.textColorAntiPrimary.withValues(alpha: 0.6)
-                    : colors.textColorSecondary,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                localizations.translateDefaultTips,
-                style: FontScheme.caption4Regular.copyWith(
-                  color: widget.isSelf
-                      ? colors.textColorAntiPrimary.withValues(alpha: 0.6)
-                      : colors.textColorSecondary,
-                ),
-              ),
-            ],
+          Text(
+            localizations.translateDefaultTips,
+            style: FontScheme.fontCaption.copyWith(
+              color: colors.textColorTertiary,
+            ),
           ),
         ],
       );
@@ -352,15 +334,14 @@ class _TranslationAttachmentBubbleState
       child: Container(
         key: _translationBubbleKey,
         margin: const EdgeInsets.only(top: 4),
-        constraints: BoxConstraints(maxWidth: widget.maxWidth * 0.9),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
+        padding: EdgeInsets.symmetric(
+          horizontal: MetricsScheme.chatBubblePaddingH,
+          vertical: MetricsScheme.chatBubblePaddingV,
+        ),
         decoration: BoxDecoration(
-          color: colors.bgColorBubbleReciprocal.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: colors.strokeColorPrimary.withValues(alpha: 0.3),
-            width: 0.5,
-          ),
+          color: colors.bgColorBubbleReciprocal,
+          borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
         ),
         child: bubbleContent,
       ),

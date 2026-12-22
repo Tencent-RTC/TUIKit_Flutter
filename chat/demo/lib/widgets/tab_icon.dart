@@ -16,13 +16,22 @@ class TabIcon extends StatelessWidget {
     Key? key,
     required this.iconType,
     required this.isActive,
-    this.size = 24,
-    this.activeColor = const Color(0xFF1C66E5),
-    this.inactiveColor = const Color(0x8C000000),
+    this.size = 28,
+    required this.activeColor,
+    required this.inactiveColor,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    final selectedPath = iconType.selectedAssetPath;
+    if (isActive && selectedPath != null) {
+      return SvgPicture.asset(
+        selectedPath,
+        width: size,
+        height: size,
+        theme: SvgTheme(currentColor: activeColor),
+      );
+    }
     return SvgPicture.asset(
       iconType.assetPath,
       width: size,
@@ -51,6 +60,19 @@ enum TabIconType {
         return 'assets/tab/tab_contacts.svg';
       case TabIconType.settings:
         return 'assets/tab/tab_settings.svg';
+    }
+  }
+
+  String? get selectedAssetPath {
+    switch (this) {
+      case TabIconType.ai:
+        return 'assets/tab/tab_ai_selected.svg';
+      case TabIconType.chats:
+        return 'assets/tab/tab_chats_selected.svg';
+      case TabIconType.contact:
+        return 'assets/tab/tab_contacts_selected.svg';
+      case TabIconType.settings:
+        return 'assets/tab/tab_settings_selected.svg';
     }
   }
 }

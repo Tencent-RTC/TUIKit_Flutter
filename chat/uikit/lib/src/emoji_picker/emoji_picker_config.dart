@@ -99,7 +99,8 @@ class EmojiPickerConfig {
           stickers: stickers,
           iconPath: emojiPickerDataDefault.keys.first,
           type: 0,
-          rowNum: type == StickerDeviceScreenType.mobile ? 7 : 10,
+          rowNum: type == StickerDeviceScreenType.mobile ? 8 : 10,
+          iconSize: 32,
           index: 0,
         ),
       );

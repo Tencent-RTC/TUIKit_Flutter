@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
-/// Menu action for ASR text bubble
 class AsrPopupMenuAction {
   final String label;
   final String iconAsset;
@@ -15,8 +14,6 @@ class AsrPopupMenuAction {
   });
 }
 
-/// A popup menu widget for ASR text bubble, displayed above the target widget
-/// Similar to Android's AuxiliaryTextPopupMenu
 class AsrPopupMenu extends StatelessWidget {
   final List<AsrPopupMenuAction> actions;
 
@@ -33,17 +30,10 @@ class AsrPopupMenu extends StatelessWidget {
       color: Colors.transparent,
       child: Container(
         decoration: BoxDecoration(
-          color: colors.bgColorOperate,
+          color: colors.floatingColorDefault,
           borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: actions.map((action) {
@@ -74,29 +64,33 @@ class _AsrPopupMenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = BaseThemeProvider.colorsOf(context);
 
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: SizedBox(
+        width: 64,
+        height: 64,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SvgPicture.asset(
               iconAsset,
-              width: 20,
-              height: 20,
+              width: 22,
+              height: 22,
               package: 'tencent_chat_uikit',
               colorFilter: ColorFilter.mode(
-                colors.textColorLink,
+                colors.textColorFloating,
                 BlendMode.srcIn,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               label,
-              style: FontScheme.caption4Regular.copyWith(
-                color: colors.textColorPrimary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FontScheme.fontCaption.copyWith(
+                color: colors.textColorFloating,
               ),
             ),
           ],
@@ -106,8 +100,6 @@ class _AsrPopupMenuItem extends StatelessWidget {
   }
 }
 
-/// Show ASR popup menu above the target widget
-/// Returns when the menu is dismissed
 Future<void> showAsrPopupMenu({
   required BuildContext context,
   required GlobalKey targetKey,
@@ -122,30 +114,25 @@ Future<void> showAsrPopupMenu({
   final Size screenSize = MediaQuery.of(context).size;
 
   // Calculate menu position (above the target)
-  // Menu width estimation: ~3 items * 60px each = ~180px
-  // Menu height: icon(20) + spacing(4) + text(~12) + padding(8*2) = ~52px
-  const double menuWidth = 180;
-  const double menuHeight = 52;
+  // Menu width estimation: 2 cells * 64 + horizontal padding 8 * 2 = 144px
+  // Menu height: one 64px cell row + vertical padding 4 * 2 = 72px
+  const double menuWidth = 144;
+  const double menuHeight = 72;
   const double verticalOffset = 4;
 
   double left;
   if (isSelf) {
-    // For self messages, align to the right
     left = targetPosition.dx + targetSize.width - menuWidth;
   } else {
-    // For other messages, align to the left
     left = targetPosition.dx;
   }
 
-  // Ensure menu stays within screen bounds
   if (left < 8) left = 8;
   if (left + menuWidth > screenSize.width - 8) {
     left = screenSize.width - menuWidth - 8;
   }
 
-  // Position above the target
   double top = targetPosition.dy - menuHeight - verticalOffset;
-  // If not enough space above, show below
   if (top < MediaQuery.of(context).padding.top + 8) {
     top = targetPosition.dy + targetSize.height + verticalOffset;
   }
@@ -157,7 +144,6 @@ Future<void> showAsrPopupMenu({
     builder: (context) {
       return Stack(
         children: [
-          // Transparent barrier to dismiss menu
           Positioned.fill(
             child: GestureDetector(
               onTap: () => overlayEntry.remove(),
@@ -165,7 +151,6 @@ Future<void> showAsrPopupMenu({
               child: Container(color: Colors.transparent),
             ),
           ),
-          // Menu
           Positioned(
             left: left,
             top: top,

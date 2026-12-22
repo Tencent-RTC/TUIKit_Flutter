@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:tuikit_atomic_x/base_component/basic_controls/avatar.dart';
-import 'package:tuikit_atomic_x/base_component/basic_controls/button.dart' as atomicx;
+import 'package:tencent_chat_uikit/src/base_component/basic_controls/avatar.dart';
+import 'package:tencent_chat_uikit/src/base_component/basic_controls/button.dart' as atomicx;
 import '../common/language/gen/chat_localizations.dart';
-import 'package:tuikit_atomic_x/base_component/theme/color_scheme.dart';
-import 'package:tuikit_atomic_x/base_component/theme/font.dart';
-import 'package:tuikit_atomic_x/base_component/theme/theme_state.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/color_scheme.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/font.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/metrics.dart';
+import 'package:tencent_chat_uikit/src/base_component/basic_controls/nav_back_icon.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/theme_state.dart';
 import 'package:tencent_chat_uikit/src/third_party/azlistview/azlistview.dart';
-import 'package:tencent_chat_uikit/src/third_party/lpinyin/lpinyin.dart';
 import 'package:tencent_chat_uikit/src/third_party/scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:tencent_chat_uikit/src/widgets/az_ordered_list.dart' show azIndexTagOf, azCompareTagged, azSectionHeaderHeight;
 
 class UserPickerData {
   final String key;
@@ -29,7 +31,6 @@ class UserPickerData {
 class SelectableItemModel extends ISuspensionBean {
   final UserPickerData item;
   String tagIndex = '';
-  String namePinyin = '';
 
   SelectableItemModel({required this.item});
 
@@ -145,23 +146,7 @@ class _UserPickerState extends State<UserPicker> {
       final model = SelectableItemModel(item: item);
       final name = item.label;
 
-      model.namePinyin = PinyinHelper.getPinyinE(name);
-
-      if (name.isNotEmpty) {
-        String firstChar = name[0].toUpperCase();
-        if (RegExp(r'^[A-Z]$').hasMatch(firstChar)) {
-          model.tagIndex = firstChar;
-        } else {
-          String pinyin = PinyinHelper.getFirstWordPinyin(name);
-          if (pinyin.isNotEmpty) {
-            model.tagIndex = pinyin[0].toUpperCase();
-          } else {
-            model.tagIndex = '#';
-          }
-        }
-      } else {
-        model.tagIndex = '#';
-      }
+      model.tagIndex = azIndexTagOf(name);
 
       showList.add(model);
 
@@ -176,14 +161,7 @@ class _UserPickerState extends State<UserPicker> {
       }
     }
 
-    showList.sort((a, b) {
-      if (a.tagIndex == '#' && b.tagIndex != '#') return 1;
-      if (a.tagIndex != '#' && b.tagIndex == '#') return -1;
-      if (a.tagIndex == b.tagIndex) {
-        return a.item.label.compareTo(b.item.label);
-      }
-      return a.tagIndex.compareTo(b.tagIndex);
-    });
+    showList.sort((a, b) => azCompareTagged(a.tagIndex, a.item.label, b.tagIndex, b.item.label));
 
     SuspensionUtil.setShowSuspensionStatus(showList);
 
@@ -291,43 +269,51 @@ class _UserPickerState extends State<UserPicker> {
     final hasSelection = !widget.isLoading && (widget.maxCount == 1 ? _selectedItems.isNotEmpty : newSelectedCount > 0);
 
     return Scaffold(
-      backgroundColor: colorsTheme.bgColorOperate,
+      backgroundColor: colorsTheme.listColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsTheme.bgColorOperate,
+        backgroundColor: colorsTheme.bgColorTopBar,
+        toolbarHeight: MetricsScheme.navBarH,
         scrolledUnderElevation: 0,
         leading: atomicx.IconButton.buttonContent(
-          content: atomicx.IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: atomicx.IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: atomicx.ButtonType.noBorder,
           size: atomicx.ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
           widget.title ?? '',
-          style: FontScheme.caption1Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
         actions: [
-          TextButton(
-            onPressed: hasSelection ? _onConfirm : null,
-            child: Text(
-              widget.confirmText ?? chatLocale.confirm,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: hasSelection ? colorsTheme.buttonColorPrimaryActive : colorsTheme.buttonColorPrimaryDisabled,
+          // 01-08: small filled brand button in the nav bar.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 16),
+            child: Center(
+              child: GestureDetector(
+                onTap: hasSelection ? _onConfirm : null,
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: hasSelection ? colorsTheme.buttonColorPrimaryDefault : colorsTheme.buttonColorPrimaryDisabled,
+                    borderRadius: BorderRadius.circular(MetricsScheme.smallButtonRadius),
+                  ),
+                  child: Text(
+                    widget.confirmText ?? chatLocale.confirm,
+                    style: FontScheme.fontAction.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: hasSelection ? colorsTheme.textColorButton : colorsTheme.textColorButtonDisabled,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
       ),
       body: widget.isLoading
           ? Center(
@@ -355,8 +341,8 @@ class _UserPickerState extends State<UserPicker> {
                             final itemModel = _itemList[index];
                             return _buildSuspensionWidget(itemModel.getSuspensionTag());
                           },
-                          indexBarData:
-                              SuspensionUtil.getTagIndexList(_itemList).where((element) => element != "#").toList(),
+                          susItemHeight: azSectionHeaderHeight,
+                          indexBarData: SuspensionUtil.getTagIndexList(_itemList),
                           indexBarOptions: IndexBarOptions(
                             needRebuild: true,
                             ignoreDragCancel: true,
@@ -475,37 +461,39 @@ class _UserPickerState extends State<UserPicker> {
     return InkWell(
       onTap: () => _onItemTap(itemModel),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        color: colorsTheme.bgColorOperate,
+        height: MetricsScheme.contactItemH,
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        color: colorsTheme.listColorDefault,
         child: Row(
           children: [
-            Container(
-              margin: const EdgeInsets.only(right: 12, bottom: 8),
-              child: _buildCheckBox(isSelected, isDisabled),
+            _buildCheckBox(isSelected, isDisabled),
+            const SizedBox(width: 12),
+            Avatar.image(
+              name: item.label,
+              url: item.avatarURL,
+              size: AvatarSize.m,
             ),
-            Container(
-              padding: const EdgeInsets.only(bottom: 12),
-              margin: const EdgeInsets.only(right: 12),
-              child: Avatar.image(
-                name: item.label,
-                url: item.avatarURL,
-              ),
-            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Container(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(top: 10, bottom: 20, right: 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        color: isDisabled ? colorsTheme.textColorDisable : colorsTheme.textColorPrimary,
-                        fontSize: 14,
-                      ),
+                height: MetricsScheme.contactItemH,
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsetsDirectional.only(end: 28),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colorsTheme.strokeColorSecondary,
+                      width: MetricsScheme.dividerThickness,
                     ),
-                  ],
+                  ),
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontScheme.fontBody.copyWith(
+                    color: isDisabled ? colorsTheme.textColorDisable : colorsTheme.textColorPrimary,
+                  ),
                 ),
               ),
             ),
@@ -526,8 +514,8 @@ class _UserPickerState extends State<UserPicker> {
       backgroundColor = colorsTheme.checkboxColorSelected;
       borderColor = colorsTheme.checkboxColorSelected;
     } else {
-      backgroundColor = colorsTheme.bgColorOperate;
-      borderColor = colorsTheme.textColorDisable;
+      backgroundColor = colorsTheme.clearColor;
+      borderColor = colorsTheme.textColorTertiary;
     }
 
     return Container(
@@ -552,21 +540,20 @@ class _UserPickerState extends State<UserPicker> {
   }
 
   Widget _buildSuspensionWidget(String tag) {
-    if (tag == "#") {
+    if (tag.isEmpty) {
       return const SizedBox.shrink();
     }
 
     return Container(
-      height: 40,
-      width: MediaQuery.of(context).size.width,
-      padding: const EdgeInsets.only(left: 16.0, bottom: 5),
-      alignment: Alignment.bottomLeft,
+      height: azSectionHeaderHeight,
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.only(start: 16.0),
+      alignment: AlignmentDirectional.centerStart,
+      color: colorsTheme.bgColorBottomBar,
       child: Text(
         tag,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: colorsTheme.textColorPrimary,
+        style: FontScheme.fontSummary.copyWith(
+          color: colorsTheme.textColorSecondary,
         ),
       ),
     );

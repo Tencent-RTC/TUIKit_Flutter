@@ -1,16 +1,30 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:tuikit_atomic_x/base_component/base_component.dart' hide IconButton;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/album_picker/album_picker_platform.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart' hide IconButton;
 import 'package:tencent_chat_uikit/src/file_picker/file_picker_platform.dart';
+import 'package:tencent_chat_uikit/src/permission/permission.dart';
 import 'package:tencent_chat_uikit/src/video_player/video_player.dart';
 import 'package:tencent_chat_uikit/src/video_player/video_player_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'image_element.dart';
 import '../common/language/gen/chat_localizations.dart';
 
+/// 全屏黑底预览没有标题栏，状态栏区域为黑色：状态栏图标固定浅色，只设置状态栏字段。
+const SystemUiOverlayStyle _kPreviewStatusBarStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+);
+
 typedef EventHandler = void Function(Map<String, dynamic> eventData, Function(dynamic) callback);
+
+bool get _supportsSaveToAlbum => defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android;
 
 /// Play button overlay for videos that need to be downloaded
 class _PlayButtonView extends StatelessWidget {
@@ -40,8 +54,9 @@ class _PlayButtonView extends StatelessWidget {
         width: 80,
         height: 80,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.6),
+          color: const Color(0x80000000),
           shape: BoxShape.circle,
+          border: Border.all(color: Colors.white70),
         ),
         child: Center(
           child: isDownloading
@@ -551,6 +566,7 @@ class _VideoItemView extends StatelessWidget {
       ),
       onClose: onClose,
       showCloseButton: true,
+      controlsRightInset: _supportsSaveToAlbum ? kMinInteractiveDimension : 0,
     );
   }
 
@@ -716,7 +732,10 @@ class _ImageViewerWidgetState extends State<ImageViewerWidget> {
   bool _showLoadingIndicator = false;
   Timer? _loadingTimer;
 
-  final Set<String> _downloadingVideoElements = {};
+  final Map<String, Future<String?>> _videoDownloads = {};
+  bool _isSaving = false;
+  String? _recentlySavedPath;
+  Timer? _saveCooldown;
 
   Timer? _overscrollToastTimer;
   DateTime? _lastOverscrollTime;
@@ -738,6 +757,7 @@ class _ImageViewerWidgetState extends State<ImageViewerWidget> {
   void dispose() {
     _pageController.dispose();
     _loadingTimer?.cancel();
+    _saveCooldown?.cancel();
     _overscrollToastTimer?.cancel();
     super.dispose();
   }
@@ -897,39 +917,100 @@ class _ImageViewerWidgetState extends State<ImageViewerWidget> {
     });
   }
 
-  void _downloadVideo(ImageElement element) {
-    if (!element.isVideo || element.hasVideoFile || _downloadingVideoElements.contains(element.imagePath)) {
-      return;
-    }
+  Future<String?> _downloadVideo(ImageElement element) {
+    if (element.hasVideoFile) return Future.value(element.videoPath);
+    final snapshot = element.imagePath;
+    if (snapshot.isEmpty) return Future.value(null);
+    final pending = _videoDownloads[snapshot];
+    if (pending != null) return pending;
 
+    final download = Completer<String?>();
     setState(() {
-      _downloadingVideoElements.add(element.imagePath);
+      _videoDownloads[snapshot] = download.future;
     });
-
-    _onDownloadVideo(element.imagePath, (videoPath) {
+    _onDownloadVideo(snapshot, (path) {
+      download.complete(path);
+      if (!mounted) return;
       setState(() {
-        _downloadingVideoElements.remove(element.imagePath);
-      });
-
-      if (videoPath != null && videoPath.isNotEmpty) {
-        final index = _imageElements.indexWhere((e) => e.imagePath == element.imagePath);
-        if (index != -1) {
-          setState(() {
-            _imageElements[index] = ImageElement(
-              type: element.type,
-              imagePath: element.imagePath,
-              videoPath: videoPath,
-            );
-          });
+        _videoDownloads.remove(snapshot);
+        final index = _imageElements.indexOf(element);
+        if (index != -1 && path != null && path.isNotEmpty) {
+          _imageElements[index] = ImageElement(type: element.type, imagePath: snapshot, videoPath: path);
         }
-      } else {
-        debugPrint('_onDownloadVideo failed');
-      }
+      });
     });
+    return download.future;
+  }
+
+  Future<void> _saveCurrentMedia() async {
+    if (_isSaving) return;
+    final element = _imageElements[_currentIndex];
+    final localPath = element.isVideo ? element.videoPath : element.imagePath;
+    if (localPath != null && localPath == _recentlySavedPath) return;
+    final strings = ChatLocalizations.of(context);
+    setState(() => _isSaving = true);
+    try {
+      if (Platform.isAndroid) {
+        final sdk = await Permission.androidSdkInt();
+        if (!mounted) return;
+        if (sdk != null && sdk < 29 && !await Permission.checkAndRequest(context, [PermissionType.storage])) return;
+        if (!mounted) return;
+      }
+      final path = element.isVideo ? await _downloadVideo(element) : element.imagePath;
+      if (!mounted) return;
+      final saved = path != null && path.isNotEmpty && await AlbumPickerPlatform.saveToAlbum(path, isVideo: element.isVideo);
+      if (!mounted) return;
+      if (saved) {
+        _recentlySavedPath = path;
+        _saveCooldown?.cancel();
+        _saveCooldown = Timer(const Duration(milliseconds: 500), () => _recentlySavedPath = null);
+        Toast.success(context, strings.savedToAlbum);
+      } else {
+        Toast.error(context, strings.saveMediaFailed);
+      }
+    } on PlatformException catch (e) {
+      if (mounted) Toast.error(context, e.code == 'PERMISSION_DENIED' ? strings.permissionDeniedPhotos : strings.saveMediaFailed);
+    } on MissingPluginException {
+      if (mounted) Toast.error(context, strings.saveMediaFailed);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _buildSaveButton() {
+    return Positioned(
+      right: 12,
+      bottom: 4,
+      child: SafeArea(
+        left: false,
+        top: false,
+        child: IconButton(
+          tooltip: ChatLocalizations.of(context).saveToAlbum,
+          onPressed: _isSaving ? null : _saveCurrentMedia,
+          padding: const EdgeInsets.all(4),
+          iconSize: 36,
+          icon: Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xA6000000)),
+            child: _isSaving
+                ? const Padding(padding: EdgeInsets.all(6), child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                : SvgPicture.asset('chat_assets/icon/image_viewer_save_button.svg', package: 'tencent_chat_uikit'),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _kPreviewStatusBarStyle,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -969,6 +1050,7 @@ class _ImageViewerWidgetState extends State<ImageViewerWidget> {
               ),
             ),
           
+          if (_supportsSaveToAlbum) _buildSaveButton(),
           // Loading indicator
           Center(
             child: _LoadingIndicatorView(isShowing: _showLoadingIndicator),
@@ -996,7 +1078,7 @@ class _ImageViewerWidgetState extends State<ImageViewerWidget> {
     } else if (element.isVideo) {
       return _VideoItemView(
         element: element,
-        isDownloading: _downloadingVideoElements.contains(element.imagePath),
+        isDownloading: _videoDownloads.containsKey(element.imagePath),
         isCurrentPage: isCurrentPage,
         onDownloadTap: () => _downloadVideo(element),
         onClose: _onImageTap,

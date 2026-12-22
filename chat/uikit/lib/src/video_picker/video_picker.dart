@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/album_picker/album_picker.dart';
+import 'package:tencent_chat_uikit/src/album_picker/album_picker.dart';
 
 typedef VideoPickerModel = AlbumMedia;
 typedef VideoPickerConfig = AlbumPickerConfig;

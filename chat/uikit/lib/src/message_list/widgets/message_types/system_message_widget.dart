@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 
@@ -36,8 +36,9 @@ class SystemMessageWidget extends StatelessWidget {
         child: Text(
           systemContent,
           textAlign: TextAlign.center,
-          style: FontScheme.caption3Regular.copyWith(
+          style: FontScheme.fontTip.copyWith(
             color: colorsTheme.textColorTertiary,
+            height: 18 / 13,
           ),
         ),
       ),

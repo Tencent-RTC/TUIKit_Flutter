@@ -1,21 +1,26 @@
 import 'package:atomic_x_core/api/message/message_action_store.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide IconButton;
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_item.dart';
+import 'package:tencent_chat_uikit/src/message_list/widgets/quote_message_preview.dart';
 import 'package:tencent_chat_uikit/src/third_party/scrollable_positioned_list/scrollable_positioned_list.dart';
 import '../../common/language/gen/chat_localizations.dart';
 
-/// Merged message detail page
 class MergedMessageDetailPage extends StatefulWidget {
   final MessageInfo message;
   final MessageListStore messageListStore;
+
+  /// 打开这条合并消息的会话配置。详情页要沿用里面的自定义消息渲染，
+  /// 否则更多面板发出的自定义消息只能落到「[自定义消息]」。
+  final MessageListConfigProtocol messageListConfig;
 
   const MergedMessageDetailPage({
     super.key,
     required this.message,
     required this.messageListStore,
+    required this.messageListConfig,
   });
 
   @override
@@ -44,19 +49,21 @@ class _MergedMessageDetailPageState extends State<MergedMessageDetailPage> {
   /// (after a quote tap). Cleared by [MessageBubble.onHighlightComplete].
   String? _highlightedMessageId;
 
-  /// Config for merged detail view - disable read receipt
-  static const _config = ChatMessageListConfig(
-    enableReadReceipt: false,
-    isSupportCopy: false,
-    isSupportDelete: false,
-    isSupportRecall: false,
-    isSupportForward: false,
-    isSupportMultiSelect: false,
-  );
+  late final ChatMessageListConfig _config;
 
   @override
   void initState() {
     super.initState();
+    _config = ChatMessageListConfig(
+      alignment: AppBuilder.MESSAGE_ALIGNMENT_LEFT,
+      enableReadReceipt: false,
+      isSupportCopy: false,
+      isSupportDelete: false,
+      isSupportRecall: false,
+      isSupportForward: false,
+      isSupportMultiSelect: false,
+      customMessageBuilders: widget.messageListConfig.customMessageBuilders,
+    );
     _mergedMessageStore = MessageListStore.create(conversationID: '');
     _loadMergedMessagePayloads();
   }
@@ -112,7 +119,7 @@ class _MergedMessageDetailPageState extends State<MergedMessageDetailPage> {
       // Reuses the same string as the main chat shows when an original
       // quoted message can't be located — keeps the user-facing copy
       // consistent across the two surfaces.
-      Toast.info(context, ChatLocalizations.of(context).quotedOriginalMessageUnreachable);
+      showQuotedOriginalUnreachableToast(context);
       return;
     }
 
@@ -158,19 +165,25 @@ class _MergedMessageDetailPageState extends State<MergedMessageDetailPage> {
     final title = mergedInfo?.title ?? _getDefaultTitle();
 
     return Scaffold(
-      backgroundColor: colors.bgColorOperate,
+      backgroundColor: colors.bgColorDefault,
       appBar: AppBar(
         backgroundColor: colors.bgColorDefault,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: MetricsScheme.navBarH,
+        shape: Border(
+          bottom: BorderSide(color: colors.strokeColorPrimary, width: MetricsScheme.dividerThickness),
+        ),
         leading: GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Center(
-            child: Icon(Icons.arrow_back_ios, color: colors.textColorSecondary),
+            child: ChatNavBackIcon(color: colors.textColorPrimary),
           ),
         ),
         title: Text(
           title,
-          style: FontScheme.body4Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colors.textColorPrimary,
           ),
         ),
@@ -189,14 +202,14 @@ class _MergedMessageDetailPageState extends State<MergedMessageDetailPage> {
       return const SizedBox.shrink();
     }
 
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     // Only the leading avatar column comes off here: a merged row is always
     // left-aligned with an avatar, so there is no opposite column to reserve
     // the way the main list does.
-    final maxWidth = screenWidth - _config.horizontalPadding * 2 - 36 - _config.avatarSpacing;
+    final maxWidth = screenWidth - MetricsScheme.screenPaddingH * 2 - AvatarSize.m.value - 12;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: _config.horizontalPadding, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: MetricsScheme.screenPaddingH),
       child: ScrollablePositionedList.builder(
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,

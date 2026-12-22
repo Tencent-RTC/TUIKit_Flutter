@@ -1,4 +1,6 @@
 {
+  "report": "通報",
+  "openBrowserFailed": "リンクを開けるアプリが見つかりません",
   "@@locale": "ja",
   "customMessageMenuTitle": "カスタムメッセージ",
   "customMessageContent": "クラウドコミュニケーション IM ファミリーへようこそ！",
@@ -27,5 +29,10 @@
   "aiAgentCustomDesc": "アシスタント ID を入力",
   "aiAgentCustomEdit": "変更",
   "aiAgentCustomGo": "試す",
-  "aiAgentNewBadge": "NEW"
+  "aiAgentNewBadge": "NEW",
+  "profileAvatar": "アイコン",
+  "profileNickname": "ニックネーム",
+  "personalInfo": "個人情報",
+  "logoutConfirmDesc": "ログアウトしても履歴データは削除されません。次回ログイン時もこのアカウントを引き続きご利用いただけます。",
+  "clearAllUnreadDone": "未読メッセージをすべて消去しました"
 }
