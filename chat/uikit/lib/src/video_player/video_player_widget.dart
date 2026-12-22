@@ -1,8 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'inline_video_player.dart';
 import 'video_player.dart';
+
+/// 全屏黑底预览没有标题栏，状态栏区域为黑色：状态栏图标固定浅色，只设置状态栏字段。
+const SystemUiOverlayStyle _kPreviewStatusBarStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+);
 
 /// Full-screen video player widget with controls
 /// 
@@ -13,12 +21,14 @@ class VideoPlayerWidget extends StatefulWidget {
   final VoidCallback? onClose;
   /// Whether to show the close button (default: true)
   final bool showCloseButton;
+  final double controlsRightInset;
 
   const VideoPlayerWidget({
     super.key,
     required this.video,
     this.onClose,
     this.showCloseButton = true,
+    this.controlsRightInset = 0,
   });
 
   @override
@@ -121,6 +131,13 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _kPreviewStatusBarStyle,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -191,28 +208,15 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   }
 
   Widget _buildThumbnail() {
-    // Prefer snapshot file if available
+    final placeholder = Container(color: Colors.black);
     if (widget.video.hasSnapshotFile) {
       return Image.file(
         File(widget.video.snapshotLocalPath!),
         fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+        errorBuilder: (context, error, stackTrace) => placeholder,
       );
     }
-    return _buildPlaceholder();
-  }
-
-  Widget _buildPlaceholder() {
-    return Container(
-      color: Colors.black,
-      child: const Center(
-        child: Icon(
-          Icons.videocam,
-          color: Colors.grey,
-          size: 80,
-        ),
-      ),
-    );
+    return placeholder;
   }
 
   Widget _buildControlsOverlay() {
@@ -258,7 +262,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.fromLTRB(16, 8, 16 + widget.controlsRightInset, 8),
           child: Row(
             children: [
               // Play/Pause button

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
 
 import 'ai_assistant_agent.dart';
 import 'ai_assistant_control_messages.dart';

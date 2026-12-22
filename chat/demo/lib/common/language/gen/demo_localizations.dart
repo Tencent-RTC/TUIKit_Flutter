@@ -21,7 +21,7 @@ import 'demo_localizations_zh.dart';
 /// `supportedLocales` list. For example:
 ///
 /// ```dart
-/// import 'gen_l10n/demo_localizations.dart';
+/// import 'gen/demo_localizations.dart';
 ///
 /// return MaterialApp(
 ///   localizationsDelegates: DemoLocalizations.localizationsDelegates,
@@ -105,6 +105,18 @@ abstract class DemoLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
+
+  /// No description provided for @report.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get report;
+
+  /// No description provided for @openBrowserFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No app found to open the link'**
+  String get openBrowserFailed;
 
   /// No description provided for @customMessageMenuTitle.
   ///
@@ -435,6 +447,36 @@ abstract class DemoLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get aiCtaClose;
+
+  /// No description provided for @profileAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar'**
+  String get profileAvatar;
+
+  /// No description provided for @profileNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname'**
+  String get profileNickname;
+
+  /// No description provided for @personalInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Info'**
+  String get personalInfo;
+
+  /// No description provided for @logoutConfirmDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Logging out will not delete any history. You can still use this account next time you log in.'**
+  String get logoutConfirmDesc;
+
+  /// No description provided for @clearAllUnreadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All unread messages cleared'**
+  String get clearAllUnreadDone;
 }
 
 class _DemoLocalizationsDelegate

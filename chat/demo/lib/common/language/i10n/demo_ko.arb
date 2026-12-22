@@ -1,4 +1,6 @@
 {
+  "report": "신고",
+  "openBrowserFailed": "링크를 열 수 있는 앱을 찾을 수 없습니다",
   "@@locale": "ko",
   "customMessageMenuTitle": "사용자 지정 메시지",
   "customMessageContent": "클라우드 커뮤니케이션 IM 패밀리에 오신 것을 환영합니다!",
@@ -27,5 +29,10 @@
   "aiAgentCustomDesc": "어시스턴트 ID 입력",
   "aiAgentCustomEdit": "수정",
   "aiAgentCustomGo": "체험하기",
-  "aiAgentNewBadge": "NEW"
+  "aiAgentNewBadge": "NEW",
+  "profileAvatar": "프로필 사진",
+  "profileNickname": "닉네임",
+  "personalInfo": "개인 정보",
+  "logoutConfirmDesc": "로그아웃해도 기록 데이터는 삭제되지 않으며, 다음 로그인 시에도 이 계정을 계속 사용할 수 있습니다.",
+  "clearAllUnreadDone": "읽지 않은 메시지를 모두 지웠습니다"
 }

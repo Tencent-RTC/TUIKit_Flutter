@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/group_application_list.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:atomic_x_core/api/group/group_store.dart' as group_api;
@@ -10,6 +10,7 @@ import 'pages/friend_application_list.dart';
 import 'pages/group_list.dart';
 import 'package:tencent_chat_uikit/src/widgets/az_ordered_list.dart';
 import '../common/language/gen/chat_localizations.dart';
+import '../common/utils/uikit_util.dart';
 
 typedef OnGroupClick = void Function(ContactInfo contactInfo);
 typedef OnContactClick = void Function(ContactInfo contactInfo);
@@ -61,6 +62,7 @@ class _ContactListState extends State<ContactList> {
 
   Widget _buildMenuTile({
     required String assetName,
+    required Color tileColor,
     required String title,
     String? badge,
     required VoidCallback onTap,
@@ -68,39 +70,52 @@ class _ContactListState extends State<ContactList> {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: colorsTheme.bgColorOperate,
-        padding: const EdgeInsets.symmetric(
-          horizontal: azItemHorizontalPadding,
-          vertical: 12,
-        ),
+        color: colorsTheme.listColorDefault,
+        height: azItemHeight,
+        padding: const EdgeInsets.symmetric(horizontal: azItemHorizontalPadding),
         child: Row(
           children: [
-            SvgPicture.asset(
-              'chat_assets/icon/$assetName',
+            Container(
               width: _menuIconSize.value,
               height: _menuIconSize.value,
-              package: 'tencent_chat_uikit',
+              decoration: BoxDecoration(
+                color: tileColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: SvgPicture.asset(
+                'chat_assets/icon/$assetName',
+                width: _menuIconSize.value,
+                height: _menuIconSize.value,
+                colorFilter: ColorFilter.mode(colorsTheme.textColorButton, BlendMode.srcIn),
+                package: 'tencent_chat_uikit',
+              ),
             ),
             const SizedBox(width: azItemAvatarSpacing),
             Expanded(
               child: Text(
                 title,
-                style: FontScheme.body4Regular.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FontScheme.fontBody.copyWith(
                   color: colorsTheme.textColorPrimary,
                 ),
               ),
             ),
             if (badge != null)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                height: MetricsScheme.badgeH,
+                constraints: BoxConstraints(minWidth: MetricsScheme.badgeH),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: colorsTheme.textColorError,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colorsTheme.buttonColorHangupDefault,
+                  borderRadius: BorderRadius.circular(MetricsScheme.badgeH / 2),
                 ),
                 child: Text(
                   badge,
-                  style: FontScheme.caption3Medium.copyWith(
+                  style: FontScheme.fontCaption.copyWith(
                     color: colorsTheme.textColorButton,
+                    height: 1.0,
                   ),
                 ),
               ),
@@ -128,17 +143,18 @@ class _ContactListState extends State<ContactList> {
                 final dataSource = friendList
                     .map((contact) => AZOrderedListItem(
                           key: contact.userID,
-                          label: (contact.nickname?.isNotEmpty == true ? contact.nickname! : contact.userID),
+                          label: UIKitUtil.contactDisplayName(contact),
                           avatarURL: contact.avatarURL,
                         ))
                     .toList();
 
                 final header = Container(
-                  color: colorsTheme.bgColorOperate,
+                  color: colorsTheme.listColorDefault,
                   child: Column(
                     children: [
                       _buildMenuTile(
-                        assetName: 'new_contact.svg',
+                        assetName: 'contact_new_friend.svg',
+                        tileColor: colorsTheme.tagColorLevel2,
                         title: chatLocale.newFriend,
                         badge: friendAppUnread > 0 ? friendAppUnread.toString() : null,
                         onTap: () {
@@ -152,7 +168,8 @@ class _ContactListState extends State<ContactList> {
                       ),
                       buildDivider(context),
                       _buildMenuTile(
-                        assetName: 'group_notification.svg',
+                        assetName: 'contact_group_notification.svg',
+                        tileColor: colorsTheme.tagColorLevel1,
                         title: chatLocale.groupChatNotifications,
                         badge: groupAppUnread > 0 ? groupAppUnread.toString() : null,
                         onTap: () {
@@ -166,7 +183,8 @@ class _ContactListState extends State<ContactList> {
                       ),
                       buildDivider(context),
                       _buildMenuTile(
-                        assetName: 'joined_group.svg',
+                        assetName: 'contact_my_groups.svg',
+                        tileColor: colorsTheme.buttonColorPrimaryDefault,
                         title: chatLocale.myGroups,
                         onTap: () {
                           Navigator.push(
@@ -181,7 +199,8 @@ class _ContactListState extends State<ContactList> {
                       ),
                       buildDivider(context),
                       _buildMenuTile(
-                        assetName: 'blacklist.svg',
+                        assetName: 'contact_blacklist.svg',
+                        tileColor: colorsTheme.tagColorLevel4,
                         title: chatLocale.blackList,
                         onTap: () {
                           Navigator.push(

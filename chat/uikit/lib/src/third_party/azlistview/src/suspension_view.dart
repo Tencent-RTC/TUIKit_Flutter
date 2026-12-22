@@ -124,6 +124,7 @@ class _SuspensionViewState extends State<SuspensionView> {
         return Positioned(
           left: left,
           top: top,
+          right: 0,
           child: widget.susItemBuilder!(ctx, index),
         );
       },

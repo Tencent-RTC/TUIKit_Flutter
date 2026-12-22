@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:tencent_chat_uikit/src/emoji_picker/emoji_picker_data.dart';
 import 'package:tencent_chat_uikit/src/third_party/extended_text/extended_text.dart';
@@ -13,10 +13,12 @@ class ChatSpecialTextSpanBuilder extends SpecialTextSpanBuilder {
     this.showAtBackground = false,
     required this.onTapUrl,
     required this.colorScheme,
+    this.emojiSize = 22,
   });
 
-  /// whether show background for @somebody
   final bool showAtBackground;
+
+  final double emojiSize;
 
   @override
   SpecialText? createSpecialText(String flag,
@@ -34,6 +36,7 @@ class ChatSpecialTextSpanBuilder extends SpecialTextSpanBuilder {
         colorScheme: colorScheme,
         textStyle,
         start: index! - (EmojiText.flag.length - 1),
+        size: emojiSize,
       );
     }
     return null;
@@ -43,12 +46,14 @@ class ChatSpecialTextSpanBuilder extends SpecialTextSpanBuilder {
 class EmojiText extends SpecialText {
   static const String flag = '[TUIEmoji_';
   final int? start;
+  final double size;
   SemanticColorScheme colorScheme;
 
   EmojiText(
     TextStyle? textStyle, {
     this.start,
     required this.colorScheme,
+    this.size = 22,
   }) : super(EmojiText.flag, ']', textStyle);
 
   @override
@@ -62,15 +67,91 @@ class EmojiText extends SpecialText {
         }
       });
     }
+    // Unknown code: keep it as plain text rather than an empty image.
+    if (res.isEmpty) {
+      return TextSpan(text: key, style: textStyle);
+    }
 
-    return ImageSpan(
-      AssetImage(res, package: 'tencent_chat_uikit'),
+    return ExtendedWidgetSpan(
+      child: InlineEmojiImage(asset: res, size: size),
       actualText: key,
-      imageWidth: 22,
-      imageHeight: 22,
       start: start!,
-      // fit: BoxFit.cover,
-      margin: const EdgeInsets.all(0),
+      alignment: PlaceholderAlignment.middle,
+      deleteAll: true,
+    );
+  }
+}
+
+/// Inline emoji image with the asset's transparent padding and soft glow edge
+/// cropped, so the visible face fills the slot and neighbouring emoji sit
+/// almost edge to edge (WeChat on-device: face ≈ 1.3x CJK glyph, advance ≈ 1.4x).
+class InlineEmojiImage extends StatelessWidget {
+  const InlineEmojiImage({super.key, required this.asset, required this.size});
+
+  final String asset;
+  final double size;
+
+  /// Shared emoji assets have ~5% fully transparent margin plus ~7% soft glow.
+  static const double _defaultTrimRatio = 0.12;
+
+  /// Crop window [x, y, width, height] as fractions of the asset.
+  static const List<double> _defaultCrop = [
+    _defaultTrimRatio,
+    _defaultTrimRatio,
+    1 - 2 * _defaultTrimRatio,
+    1 - 2 * _defaultTrimRatio,
+  ];
+
+  /// Assets whose decorations (sweat drops, "Zz", sparks) reach the edge: the
+  /// window keeps the same size and is only shifted to include the artwork, so
+  /// these faces are not drawn smaller than the others. Shared with iOS /
+  /// Android / Harmony.
+  static const Map<String, List<double>> _cropOverrides = {
+    'emoji_11': [0.175, 0.087, 0.7625, 0.7578],
+    'emoji_17': [0.1375, 0.1056, 0.7625, 0.7578],
+    'emoji_32': [0.1111, 0.1111, 0.7639, 0.7639],
+    'emoji_39': [0.1181, 0.1184, 0.7639, 0.7237],
+    'emoji_41': [0.1842, 0.0519, 0.7632, 0.7532],
+    'emoji_43': [0.12, 0.1, 0.76, 0.7125],
+    'emoji_44': [0.125, 0.0921, 0.7639, 0.7237],
+    'emoji_53': [0.1974, 0.0563, 0.7632, 0.725],
+    'emoji_60': [0.1754, 0.0886, 0.7135, 0.7722],
+  };
+
+  static List<double> cropFor(String asset) {
+    final name = asset.split('/').last.split('.').first;
+    return _cropOverrides[name] ?? _defaultCrop;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final crop = cropFor(asset);
+    final imageWidth = size / crop[2];
+    final imageHeight = size / crop[3];
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipRect(
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned(
+              left: -crop[0] * imageWidth,
+              top: -crop[1] * imageHeight,
+              width: imageWidth,
+              height: imageHeight,
+              child: Image.asset(
+                asset,
+                package: 'tencent_chat_uikit',
+                width: imageWidth,
+                height: imageHeight,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

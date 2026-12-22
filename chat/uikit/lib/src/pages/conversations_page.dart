@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide SearchBar, IconButton;
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/start_c2c_chat.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/start_group_chat.dart';
@@ -24,6 +23,7 @@ class ConversationsPage extends StatefulWidget {
 
   /// Forwarded to the [ConversationList] on this page.
   final ConversationListHidePredicate? shouldHideConversation;
+  final List<ActionSheetItem>? chatSettingExtraActions;
 
   const ConversationsPage({
     super.key,
@@ -34,6 +34,7 @@ class ConversationsPage extends StatefulWidget {
     ),
     this.messageListConfig = const ChatMessageListConfig(),
     this.shouldHideConversation,
+    this.chatSettingExtraActions,
   });
 
   @override
@@ -57,6 +58,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
       message: message,
       messageInputConfig: widget.messageInputConfig,
       messageListConfig: widget.messageListConfig,
+      chatSettingExtraActions: widget.chatSettingExtraActions,
     );
   }
 
@@ -188,35 +190,42 @@ class _ConversationsPageState extends State<ConversationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 01-01 / 01-02: gray nav bar + white search field + dark floating "+" menu.
     return Scaffold(
-      backgroundColor: colorsTheme.bgColorTopBar,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsTheme.bgColorOperate,
+        backgroundColor: colorsTheme.bgColorDefault,
+        surfaceTintColor: colorsTheme.clearColor,
+        toolbarHeight: MetricsScheme.navBarH,
+        elevation: 0,
         automaticallyImplyLeading: false,
         leading: widget.onBackPressed != null
             ? IconButton.buttonContent(
-                content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorPrimary)),
+                content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
                 type: ButtonType.noBorder,
                 size: ButtonSize.l,
                 onClick: widget.onBackPressed,
               )
             : null,
         title: Text(chatLocale.chat,
-            style: FontScheme.body4Bold.copyWith(color: colorsTheme.textColorPrimary)),
+            style: FontScheme.fontNavTitle.copyWith(color: colorsTheme.textColorPrimary)),
         centerTitle: true,
         scrolledUnderElevation: 0,
         actions: [
-          PopupMenuButton<String>(
-            icon: SvgPicture.asset(
-              'chat_assets/icon/create_chat.svg',
-              width: 20,
-              height: 20,
-              colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
-              package: 'tencent_chat_uikit',
-            ),
-            offset: const Offset(0, 40),
-            padding: EdgeInsets.zero,
-            color: colorsTheme.bgColorDialog,
+          ChatFloatingMenuButton<String>(
+            iconAsset: 'chat_assets/icon/nav_add.svg',
+            items: [
+              ChatFloatingMenuItem(
+                value: startC2CChatMenuString,
+                iconAsset: 'chat_assets/icon/menu_start_c2c.svg',
+                text: chatLocale.startConversation,
+              ),
+              ChatFloatingMenuItem(
+                value: startGroupChatMenuString,
+                iconAsset: 'chat_assets/icon/menu_create_group.svg',
+                text: chatLocale.createGroupChat,
+              ),
+            ],
             onSelected: (String result) {
               switch (result) {
                 case startC2CChatMenuString:
@@ -227,44 +236,6 @@ class _ConversationsPageState extends State<ConversationsPage> {
                   break;
               }
             },
-            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(
-                value: startC2CChatMenuString,
-                padding: EdgeInsets.zero,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SvgPicture.asset(
-                      'chat_assets/icon/create_c2c_chat.svg',
-                      width: 20,
-                      height: 20,
-                      colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 8),
-                    Text(chatLocale.startConversation, style: FontScheme.caption1Regular.copyWith(color: colorsTheme.textColorPrimary)),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: startGroupChatMenuString,
-                padding: EdgeInsets.zero,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SvgPicture.asset(
-                      'chat_assets/icon/create_group_chat.svg',
-                      width: 20,
-                      height: 20,
-                      colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 8),
-                    Text(chatLocale.createGroupChat, style: FontScheme.caption1Regular.copyWith(color: colorsTheme.textColorPrimary)),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -272,8 +243,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
         children: [
           if (!AppBuilder.getInstance().searchConfig.hideSearch)
             Container(
-              color: colorsTheme.bgColorOperate,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              color: colorsTheme.bgColorDefault,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: SearchBar(
                 onContactSelect: _onSelectContact,
                 onGroupSelect: _onSelectGroup,

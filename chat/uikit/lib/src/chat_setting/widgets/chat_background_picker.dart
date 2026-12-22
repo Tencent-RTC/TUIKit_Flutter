@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 import '../../common/language/gen/chat_localizations.dart';
 import '../../common/utils/chat_background_store.dart';
@@ -58,6 +58,7 @@ class ChatBackgroundPicker extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      constraints: const BoxConstraints(),
       builder: (_) => ChatBackgroundPicker._(
         selectedImageUri: ChatBackgroundStore.shared.peek(conversationID),
       ),
@@ -88,7 +89,7 @@ class ChatBackgroundPicker extends StatelessWidget {
               children: [
                 Text(
                   locale.selectChatBackground,
-                  style: FontScheme.body4Bold.copyWith(color: colors.textColorPrimary),
+                  style: FontScheme.fontBodySemibold.copyWith(color: colors.textColorPrimary),
                 ),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,

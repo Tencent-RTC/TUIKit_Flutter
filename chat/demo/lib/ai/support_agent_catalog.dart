@@ -22,10 +22,7 @@ import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 class SupportAgentCatalog {
   SupportAgentCatalog._();
 
-  // Placeholder: replace with your own business server domain.
-  static const String _placeholderHost = 'your-business-server.example.com';
-  static const String _agentsUrl =
-      'https://$_placeholderHost/api/support/v1/agents';
+  static const String _agentsUrl = 'https://md5.ltd/api/support/v1/agents';
   static const String _handoffStatusPath = '/api/im/handoff-status';
   static const String _agentCheckPath = '/api/support/v1/agents/check';
   static const String _loginUserIDKey = 'devLoginUserID';
@@ -71,11 +68,6 @@ class SupportAgentCatalog {
   /// the official docs.
   static bool get needsOwnAssistant =>
       _directoryLoaded && _directory.isEmpty && !isCustomSelected;
-
-  static bool get _isPlaceholderHost => _agentsUrl.contains(_placeholderHost);
-
-  static void _warnPlaceholderHost() => debugPrint(
-      'SupportAgentCatalog: replace the _agentsUrl placeholder with your business server domain');
 
   /// The logged-in SDKAppID, or null before login.
   static int? _loginSdkAppID() {
@@ -211,10 +203,6 @@ class SupportAgentCatalog {
   /// the bot's nickname and welcome, or null on missing credentials, network or
   /// auth failure.
   static Future<_BotInfo?> _requestBotInfo(String userID) async {
-    if (_isPlaceholderHost) {
-      _warnPlaceholderHost();
-      return null;
-    }
     try {
       final uri = Uri.tryParse(_agentsUrl)?.resolve(_agentCheckPath);
       final (loginUserID, userSig) = await _loginCredentials();
@@ -258,10 +246,6 @@ class SupportAgentCatalog {
   /// Fetches the assistants of the logged-in SDKAppID. Returns null when the
   /// request failed, so callers can keep their snapshot.
   static Future<List<AIAssistantAgent>?> _requestDirectory() async {
-    if (_isPlaceholderHost) {
-      _warnPlaceholderHost();
-      return const [];
-    }
     try {
       final sdkAppID = _loginSdkAppID();
       final base = Uri.parse(_agentsUrl);
@@ -283,10 +267,6 @@ class SupportAgentCatalog {
   }
 
   static Future<AIAssistantHandoffStatus> fetchHandoffStatus() async {
-    if (_isPlaceholderHost) {
-      _warnPlaceholderHost();
-      return AIAssistantHandoffStatus.inactive;
-    }
     try {
       final uri = Uri.tryParse(_agentsUrl)?.resolve(_handoffStatusPath);
       final (userID, userSig) = await _loginCredentials();

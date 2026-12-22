@@ -1,4 +1,5 @@
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 /// Minimal key-value backend used by [VoiceMessageConfig].
 ///

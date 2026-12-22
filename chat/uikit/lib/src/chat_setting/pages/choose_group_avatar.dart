@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:flutter/material.dart' hide IconButton;
 
 import '../widgets/avatar_selector.dart';
@@ -54,14 +54,14 @@ class ChooseGroupAvatarState extends State<ChooseGroupAvatar> {
         backgroundColor: colorsTheme.bgColorTopBar,
         scrolledUnderElevation: 0,
         leading: IconButton.buttonContent(
-          content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: ButtonType.noBorder,
           size: ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
           chatLocale.chooseAvatar,
-          style: FontScheme.caption1Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
@@ -77,13 +77,6 @@ class ChooseGroupAvatarState extends State<ChooseGroupAvatar> {
             ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
       ),
       body: AvatarSelector(
         avatarURLs: groupAvatars,

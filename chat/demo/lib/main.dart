@@ -1,27 +1,21 @@
-import 'dart:io' show Platform;
+import 'dart:async';
 
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tencent_calls_uikit/tencent_calls_uikit.dart';
+import 'package:tencent_calls_uikit/tencent_calls_uikit.dart' show TUICallKit;
 import 'package:tencent_cloud_chat_push/tencent_cloud_chat_push.dart';
 
 import 'common/ai_home_hint_store.dart';
 import 'common/language/gen/demo_localizations.dart';
-import 'common/message_input_call_red_dot_store.dart';
 import 'common/undisplayed_custom_message.dart';
 import 'custom_messages/custom_link_message.dart';
 import 'login_page.dart';
 import 'splash_page.dart';
 import 'package:tencent_cloud_chat_sdk/tencent_im_sdk_plugin.dart';
 
-// HarmonyOS(纯血鸿蒙)判断。CallKit 主干未支持鸿蒙,所有 TUICallKit / CallStore
-// 调用都要在此 guard 下跳过,否则会因为 native 端 method channel 不存在而挂起。
-// Android/iOS 完全走原流程,不受影响。
-bool get _isOhos => Platform.operatingSystem == 'ohos';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,16 +28,6 @@ void main() async {
   TencentCloudChatPush().registerOnAppWakeUpEvent(onAppWakeUpEvent: () async {
     debugPrint('onAppWakeUpEvent onAppWakeUpEvent');
     await _setTestEnvironment();
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    final userID = prefs.getString(LoginScreen.DEV_LOGIN_USER_ID);
-    final userSig = prefs.getString(LoginScreen.DEV_LOGIN_USER_SIG);
-    if (!_isOhos) {
-      TUICallKit.instance.login(
-        SDKAPPID,
-        userID ?? "",
-        userSig ?? "",
-      );
-    }
   });
 
   runApp(const MyApp());
@@ -75,12 +59,15 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    final callKit = TUICallKit.instance;
+    callKit.enableIncomingBanner(true);
+    unawaited(callKit.enableFloatWindow(true));
+    unawaited(callKit.enableAITranscriber(false));
     _initializeApp();
   }
 
   Future<void> _initializeApp() async {
     await AppBuilder.init(path: 'assets/appConfig.json');
-    await MessageInputCallRedDotStore.load();
     await AIHomeHintStore.load();
 
     if (mounted) {
@@ -95,7 +82,6 @@ class _MyAppState extends State<MyApp> {
     if (!_isInitialized) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        navigatorObservers: _isOhos ? const [] : [TUICallKit.navigatorObserver],
         home: Scaffold(
           body: Center(
             child: CircularProgressIndicator(),
@@ -118,16 +104,15 @@ class _MyAppState extends State<MyApp> {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'TUIKit Next Demo',
-            navigatorObservers: _isOhos ? const [] : [TUICallKit.navigatorObserver],
+            navigatorObservers: [TUICallKit.navigatorObserver],
             localizationsDelegates: const [
-              AtomicLocalizations.delegate,
               DemoLocalizations.delegate,
               ChatLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            supportedLocales: AtomicLocalizations.supportedLocales,
+            supportedLocales: ChatLocalizations.supportedLocales,
             locale: localeProvider.locale,
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1C66E5)),

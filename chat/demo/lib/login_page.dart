@@ -1,11 +1,10 @@
-import 'dart:io' show Platform;
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tencent_calls_uikit/tencent_calls_uikit.dart';
 import 'package:tencent_cloud_chat_push/tencent_cloud_chat_push.dart';
 import 'package:uikit_next/pages/home_page.dart';
 import 'package:uikit_next/signature/GenerateUserSig.dart';
@@ -15,11 +14,6 @@ import 'package:tencent_cloud_chat_sdk/tencent_im_sdk_plugin.dart';
 const int SDKAPPID = 0;
 const String SECRETKEY = "";
 const int EXPIRE_TIME = 604800; // 7 day = 7 x 24 x 60 x 60 = 604800
-
-// HarmonyOS(纯血鸿蒙)判断。CallKit 主干未支持鸿蒙,所有 TUICallKit / CallStore
-// 调用都要在此 guard 下跳过,否则会因为 native 端 method channel 不存在而挂起。
-// Android/iOS 完全走原流程,不受影响。
-bool get _isOhos => Platform.operatingSystem == 'ohos';
 
 class LoginInfoState extends ChangeNotifier {
   bool isLoggedIn = false;
@@ -46,10 +40,33 @@ class LoginInfoState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _saveTestEnvironmentConfig(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool("testEnvironment", value);
+    isTestEnvironment = value;
+    notifyListeners();
+  }
+
+  Future<void> setTestEnvironment() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isTest = prefs.getBool("testEnvironment") ?? false;
+    if (!isTest) return;
+    
+    try {
+      Map<String, dynamic> param = {"request_set_env_param": true};
+      await TencentImSDKPlugin.v2TIMManager.callExperimentalAPI(api: "internal_operation_set_env", param: param);
+      debugPrint("测试环境已启用");
+    } catch (e) {
+      debugPrint("设置测试环境失败: $e");
+    }
+  }
+
   Future<bool> login(String userID) async {
     isLoggingIn = true;
     loginError = null;
     notifyListeners();
+
+    setTestEnvironment();
 
     final userSig = GenerateDevUsersigForTest(
       sdkappid: SDKAPPID,
@@ -59,9 +76,6 @@ class LoginInfoState extends ChangeNotifier {
       expireTime: EXPIRE_TIME,
     );
 
-    if (!_isOhos) {
-      TUICallKit.instance.login(SDKAPPID, userID, userSig);
-    }
     final result = await LoginStore.shared.login(
       sdkAppID: SDKAPPID,
       userID: userID,
@@ -70,9 +84,12 @@ class LoginInfoState extends ChangeNotifier {
     if (result.errorCode == 0) {
       _saveLoginToken(userID, userSig);
       _initPush();
-      if (!_isOhos) {
-        TUICallKit.instance.enableFloatWindow(true);
-      }
+      unawaited(CallStore.shared.callExperimentalAPI(
+        {'api': 'enableMultiDeviceAbility', 'params': {'enabled': true}},
+        callback: (code, _, __) {
+          if (code != 0) debugPrint('CallKit enableMultiDeviceAbility failed: $code');
+        },
+      ));
       isLoggedIn = true;
       currentUserID = userID;
       isLoggingIn = false;
@@ -88,15 +105,10 @@ class LoginInfoState extends ChangeNotifier {
   }
 
   Future<bool> logout() async {
-    if (!_isOhos) {
-      if (CallStore.shared.state.selfInfo.value.status == CallParticipantStatus.accept) {
-        await CallStore.shared.hangup();
-      }
+    if (CallStore.shared.state.selfInfo.value.status == CallParticipantStatus.accept) {
+      await CallStore.shared.hangup();
     }
     final result = await LoginStore.shared.logout();
-    if (!_isOhos) {
-      TUICallKit.instance.logout();
-    }
     if (result.errorCode == 0) {
       _removeLoginToken();
       isLoggedIn = false;
@@ -127,9 +139,9 @@ class LoginInfoState extends ChangeNotifier {
 
   void _initPush() async {
     final TencentCloudChatPush tencentCloudChatPush = TencentCloudChatPush();
-    int apnsCertificateID = 29064;
+    int apnsCertificateID =  29064;
     if (kReleaseMode) {
-      apnsCertificateID = 32321;
+      apnsCertificateID =  32321;
     }
 
     tencentCloudChatPush.registerPush(
@@ -247,6 +259,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey.withOpacity(0.2)),
+                    ),
+                    child: SwitchListTile(
+                      title: const Text("测试环境", style: TextStyle(fontSize: 14)),
+                      subtitle: const Text("开启后将连接到测试服务器", 
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      value: loginState.isTestEnvironment,
+                      onChanged: loginState.isLoggingIn
+                          ? null
+                          : (value) => loginState._saveTestEnvironmentConfig(value),
+                      activeColor: Theme.of(context).primaryColor,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
                   if (loginState.loginError != null) ...[
                     const SizedBox(height: 16),
                     Text(

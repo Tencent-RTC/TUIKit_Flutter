@@ -9,6 +9,12 @@ class DemoLocalizationsAr extends DemoLocalizations {
   DemoLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get report => 'إبلاغ';
+
+  @override
+  String get openBrowserFailed => 'لا يوجد تطبيق لفتح الرابط';
+
+  @override
   String get customMessageMenuTitle => 'رسالة مخصصة';
 
   @override
@@ -192,4 +198,20 @@ class DemoLocalizationsAr extends DemoLocalizations {
 
   @override
   String get aiCtaClose => 'Close';
+
+  @override
+  String get profileAvatar => 'الصورة الشخصية';
+
+  @override
+  String get profileNickname => 'الاسم المستعار';
+
+  @override
+  String get personalInfo => 'المعلومات الشخصية';
+
+  @override
+  String get logoutConfirmDesc =>
+      'لن يؤدي تسجيل الخروج إلى حذف أي سجل. يمكنك الاستمرار في استخدام هذا الحساب عند تسجيل الدخول في المرة القادمة.';
+
+  @override
+  String get clearAllUnreadDone => 'تم مسح كل الرسائل غير المقروءة';
 }

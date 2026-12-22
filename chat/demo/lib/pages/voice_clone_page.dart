@@ -138,20 +138,30 @@ class _VoiceClonePageState extends State<VoiceClonePage> {
     );
   }
 
+  Future<void> _showInfoDialog({required String title, required String content}) {
+    final chatLocale = ChatLocalizations.of(context);
+    final completer = Completer<void>();
+    AtomicAlertDialog.showWithConfig(
+      context,
+      config: AlertDialogConfig(
+        title: title,
+        content: content,
+        confirmConfig: ButtonConfig(
+          text: chatLocale.voiceConfirm,
+          type: TextColorPreset.blue,
+          isBold: true,
+          onClick: completer.complete,
+        ),
+      ),
+    );
+    return completer.future;
+  }
+
   Future<void> _showTooShortDialog() async {
     final chatLocale = ChatLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(chatLocale.voiceCloneTooShortTitle),
-        content: Text(chatLocale.voiceCloneTooShortMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(chatLocale.voiceConfirm),
-          ),
-        ],
-      ),
+    await _showInfoDialog(
+      title: chatLocale.voiceCloneTooShortTitle,
+      content: chatLocale.voiceCloneTooShortMessage,
     );
   }
 
@@ -176,18 +186,9 @@ class _VoiceClonePageState extends State<VoiceClonePage> {
       await VoiceMessageConfig.instance
           .setSelectedVoice(voiceId: result.voiceId!, name: voiceName);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(chatLocale.voiceCloneSuccessTitle),
-          content: Text(chatLocale.voiceCloneSuccessMessage),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(chatLocale.voiceConfirm),
-            ),
-          ],
-        ),
+      await _showInfoDialog(
+        title: chatLocale.voiceCloneSuccessTitle,
+        content: chatLocale.voiceCloneSuccessMessage,
       );
       if (mounted) Navigator.of(context).pop();
     } else {
@@ -202,7 +203,7 @@ class _VoiceClonePageState extends State<VoiceClonePage> {
     final canSubmit = _recordedPath != null && !_submitting;
 
     return Scaffold(
-      backgroundColor: colors.bgColorInput,
+      backgroundColor: colors.bgColorDefault,
       appBar: SettingWidgets.buildAppBar(
         context: context,
         title: chatLocale.voiceClone,

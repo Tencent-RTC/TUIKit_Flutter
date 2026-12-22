@@ -1,5 +1,6 @@
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' hide AlertDialog;
 import 'package:flutter/material.dart';
+import 'package:uikit_next/common/language/gen/demo_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'choose_avatar_page.dart';
@@ -152,9 +153,10 @@ class _ProfilePageState extends State<ProfilePage> {
     return ChangeNotifierProvider.value(
       value: _loginStore,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(ChatLocalizations.of(context).contactInfo),
-          centerTitle: false,
+        backgroundColor: BaseThemeProvider.colorsOf(context).bgColorDefault,
+        appBar: SettingWidgets.buildAppBar(
+          context: context,
+          title: DemoLocalizations.of(context).personalInfo,
         ),
         body: Consumer<LoginStore>(
           builder: (context, loginStore, child) {
@@ -165,97 +167,91 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  void _openAvatarPicker(BuildContext context, String? currentAvatarUrl) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChooseAvatarPage(
+          currentAvatarUrl: currentAvatarUrl ?? '',
+        ),
+      ),
+    ).then((selectedAvatar) {
+      if (selectedAvatar != null) {
+        _updateUserInfo(avatarURL: selectedAvatar);
+      }
+    });
+  }
+
   Widget _buildBody(BuildContext context, LoginStore loginStore) {
     ChatLocalizations chatLocale = ChatLocalizations.of(context);
+    final demoLocale = DemoLocalizations.of(context);
     final currentUser = loginStore.loginState.loginUserInfo;
+    final displayName =
+        (currentUser?.nickname?.isEmpty ?? true) ? currentUser?.userID ?? '' : currentUser?.nickname ?? '';
 
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(32),
-          child: Column(
+    // 06-02: one grouped list — avatar (80pt row), nickname, account, signature,
+    // gender, birthday.
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          SizedBox(height: BaseThemeProvider.of(context).metrics.groupGap),
+          SettingWidgets.buildSettingGroup(
+            context: context,
             children: [
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ChooseAvatarPage(
-                        currentAvatarUrl: currentUser?.avatarURL ?? '',
-                      ),
-                    ),
-                  ).then((selectedAvatar) {
-                    if (selectedAvatar != null) {
-                      _updateUserInfo(avatarURL: selectedAvatar);
-                    }
-                  });
-                },
-                child: Avatar.image(
-                  url: currentUser?.avatarURL,
-                  name: currentUser?.nickname ?? currentUser?.userID,
-                  size: AvatarSize.xxl,
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                title: demoLocale.profileAvatar,
+                valueWidget: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Avatar.image(
+                    url: currentUser?.avatarURL,
+                    name: displayName,
+                    size: AvatarSize.l,
+                  ),
                 ),
+                onTap: () => _openAvatarPicker(context, currentUser?.avatarURL),
               ),
-              const SizedBox(height: 16),
-              GestureDetector(
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                title: demoLocale.profileNickname,
+                value: displayName,
                 onTap: () {
                   showNicknameEditDialog(context, chatLocale, currentUser?.nickname);
                 },
-                child: Text(
-                  currentUser?.nickname ?? currentUser?.userID ?? '',
-                  style: FontScheme.body4Regular.copyWith(
-                    color: BaseThemeProvider.colorsOf(context).textColorPrimary,
-                  ),
-                ),
+              ),
+              SettingWidgets.buildInfoRow(
+                context: context,
+                title: chatLocale.userID,
+                value: currentUser?.userID ?? "",
+              ),
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                title: chatLocale.signature,
+                value: currentUser?.selfSignature ?? "",
+                onTap: () {
+                  showSignatureEditDialog(context, chatLocale, currentUser?.selfSignature);
+                },
+              ),
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                title: chatLocale.gender,
+                value: getGenderName(chatLocale, currentUser?.gender),
+                onTap: () {
+                  showGenderSelector(context, chatLocale, currentUser?.gender);
+                },
+              ),
+              SettingWidgets.buildNavigationRow(
+                context: context,
+                title: chatLocale.birthday,
+                value: getBirthdayString(chatLocale, currentUser?.birthday),
+                onTap: () {
+                  showBirthdayPicker(context, currentUser?.birthday);
+                },
               ),
             ],
           ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                const SizedBox(height: 24),
-                SettingWidgets.buildSettingGroup(
-                  context: context,
-                  children: [
-                    SettingWidgets.buildInfoRow(
-                      context: context,
-                      title: chatLocale.userID,
-                      value: currentUser?.userID ?? "",
-                    ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.signature,
-                      value: currentUser?.selfSignature ?? "",
-                      onTap: () {
-                        showSignatureEditDialog(context, chatLocale, currentUser?.selfSignature);
-                      },
-                    ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.gender,
-                      value: getGenderName(chatLocale, currentUser?.gender),
-                      onTap: () {
-                        showGenderSelector(context, chatLocale, currentUser?.gender);
-                      },
-                    ),
-                    SettingWidgets.buildNavigationRow(
-                      context: context,
-                      title: chatLocale.birthday,
-                      value: getBirthdayString(chatLocale, currentUser?.birthday),
-                      onTap: () {
-                        showBirthdayPicker(context, currentUser?.birthday);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

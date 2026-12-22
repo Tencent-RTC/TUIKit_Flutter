@@ -1,17 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/theme/color_scheme.dart';
-import 'package:tuikit_atomic_x/base_component/theme/font.dart';
-import 'package:tuikit_atomic_x/base_component/theme/theme_state.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/color_scheme.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/font.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/theme_state.dart';
 import 'package:tencent_chat_uikit/src/third_party/azlistview/azlistview.dart';
-import 'package:tencent_chat_uikit/src/third_party/lpinyin/lpinyin.dart';
+import 'package:tencent_chat_uikit/src/common/utils/pinyin_initial.dart';
 
-import 'package:tuikit_atomic_x/base_component/basic_controls/avatar.dart';
+import 'package:tencent_chat_uikit/src/base_component/basic_controls/avatar.dart';
 
 /// Row metrics shared by the list item and its divider, so the divider always
 /// starts where the label starts.
 const double azItemHorizontalPadding = 16;
 const double azItemAvatarSpacing = 12;
 const AvatarSize azItemAvatarSize = AvatarSize.m;
+
+/// contactItemH (00-04).
+const double azItemHeight = 56;
+
+/// Letter section header height (01-07 / 05-01).
+const double azSectionHeaderHeight = 32;
+
+/// Index tag for [name], same rule as Android View AtomicAZOrderedList.getFirstLetter:
+/// ASCII letter -> upper case; Chinese -> first pinyin letter; anything else
+/// (digit, emoji, symbol, other scripts, empty) -> "#".
+/// The first character is taken by grapheme so emoji / surrogate pairs are
+/// never split into an invalid UTF-16 string (which makes text layout throw).
+String azIndexTagOf(String name) {
+  if (name.isEmpty) return '#';
+  final String first = name.characters.first;
+  if (RegExp(r'^[A-Za-z]$').hasMatch(first)) {
+    return first.toUpperCase();
+  }
+  return pinyinInitialOf(first) ?? '#';
+}
+
+/// Sort order shared by AZ lists: letter groups A-Z, "#" last, then label
+/// case-insensitively inside a group (Android View groupAndSort).
+int azCompareTagged(String tagA, String labelA, String tagB, String labelB) {
+  if (tagA == '#' && tagB != '#') return 1;
+  if (tagA != '#' && tagB == '#') return -1;
+  if (tagA == tagB) {
+    return labelA.toLowerCase().compareTo(labelB.toLowerCase());
+  }
+  return tagA.compareTo(tagB);
+}
 
 class AZOrderedListItem {
   final String key;
@@ -46,10 +77,13 @@ class AZOrderedListConfig {
 class ItemModel extends ISuspensionBean {
   final AZOrderedListItem item;
   String tagIndex = '';
-  String namePinyin = '';
   bool isSelected = false;
 
-  ItemModel({required this.item});
+  /// Placeholder row that renders [AZOrderedList.header] inside the scroll
+  /// view, so the header scrolls with the list like Android View.
+  final bool isHeader;
+
+  ItemModel({required this.item, this.isHeader = false});
 
   @override
   String getSuspensionTag() => tagIndex;
@@ -106,35 +140,12 @@ class _AZOrderedListState extends State<AZOrderedList> {
       final model = ItemModel(item: item);
       final name = item.label;
 
-      model.namePinyin = PinyinHelper.getPinyinE(name);
-
-      if (name.isNotEmpty) {
-        String firstChar = name[0].toUpperCase();
-        if (RegExp(r'^[A-Z]$').hasMatch(firstChar)) {
-          model.tagIndex = firstChar;
-        } else {
-          String pinyin = PinyinHelper.getFirstWordPinyin(name);
-          if (pinyin.isNotEmpty) {
-            model.tagIndex = pinyin[0].toUpperCase();
-          } else {
-            model.tagIndex = '#';
-          }
-        }
-      } else {
-        model.tagIndex = '#';
-      }
+      model.tagIndex = azIndexTagOf(name);
 
       showList.add(model);
     }
 
-    showList.sort((a, b) {
-      if (a.tagIndex == '#' && b.tagIndex != '#') return 1;
-      if (a.tagIndex != '#' && b.tagIndex == '#') return -1;
-      if (a.tagIndex == b.tagIndex) {
-        return a.item.label.compareTo(b.item.label);
-      }
-      return a.tagIndex.compareTo(b.tagIndex);
-    });
+    showList.sort((a, b) => azCompareTagged(a.tagIndex, a.item.label, b.tagIndex, b.item.label));
 
     SuspensionUtil.setShowSuspensionStatus(showList);
 
@@ -170,8 +181,7 @@ class _AZOrderedListState extends State<AZOrderedList> {
             const SizedBox(height: 16),
             Text(
               widget.config.emptyText,
-              style: TextStyle(
-                fontSize: 16,
+              style: FontScheme.fontSubBody.copyWith(
                 color: colorsTheme.textColorSecondary,
               ),
             ),
@@ -179,60 +189,24 @@ class _AZOrderedListState extends State<AZOrderedList> {
         ),
       );
     } else {
-      if (widget.config.showIndexBar) {
-        listView = AzListView(
-          data: _itemList,
-          itemCount: _itemList.length,
-          itemBuilder: (context, index) {
-            final itemModel = _itemList[index];
-            return _buildItemWidget(itemModel);
-          },
-          physics: const BouncingScrollPhysics(),
-          susItemBuilder: (context, index) {
-            final itemModel = _itemList[index];
-            return _buildSuspensionWidget(itemModel.getSuspensionTag());
-          },
-          indexBarData: SuspensionUtil.getTagIndexList(_itemList).where((element) => element != "#").toList(),
-          indexBarOptions: IndexBarOptions(
-            needRebuild: true,
-            ignoreDragCancel: true,
-            downTextStyle: TextStyle(fontSize: 12, color: colorsTheme.textColorButton),
-            downItemDecoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colorsTheme.buttonColorPrimaryDefault,
-            ),
-            indexHintWidth: 40,
-            indexHintHeight: 40,
-            indexHintDecoration: BoxDecoration(
-              color: colorsTheme.buttonColorPrimaryDefault,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            indexHintAlignment: Alignment.centerRight,
-            indexHintChildAlignment: Alignment.center,
-            indexHintOffset: const Offset(-20, 0),
-            indexHintTextStyle: TextStyle(
-              fontSize: 20,
-              color: colorsTheme.textColorButton,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        );
-      } else {
-        listView = AzListView(
-          data: _itemList,
-          itemCount: _itemList.length,
-          itemBuilder: (context, index) {
-            final itemModel = _itemList[index];
-            return _buildItemWidget(itemModel);
-          },
-          physics: const BouncingScrollPhysics(),
-          susItemBuilder: (context, index) {
-            final itemModel = _itemList[index];
-            return _buildSuspensionWidget(itemModel.getSuspensionTag());
-          },
-          indexBarData: const [],
-        );
-      }
+      // The header scrolls with the rows (Android View adds it as the first
+      // RecyclerView item); it is a non-suspension bean with an empty tag.
+      final List<ItemModel> beans = [
+        if (widget.header != null)
+          ItemModel(item: const AZOrderedListItem(key: '', label: ''), isHeader: true)..isShowSuspension = false,
+        ..._itemList,
+      ];
+      listView = Container(
+        color: colorsTheme.listColorDefault,
+        child: _buildScrollingList(beans),
+      );
+      if (widget.footer == null) return listView;
+      return Column(
+        children: [
+          Expanded(child: listView),
+          widget.footer!,
+        ],
+      );
     }
 
     if (widget.header != null || widget.footer != null) {
@@ -241,7 +215,7 @@ class _AZOrderedListState extends State<AZOrderedList> {
           if (widget.header != null) widget.header!,
           Expanded(
             child: Container(
-              color: colorsTheme.bgColorInput,
+              color: colorsTheme.listColorDefault,
               child: listView,
             ),
           ),
@@ -251,6 +225,46 @@ class _AZOrderedListState extends State<AZOrderedList> {
     }
 
     return listView;
+  }
+
+  Widget _buildBeanWidget(ItemModel bean) {
+    if (bean.isHeader) return widget.header ?? const SizedBox.shrink();
+    return _buildItemWidget(bean);
+  }
+
+  Widget _buildScrollingList(List<ItemModel> beans) {
+    return AzListView(
+      data: beans,
+      itemCount: beans.length,
+      itemBuilder: (context, index) => _buildBeanWidget(beans[index]),
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+      susItemHeight: azSectionHeaderHeight,
+      susItemBuilder: (context, index) => _buildSuspensionWidget(beans[index].getSuspensionTag()),
+      // Android View shows every group letter in the index bar, "#" included.
+      indexBarData: widget.config.showIndexBar ? SuspensionUtil.getTagIndexList(_itemList) : const [],
+      indexBarOptions: IndexBarOptions(
+        needRebuild: true,
+        ignoreDragCancel: true,
+        textStyle: FontScheme.fontTab.copyWith(color: colorsTheme.textColorSecondary),
+        downTextStyle: FontScheme.fontTab.copyWith(color: colorsTheme.textColorButton),
+        downItemDecoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colorsTheme.buttonColorPrimaryDefault,
+        ),
+        indexHintWidth: 40,
+        indexHintHeight: 40,
+        indexHintDecoration: BoxDecoration(
+          color: colorsTheme.buttonColorPrimaryDefault,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        indexHintAlignment: Alignment.centerRight,
+        indexHintChildAlignment: Alignment.center,
+        indexHintOffset: const Offset(-20, 0),
+        indexHintTextStyle: FontScheme.fontProfileName.copyWith(
+          color: colorsTheme.textColorButton,
+        ),
+      ),
+    );
   }
 
   Widget _buildItemWidget(ItemModel itemModel) {
@@ -267,7 +281,7 @@ class _AZOrderedListState extends State<AZOrderedList> {
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: azItemHorizontalPadding,
-                vertical: 12,
+                vertical: (azItemHeight - 40) / 2,
               ),
               child: Row(
                 children: [
@@ -284,7 +298,7 @@ class _AZOrderedListState extends State<AZOrderedList> {
                         Flexible(
                           child: Text(
                             item.label,
-                            style: FontScheme.body4Regular.copyWith(
+                            style: FontScheme.fontBody.copyWith(
                               color: colorsTheme.textColorPrimary,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -308,20 +322,23 @@ class _AZOrderedListState extends State<AZOrderedList> {
   }
 
   Widget _buildSuspensionWidget(String tag) {
-    if (tag == "#") {
+    // Empty tag = the scrolling header placeholder. "#" gets a section
+    // header like every other group (Android View AtomicAZOrderedList).
+    if (tag.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    // 01-07 / 05-01: 32pt letter header on the bottom-bar gray.
     return Container(
-      height: 40,
-      width: MediaQuery.of(context).size.width,
-      padding: const EdgeInsets.only(left: azItemHorizontalPadding),
-      alignment: Alignment.centerLeft,
-      color: colorsTheme.bgColorInput,
+      height: azSectionHeaderHeight,
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.only(start: azItemHorizontalPadding),
+      alignment: AlignmentDirectional.centerStart,
+      color: colorsTheme.bgColorBottomBar,
       child: Text(
         tag,
-        style: FontScheme.caption2Regular.copyWith(
-          color: colorsTheme.textColorTertiary,
+        style: FontScheme.fontSummary.copyWith(
+          color: colorsTheme.textColorSecondary,
         ),
       ),
     );
@@ -332,14 +349,13 @@ class _AZOrderedListState extends State<AZOrderedList> {
 /// stops [azItemHorizontalPadding] short of the right edge.
 Widget buildAZItemDivider(SemanticColorScheme colorsTheme) {
   return Padding(
-    padding: EdgeInsets.only(
-      left: azItemHorizontalPadding + azItemAvatarSize.value + azItemAvatarSpacing,
-      right: azItemHorizontalPadding,
+    padding: EdgeInsetsDirectional.only(
+      start: azItemHorizontalPadding + azItemAvatarSize.value + azItemAvatarSpacing,
     ),
     child: Divider(
       height: 0.5,
       thickness: 0.5,
-      color: colorsTheme.strokeColorPrimary,
+      color: colorsTheme.strokeColorSecondary,
     ),
   );
 }

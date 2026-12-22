@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/utils/app_builder.dart';
+import 'package:tencent_chat_uikit/src/base_component/utils/app_builder.dart';
 
 import 'message_input_more_action.dart';
 
@@ -8,21 +8,20 @@ abstract class MessageInputConfigProtocol {
   bool get isShowEmoji;
   bool get enableReadReceipt;
   bool get enableMention;
-  bool get enableVoiceToTextOnRecord;
+  bool get enableAudioToTextOnRecord;
 
   /// 长按录音滑到「转文字」时是否边说边出字。
   ///
   /// 设备不支持实时采集（非 Android 10+ / iOS）时自动退回「松手后上传整段音频再识别」，
   /// 见 `lib/src/message_input/asr/realtime_asr.dart`。
-  bool get enableRealtimeVoiceToText;
+  bool get enableRealtimeAudioToText;
 
   /// 长按录音松手是否发送原语音，以及转文字草稿里是否保留「发送原语音」。
   ///
   /// 关掉后只剩取消和转文字：松手不在「转文字」上一律按取消处理，提示改为「滑到转文字」。
   /// 机器人还不识别语音消息时关掉，普通会话默认开着。
-  bool get enableSendRecordedVoice;
+  bool get enableSendRecordedAudio;
 
-  /// More panel items (order matches the more panel UI)
   bool get isShowAlbum;
   bool get isShowPhotoTaker;
   bool get isShowVideoRecorder;
@@ -65,9 +64,9 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
   final bool? _userIsShowEmoji;
   final bool? _userEnableReadReceipt;
   final bool? _userEnableMention;
-  final bool? _userEnableVoiceToTextOnRecord;
-  final bool? _userEnableRealtimeVoiceToText;
-  final bool? _userEnableSendRecordedVoice;
+  final bool? _userEnableAudioToTextOnRecord;
+  final bool? _userEnableRealtimeAudioToText;
+  final bool? _userEnableSendRecordedAudio;
   final bool? _userIsShowAlbum;
   final bool? _userIsShowPhotoTaker;
   final bool? _userIsShowVideoRecorder;
@@ -103,13 +102,13 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
   bool get enableMention => _userEnableMention ?? true;
 
   @override
-  bool get enableVoiceToTextOnRecord => _userEnableVoiceToTextOnRecord ?? true;
+  bool get enableAudioToTextOnRecord => _userEnableAudioToTextOnRecord ?? true;
 
   @override
-  bool get enableRealtimeVoiceToText => _userEnableRealtimeVoiceToText ?? true;
+  bool get enableRealtimeAudioToText => _userEnableRealtimeAudioToText ?? true;
 
   @override
-  bool get enableSendRecordedVoice => _userEnableSendRecordedVoice ?? true;
+  bool get enableSendRecordedAudio => _userEnableSendRecordedAudio ?? true;
 
   @override
   bool get isShowAlbum => _userIsShowAlbum ?? true;
@@ -153,9 +152,9 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
     bool? isShowEmoji,
     bool? enableReadReceipt,
     bool? enableMention,
-    bool? enableVoiceToTextOnRecord,
-    bool? enableRealtimeVoiceToText,
-    bool? enableSendRecordedVoice,
+    bool? enableAudioToTextOnRecord,
+    bool? enableRealtimeAudioToText,
+    bool? enableSendRecordedAudio,
     bool? isShowAlbum,
     bool? isShowPhotoTaker,
     bool? isShowVideoRecorder,
@@ -179,9 +178,9 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
         _userIsShowEmoji = isShowEmoji,
         _userEnableReadReceipt = enableReadReceipt,
         _userEnableMention = enableMention,
-        _userEnableVoiceToTextOnRecord = enableVoiceToTextOnRecord,
-        _userEnableRealtimeVoiceToText = enableRealtimeVoiceToText,
-        _userEnableSendRecordedVoice = enableSendRecordedVoice,
+        _userEnableAudioToTextOnRecord = enableAudioToTextOnRecord,
+        _userEnableRealtimeAudioToText = enableRealtimeAudioToText,
+        _userEnableSendRecordedAudio = enableSendRecordedAudio,
         _userIsShowAlbum = isShowAlbum,
         _userIsShowPhotoTaker = isShowPhotoTaker,
         _userIsShowVideoRecorder = isShowVideoRecorder,
@@ -198,9 +197,9 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
     bool? isShowEmoji,
     bool? enableReadReceipt,
     bool? enableMention,
-    bool? enableVoiceToTextOnRecord,
-    bool? enableRealtimeVoiceToText,
-    bool? enableSendRecordedVoice,
+    bool? enableAudioToTextOnRecord,
+    bool? enableRealtimeAudioToText,
+    bool? enableSendRecordedAudio,
     bool? isShowAlbum,
     bool? isShowPhotoTaker,
     bool? isShowVideoRecorder,
@@ -220,9 +219,9 @@ class ChatMessageInputConfig implements MessageInputConfigProtocol {
       isShowEmoji: isShowEmoji ?? _userIsShowEmoji,
       enableReadReceipt: enableReadReceipt ?? _userEnableReadReceipt,
       enableMention: enableMention ?? _userEnableMention,
-      enableVoiceToTextOnRecord: enableVoiceToTextOnRecord ?? _userEnableVoiceToTextOnRecord,
-      enableRealtimeVoiceToText: enableRealtimeVoiceToText ?? _userEnableRealtimeVoiceToText,
-      enableSendRecordedVoice: enableSendRecordedVoice ?? _userEnableSendRecordedVoice,
+      enableAudioToTextOnRecord: enableAudioToTextOnRecord ?? _userEnableAudioToTextOnRecord,
+      enableRealtimeAudioToText: enableRealtimeAudioToText ?? _userEnableRealtimeAudioToText,
+      enableSendRecordedAudio: enableSendRecordedAudio ?? _userEnableSendRecordedAudio,
       isShowAlbum: isShowAlbum ?? _userIsShowAlbum,
       isShowPhotoTaker: isShowPhotoTaker ?? _userIsShowPhotoTaker,
       isShowVideoRecorder: isShowVideoRecorder ?? _userIsShowVideoRecorder,

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
 
 import '../../ai/tts/tts_playback_helper.dart';
 import '../../ai/tts/voice_message_config.dart';
@@ -33,7 +33,6 @@ class ListenFromHereController extends ChangeNotifier {
   bool get isLoading => _loading;
   String get currentText => _currentText;
 
-  /// Start playing from [fromMessageId] downward (to the newest message).
   Future<void> start({
     required List<MessageInfo> messages,
     required String fromMessageId,
@@ -73,7 +72,6 @@ class ListenFromHereController extends ChangeNotifier {
 
     final audioPath = item.audioPath;
 
-    // Same-sender audio items carry no spoken prefix → play the audio directly.
     if (item.speechText.isEmpty &&
         audioPath != null &&
         audioPath.isNotEmpty) {
@@ -93,7 +91,6 @@ class ListenFromHereController extends ChangeNotifier {
       onComplete: () {
         if (!_active) return;
         if (audioPath != null && audioPath.isNotEmpty) {
-          // Voice message: play the original audio right after the prefix.
           _playAudio(audioPath);
         } else {
           _advance();

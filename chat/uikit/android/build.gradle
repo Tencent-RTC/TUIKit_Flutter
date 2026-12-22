@@ -54,6 +54,7 @@ android {
         test.java.srcDirs += "src/test/kotlin"
         main.res.srcDirs = [
             "src/main/res",
+            "src/main/res-base-component",
             "src/main/res-video-recorder"
         ]
     }
@@ -114,6 +115,8 @@ android {
         // Kotlin Serialization
         implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
 
+        // AlbumPicker SDK (album_picker module: AlbumPickerHandler / CompressQuality)
+        implementation("io.trtc.uikit:albumpicker:1.0.0.+")
         implementation("io.trtc.uikit:albumpickercore:1.0.0.+")
 
         // Media3 ExoPlayer (VideoPlayer uses ExoPlayer)

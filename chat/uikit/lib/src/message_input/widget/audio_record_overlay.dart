@@ -3,8 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tencent_chat_uikit/src/audio_recoder/audio_recorder.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/audio_recorder/audio_recorder.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/ai/ai_media_process_manager.dart';
 import 'package:tencent_chat_uikit/src/ai/tts/tts_playback_helper.dart';
 import 'package:tencent_chat_uikit/src/ai/tts/tts_text_sanitizer.dart';
@@ -18,12 +18,12 @@ import 'package:tencent_chat_uikit/src/message_input/src/record_pointer_up_actio
 ///
 /// - [recording]: default state on overlay show. Waveform + cancel (and optional
 ///   convert) buttons + release-to-* hint.
-/// - [converting]: voice-to-text in progress. Three-dot animation in a blue
-///   bubble. Bottom buttons stay visible but ignore taps.
+/// - [converting]: voice-to-text in progress. Three-dot animation; bottom
+///   buttons stay visible but ignore taps.
 /// - [editing]: conversion succeeded. Editable TextField with converted text +
 ///   three buttons (cancel / send original / send text).
-/// - [error]: conversion failed (or returned empty / timed out). Red bubble
-///   with localized error text. Any tap on the overlay closes it.
+/// - [error]: conversion failed (or returned empty / timed out). Any tap on the
+///   overlay closes it.
 enum _OverlayState { recording, converting, editing, error }
 
 const double _recognitionBubbleBottomRatio = 0.34;
@@ -61,47 +61,51 @@ double recognitionBubbleTop({
 @visibleForTesting
 const double recordingHintSlotHeight = 20;
 
+const double _kRecordButtonSize = 72;
+const double _kRecordButtonHoverSize = 84;
+const double _kRecordButtonIdleAlpha = 0.18;
+
+/// Height of the curved "release to send" area above the safe-area inset.
+const double _kRecordArcHeight = 115;
+
 @visibleForTesting
 const double recognitionWaveformViewportHeight = 24;
 
-/// Audio recording overlay widget that follows WeChat-style recording UI.
-///
-/// Design states (from Figma):
-/// 1. Recording: gradient overlay + waveform + releaseToSend hint + centered
-///    cancel button (and optional convert button when [enableVoiceToText] is
-///    true).
-/// 2. Cancel hover: cancel button highlights (red), hint becomes
-///    releaseToCancel, waveform turns red.
-/// 3. Convert hover: convert button highlights (blue), hint becomes
-///    releaseToConvert.
-/// 4. Countdown: last 10s shows recordCountdownTips hint.
-/// 5. Converting / Editing / Error: see [_OverlayState].
+@visibleForTesting
+String formatRecordingDuration(int durationMs) {
+  final totalSeconds = durationMs <= 0 ? 0 : durationMs ~/ 1000;
+  final minutes = totalSeconds ~/ 60;
+  final seconds = totalSeconds % 60;
+  return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+}
+
+/// Press-to-talk recording overlay. Hovering cancel turns it red, hovering
+/// convert highlights the convert button, and the last 10s show a
+/// countdown. Later states: see [_OverlayState].
 class AudioRecordOverlay extends StatefulWidget {
-  /// Fired when recording finishes successfully and the original audio is to
-  /// be sent (default release-to-send, OR user pressed "send original voice"
-  /// in editing state).
-  final ValueChanged<RecordInfo> onRecordFinish;
+  final ValueChanged<RecordInfo> onSendAudio;
+  final AudioRecorder? recorder;
 
   /// Fired when the recording is cancelled (user dragged to cancel button,
   /// pressed cancel in editing state, or tapped the error bubble).
   final VoidCallback onRecordCancelled;
 
   /// Fired when the user accepts the converted text (and optionally edits it)
-  /// and presses "send" in editing state. Required when [enableVoiceToText]
+  /// and presses "send" in editing state. Required when [enableAudioToText]
   /// is true and the user reaches the editing state.
-  final ValueChanged<String>? onSendText;
+  final ValueChanged<String> onSendText;
 
   /// When true, recording state shows an additional convert-to-text button
   /// next to cancel; releasing on it triggers voice-to-text conversion.
-  final bool enableVoiceToText;
+  final bool enableAudioToText;
 
   /// 滑到「转文字」时边说边出字。还需要 [RealtimeAsr.provider] 已注入可用实现，
   /// 否则自动退回「松手后上传整段音频再识别」。
-  final bool enableRealtimeVoiceToText;
+  final bool enableRealtimeAudioToText;
 
   /// 松手是否发送原语音。false 时中间区域松手按取消处理、提示改为「滑到转文字」，
   /// 转文字结果里也不提供「发送原语音」。
-  final bool enableSendRecordedVoice;
+  final bool enableSendRecordedAudio;
 
   /// Manager that performs upload + voice-to-text conversion. Defaults to a
   /// real [AiMediaProcessManager] backed by SDK experimental APIs; tests can
@@ -115,12 +119,13 @@ class AudioRecordOverlay extends StatefulWidget {
 
   const AudioRecordOverlay({
     super.key,
-    required this.onRecordFinish,
+    required this.onSendAudio,
+    required this.onSendText,
     required this.onRecordCancelled,
-    this.onSendText,
-    this.enableVoiceToText = false,
-    this.enableRealtimeVoiceToText = true,
-    this.enableSendRecordedVoice = true,
+    this.recorder,
+    this.enableAudioToText = false,
+    this.enableRealtimeAudioToText = true,
+    this.enableSendRecordedAudio = true,
     this.mediaProcessManager,
     this.colorScheme,
     this.chatLocalizations,
@@ -132,10 +137,10 @@ class AudioRecordOverlay extends StatefulWidget {
 
 class AudioRecordOverlayState extends State<AudioRecordOverlay>
     with TickerProviderStateMixin {
-  late AudioRecorder _audioRecorder;
-  late AnimationController _waveAnimationController;
-  late AnimationController _dotsAnimationController;
-  late AiMediaProcessManager _mediaProcessManager;
+  late final AudioRecorder _audioRecorder;
+  late final AnimationController _waveAnimationController;
+  late final AnimationController _dotsAnimationController;
+  late final AiMediaProcessManager _mediaProcessManager;
 
   _OverlayState _state = _OverlayState.recording;
   bool _isRecording = false;
@@ -143,36 +148,24 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   bool _isFingerOverConvert = false;
   int _recordingDurationMs = 0;
 
-  /// File path of the recorded audio file. Captured when [stopRecordAndConvert]
-  /// finishes the recording so we can later "send original voice" from the
-  /// editing state without re-recording.
-  String? _capturedRecordPath;
-  int _capturedRecordDurationSec = 0;
+  RecordPointerUpAction? _releaseAction;
+  late final RecordInfo _originalAudio;
+  bool _closed = false;
 
-  /// Editing-state text controller. Created lazily when entering editing.
-  TextEditingController? _editingController;
-
-  /// Editing-state focus node. Initially does NOT request focus (so the
-  /// keyboard stays hidden in the preview sub-state). When the user taps
-  /// the text bubble, focus is requested and the bubble switches to its
-  /// "active editing" appearance (blue bg + white text + waveform hidden).
-  FocusNode? _editingFocusNode;
+  final _editingController = TextEditingController();
+  final _editingFocusNode = FocusNode();
 
   /// First ASR transcription text — the immutable source for translation.
   /// Switching languages always translates from this, never from a prior
   /// translation, to avoid cumulative information loss.
   String _asrOriginalText = '';
 
-  /// Current translated text; null when not translated (or translation undone).
   String? _translatedText;
 
-  /// True while a translate request is in flight.
   bool _isTranslating = false;
 
-  /// True while the editing-state "read aloud" TTS playback is active.
   bool _isPlayingTts = false;
 
-  /// Lazily-created TTS helper, reusing [_mediaProcessManager].
   TtsPlaybackHelper? _ttsHelper;
 
   /// 本次长按的实时识别会话。null 表示这次没跑实时识别（关掉了 / 没注入 provider /
@@ -192,10 +185,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   /// 手指是否已经滑到过「转文字」一次。会话按下时就建好了，这里只触发一次
   /// [RealtimeAsrSession.beginRecognize]，滑走再滑回来不重开。
   bool _hasBegunRealtimeRecognize = false;
-
-  /// 最近一次由程序写进编辑框的文本。和编辑框当前内容不一致就说明用户自己改过，
-  /// 后到的识别结果不能把他的编辑冲掉。
-  String? _lastProgrammaticText;
 
   /// 语音识别服务不可用的提示框进程内只弹一次：聊天页反复重建，放在页面上就成了
   /// 每进一次页面弹一次。之后的失败按普通失败展示。
@@ -224,10 +213,8 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     {"code": "ms", "name": "Bahasa Melayu"},
   ];
 
-  /// Max recording duration in seconds
   static const int _maxDurationSec = 60;
 
-  /// Countdown threshold in seconds (show countdown in last N seconds)
   static const int _countdownThresholdSec = 10;
 
   /// Horizontal padding for the converting / editing / error panel content.
@@ -243,9 +230,9 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   /// right edge of the bubble — they align by virtue of using the same
   /// horizontal padding) to the horizontal CENTER of the "send" button.
   /// Used to position the bubble's downward arrow so it points at the
-  /// send button's circle. Send circle is 70 wide → its center sits at
-  /// 35px from the row's right edge.
-  static const double _kSendButtonCenterFromRight = 35.0;
+  /// send button's circle. Send circle is 80 wide → its center sits at
+  /// 40px from the row's right edge.
+  static const double _kSendButtonCenterFromRight = 40.0;
 
   /// 录音识别气泡：只有波形时的宽度。
   static const double _kRecognitionBubbleCompactWidth = 200.0;
@@ -259,7 +246,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   final GlobalKey _cancelButtonKey = GlobalKey();
   final GlobalKey _convertButtonKey = GlobalKey();
 
-  // Random wave heights for animation
   final List<double> _waveHeights = List.generate(20, (_) => 0.5);
   final Random _random = Random();
 
@@ -278,7 +264,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
       vsync: this,
     )..repeat();
 
-    _audioRecorder = AudioRecorder();
+    _audioRecorder = widget.recorder ?? AudioRecorder();
     _audioRecorder.initialize(
       onProgressUpdate: _onProgressUpdate,
       onStateChanged: _onStateChanged,
@@ -290,15 +276,16 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
 
   @override
   void dispose() {
+    if (!_closed) _audioRecorder.cancelRecord();
+    _closed = true;
     _waveAnimationController.removeListener(_updateWaveHeights);
     _waveAnimationController.dispose();
     _dotsAnimationController.dispose();
-    _audioRecorder.cancelRecord();
     _audioRecorder.dispose();
     unawaited(_disposeRealtimeSession());
     _ttsHelper?.stop();
-    _editingController?.dispose();
-    _editingFocusNode?.dispose();
+    _editingController.dispose();
+    _editingFocusNode.dispose();
     super.dispose();
   }
 
@@ -306,7 +293,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     if (!_isRecording || !mounted) return;
     setState(() {
       for (int i = 0; i < _waveHeights.length; i++) {
-        // Smoothly interpolate toward new random target
         final target = 0.2 + _random.nextDouble() * 0.8;
         _waveHeights[i] = _waveHeights[i] + (target - _waveHeights[i]) * 0.3;
       }
@@ -314,7 +300,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   }
 
   void _onProgressUpdate(int durationMs, double progress) {
-    if (mounted) {
+    if (mounted && !_closed) {
       setState(() {
         _recordingDurationMs = durationMs;
       });
@@ -322,7 +308,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   }
 
   void _onStateChanged(bool isRecording) {
-    if (mounted) {
+    if (mounted && !_closed) {
       setState(() {
         _isRecording = isRecording;
       });
@@ -336,51 +322,121 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Public API consumed by the parent MessageInput
-  // ---------------------------------------------------------------------------
-
   Future<void> startRecord({required String filePath}) async {
-    await _audioRecorder.startRecord(
+    final started = await _audioRecorder.startRecord(
       filePath: filePath,
-      onComplete: (recordInfo) {
-        if (recordInfo != null) {
-          if (recordInfo.errorCode ==
-                  AudioRecordResultCode.errorLessThanMinDuration &&
-              mounted) {
-            final chatLocalizations =
-                widget.chatLocalizations ?? ChatLocalizations.of(context);
-            Toast.warning(context, chatLocalizations.sayTimeShort);
-          }
-          if (recordInfo.errorCode ==
-                  AudioRecordResultCode.successExceedMaxDuration &&
-              mounted) {
-            final chatLocalizations =
-                widget.chatLocalizations ?? ChatLocalizations.of(context);
-            Toast.warning(context, chatLocalizations.recordLimitTips);
-          }
-          widget.onRecordFinish(recordInfo);
-        }
-      },
+      onComplete: _onRecordingComplete,
     );
-    // 必须排在录音之后：语音消息本身才是主角，先让它把麦克风占住，
-    // 万一机型不允许同一应用并发采集，让步的是实时识别而不是这条语音。
-    // 采集和会话从按下这一刻就起来，用户滑到「转文字」之前说的话不能丢。
-    unawaited(_primeRealtimeSession());
+    if (!started) {
+      _cancel();
+    } else if (_isRecording && !_closed) {
+      unawaited(_primeRealtimeSession());
+    }
   }
 
-  /// Stop recording and send the audio as a voice message (legacy
-  /// release-to-send path).
-  void stopRecord() {
+  void updatePointerPosition(Offset position) {
+    if (!_isRecording || _closed || _releaseAction != null) return;
+    final overCancel = _isPointerOverButton(_cancelButtonKey, position);
+    final overConvert =
+        !overCancel && _isPointerOverButton(_convertButtonKey, position);
+    if (overCancel == _isFingerOverCancel &&
+        overConvert == _isFingerOverConvert) {
+      return;
+    }
+    setState(() {
+      _isFingerOverCancel = overCancel;
+      _isFingerOverConvert = overConvert;
+    });
+    _beginRecognitionIfNeeded();
+  }
+
+  bool _isPointerOverButton(GlobalKey key, Offset position) {
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return false;
+    final bounds = (Offset.zero & box.size).inflate(20);
+    return bounds.contains(box.globalToLocal(position));
+  }
+
+  void releaseAt(Offset position) {
+    if (!_isRecording || _closed || _releaseAction != null) return;
+    _releaseAction = recordPointerUpAction(
+      overCancel: _isPointerOverButton(_cancelButtonKey, position),
+      overConvert: _isPointerOverButton(_convertButtonKey, position),
+      allowSendAudio: widget.enableSendRecordedAudio,
+    );
+    if (_releaseAction == RecordPointerUpAction.cancel) {
+      cancelRecording();
+      return;
+    }
     _audioRecorder.stopRecord();
   }
 
+  void cancelRecording() {
+    if (_state == _OverlayState.recording) _cancel();
+  }
+
+  void _onRecordingComplete(RecordInfo? record) {
+    if (_closed || _state != _OverlayState.recording) return;
+    final locale = widget.chatLocalizations ?? ChatLocalizations.of(context);
+    if (record?.errorCode == AudioRecordResultCode.errorLessThanMinDuration) {
+      Toast.warning(context, locale.sayTimeShort);
+    }
+    if (record == null ||
+        record.path.isEmpty ||
+        (record.errorCode != AudioRecordResultCode.success &&
+            record.errorCode !=
+                AudioRecordResultCode.successExceedMaxDuration)) {
+      _cancel();
+      return;
+    }
+    if (record.errorCode == AudioRecordResultCode.successExceedMaxDuration) {
+      Toast.warning(context, locale.recordLimitTips);
+    }
+    final action = _releaseAction ??
+        recordPointerUpAction(
+          overCancel: _isFingerOverCancel,
+          overConvert: _isFingerOverConvert,
+          allowSendAudio: widget.enableSendRecordedAudio,
+        );
+    switch (action) {
+      case RecordPointerUpAction.cancel:
+        _cancel();
+      case RecordPointerUpAction.send:
+        _sendAudio(record);
+      case RecordPointerUpAction.convert:
+        _enterConverting(record);
+    }
+  }
+
+  void _cancel() {
+    if (_closed) return;
+    _closed = true;
+    if (_isRecording) {
+      unawaited(_audioRecorder.cancelRecord());
+      unawaited(_disposeRealtimeSession());
+    }
+    widget.onRecordCancelled();
+  }
+
+  void _sendAudio(RecordInfo record) {
+    if (_closed || !widget.enableSendRecordedAudio) return;
+    _closed = true;
+    widget.onSendAudio(record);
+  }
+
+  void _sendText() {
+    final text = _editingController.text.trim();
+    if (_closed || text.isEmpty) return;
+    _closed = true;
+    widget.onSendText(text);
+  }
+
   Future<void> _primeRealtimeSession() async {
-    if (!widget.enableVoiceToText || !widget.enableRealtimeVoiceToText) {
+    if (!widget.enableAudioToText || !widget.enableRealtimeAudioToText) {
       return;
     }
     await RealtimeAsr.ensureDefaultProvider();
-    if (!mounted || !RealtimeAsr.isAvailable) {
+    if (_closed || !_isRecording || !RealtimeAsr.isAvailable) {
       return;
     }
     final session = RealtimeAsr.provider.createSession(
@@ -389,14 +445,14 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     final primed = await session.prime();
     // 采集起来之前手指已经松开（录音结束 / 取消），这次不再需要实时识别
     if (!primed ||
-        !mounted ||
+        _closed ||
         !_isRecording ||
         _state != _OverlayState.recording) {
       await session.cancel();
       return;
     }
     _realtimeSubscription = session.onTextChanged.listen((text) {
-      if (!mounted || _state != _OverlayState.recording) return;
+      if (_closed || _state != _OverlayState.recording) return;
       setState(() {
         _realtimeText = text;
       });
@@ -404,10 +460,18 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     setState(() {
       _realtimeSession = session;
     });
-    if (_isFingerOverConvert && !_hasBegunRealtimeRecognize) {
-      _hasBegunRealtimeRecognize = true;
-      unawaited(session.beginRecognize());
+    _beginRecognitionIfNeeded();
+  }
+
+  void _beginRecognitionIfNeeded() {
+    final session = _realtimeSession;
+    if (!_isFingerOverConvert ||
+        _hasBegunRealtimeRecognize ||
+        session == null) {
+      return;
     }
+    _hasBegunRealtimeRecognize = true;
+    unawaited(session.beginRecognize());
   }
 
   Future<void> _disposeRealtimeSession({bool cancel = true}) async {
@@ -421,31 +485,22 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     }
   }
 
-  /// Production entry point: parent intercepts the record-finish callback
-  /// and calls this with the captured file path + duration to drive the
-  /// converting state machine. Implementation detail (see design.md):
-  /// the parent `MessageInput` shows the overlay with `enableVoiceToText:
-  /// true`, and when the user releases on the convert button, calls
-  /// `_audioRecorder.stopRecord` then routes the resulting [RecordInfo] here
-  /// instead of sending it as a voice message.
-  void enterConverting(String filePath, int durationSec) {
-    if (!mounted) return;
-    _capturedRecordPath = filePath;
-    _capturedRecordDurationSec = durationSec;
+  void _enterConverting(RecordInfo record) {
+    _originalAudio = record;
     final session = _realtimeSession;
     final partialText =
         session != null && session.isRecognizing ? session.text : '';
     if (partialText.trim().isNotEmpty) {
       // 边说边识别的文本松手那一刻就在手上，拿它把编辑态一次铺成最终形态，
       // 别再走一轮「三个点 → 文本」。尾句还在路上，收尾后再补一次完整文本。
-      _enterEditing(partialText);
+      _applyRecognizedText(partialText);
     } else {
       setState(() {
         _state = _OverlayState.converting;
       });
       _dotsAnimationController.repeat();
     }
-    _finishConversion(filePath);
+    _finishConversion(record.path);
   }
 
   /// 优先用边说边识别的结果；没有（关掉了 / 设备不支持 / 会话没建起来 /
@@ -456,14 +511,14 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
       // 松手那一刻尾句往往还在路上，finish() 内部会留一个收尾窗口再返回
       final realtimeText = await session.finish();
       await _disposeRealtimeSession(cancel: false);
-      if (!mounted) return;
+      if (_closed) return;
       if (realtimeText.trim().isNotEmpty) {
         _applyRecognizedText(realtimeText);
         return;
       }
     } else {
       await _disposeRealtimeSession();
-      if (!mounted) return;
+      if (_closed) return;
     }
     await _runConversion(filePath);
   }
@@ -471,41 +526,32 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   /// 识别结果到了。还在识别中就进编辑态；已经用部分结果铺开时原地替换，
   /// 但用户动手改过编辑框就让路。
   void _applyRecognizedText(String text) {
-    if (_state != _OverlayState.editing) {
-      _enterEditing(text);
-      return;
-    }
-    // 用户改过文本或已经发起翻译，都算他接手了
-    if (_hasUserEditedText() || _isTranslating || _translatedText != null) {
-      return;
-    }
+    final userEdited = _editingController.text != _asrOriginalText;
+    if (userEdited || _isTranslating || _translatedText != null) return;
+    _dotsAnimationController.stop();
+    _dotsAnimationController.reset();
     _ttsHelper?.stop();
     setState(() {
-      // 翻译的源文本也要换成最新结果，否则译的是那半句
+      _state = _OverlayState.editing;
       _asrOriginalText = text;
-      _translatedText = null;
-      _isTranslating = false;
       _isPlayingTts = false;
     });
     _setControllerText(text);
   }
 
-  bool _hasUserEditedText() {
-    final applied = _lastProgrammaticText;
-    if (applied == null) return false;
-    return _editingController?.text != applied;
-  }
-
-  /// Test-only convenience: same as [enterConverting] but with a default
-  /// duration. Tests use this to skip the actual recording lifecycle.
   @visibleForTesting
   void enterConvertingForTest(String filePath) {
-    enterConverting(filePath, 1);
+    _enterConverting(RecordInfo(path: filePath, duration: 1));
+  }
+
+  @visibleForTesting
+  void updateRecordingDurationForTest(int durationMs) {
+    _onProgressUpdate(durationMs, durationMs / (_maxDurationSec * 1000));
   }
 
   Future<void> _runConversion(String filePath) async {
     final result = await _mediaProcessManager.convert(filePath);
-    if (!mounted) return;
+    if (_closed) return;
 
     if (result is AiAsrSuccess && result.text.isNotEmpty) {
       _applyRecognizedText(result.text);
@@ -541,146 +587,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     );
   }
 
-  /// 拿到文本后进可编辑态。上传识别和边说边识别两条路径共用。
-  void _enterEditing(String text) {
-    // Cache the original transcription and reset translation/TTS state for
-    // this new editing session.
-    _asrOriginalText = text;
-    _translatedText = null;
-    _isTranslating = false;
-    _isPlayingTts = false;
-    final controller = TextEditingController(text: text);
-    controller.selection = TextSelection.collapsed(offset: text.length);
-    _lastProgrammaticText = text;
-    _editingController?.removeListener(_onEditingTextChanged);
-    _editingController?.dispose();
-    _editingController = controller;
-    // FocusNode is initially NOT focused: editing state opens in
-    // "preview" sub-state (gray bubble, no keyboard, waveform visible).
-    // The user must tap the text bubble to start editing.
-    _editingFocusNode?.dispose();
-    final focusNode = FocusNode()..addListener(_onEditingFocusChanged);
-    _editingFocusNode = focusNode;
-    setState(() {
-      _state = _OverlayState.editing;
-    });
-    _dotsAnimationController.stop();
-    _dotsAnimationController.reset();
-    // Force a rebuild so listeners on the controller update the
-    // send-button enabled state.
-    controller.addListener(_onEditingTextChanged);
-  }
-
-  void _onEditingTextChanged() {
-    if (mounted) setState(() {});
-  }
-
-  /// Triggered whenever the editing TextField gains/loses focus. We listen
-  /// to it so the parent panel can re-layout (`AnimatedPadding`) when the
-  /// keyboard pops up / is dismissed.
-  void _onEditingFocusChanged() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> cancelRecord() async {
-    await _disposeRealtimeSession();
-    await _audioRecorder.cancelRecord();
-    widget.onRecordCancelled();
-  }
-
-  /// Reset recording state to initial values
-  void resetRecordingState() {
-    if (mounted) {
-      setState(() {
-        _recordingDurationMs = 0;
-        _isFingerOverCancel = false;
-        _isFingerOverConvert = false;
-        _realtimeText = '';
-        _recognitionBubbleAnchorY = null;
-        _state = _OverlayState.recording;
-        _capturedRecordPath = null;
-        _capturedRecordDurationSec = 0;
-        _editingController?.removeListener(_onEditingTextChanged);
-        _editingController?.dispose();
-        _editingController = null;
-        _editingFocusNode?.removeListener(_onEditingFocusChanged);
-        _editingFocusNode?.dispose();
-        _editingFocusNode = null;
-        _asrOriginalText = '';
-        _lastProgrammaticText = null;
-        _translatedText = null;
-        _isTranslating = false;
-        _isPlayingTts = false;
-        _ttsHelper?.stop();
-      });
-    }
-  }
-
-  /// 浮层是否还停在录音态。录音到达最长时长自行结束后，浮层可能已经进入转文字流程，
-  /// 父组件收到的迟到松手事件不应再驱动它。
-  bool get isInRecordingState => _state == _OverlayState.recording;
-
-  /// 录音器自行停止（到达最长时长）时，按手指此刻悬停的位置决定怎么收尾。
-  RecordPointerUpAction get hoverReleaseAction => recordPointerUpAction(
-        overCancel: _isFingerOverCancel,
-        overConvert: _isFingerOverConvert,
-        allowSendVoice: widget.enableSendRecordedVoice,
-      );
-
-  /// Check if a global position is over the cancel button
-  bool isPointerOverCancelButton(Offset globalPosition) {
-    return _isPointerOverButton(_cancelButtonKey, globalPosition);
-  }
-
-  /// Check if a global position is over the convert-to-text button.
-  /// Always returns false when [AudioRecordOverlay.enableVoiceToText] is false
-  /// or the convert button hasn't been laid out yet.
-  bool isPointerOverConvertButton(Offset globalPosition) {
-    if (!widget.enableVoiceToText) return false;
-    return _isPointerOverButton(_convertButtonKey, globalPosition);
-  }
-
-  bool _isPointerOverButton(GlobalKey key, Offset globalPosition) {
-    final RenderBox? renderBox =
-        key.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null) return false;
-    final localPos = renderBox.globalToLocal(globalPosition);
-    final size = renderBox.size;
-    // Expand hit area a bit for easier targeting
-    const expandPx = 20.0;
-    return localPos.dx >= -expandPx &&
-        localPos.dx <= size.width + expandPx &&
-        localPos.dy >= -expandPx &&
-        localPos.dy <= size.height + expandPx;
-  }
-
-  /// Update finger position (called from parent's pointer move handler).
-  /// Updates both cancel and convert hover flags. Only effective in the
-  /// recording state (after recording finishes, the gesture is over).
-  void updatePointerPosition(Offset globalPosition) {
-    if (!_isRecording || _state != _OverlayState.recording) return;
-    final isOverCancel = isPointerOverCancelButton(globalPosition);
-    // Cancel and convert are mutually exclusive (can't be on both at once),
-    // and cancel takes precedence if buttons accidentally overlap.
-    final isOverConvert =
-        !isOverCancel && isPointerOverConvertButton(globalPosition);
-    if (isOverCancel != _isFingerOverCancel ||
-        isOverConvert != _isFingerOverConvert) {
-      setState(() {
-        _isFingerOverCancel = isOverCancel;
-        _isFingerOverConvert = isOverConvert;
-      });
-    }
-    // 首次滑到「转文字」时确保识别已在上行；会话没建起来的话这一刻会重试一次
-    if (isOverConvert && !_hasBegunRealtimeRecognize) {
-      final session = _realtimeSession;
-      if (session != null) {
-        _hasBegunRealtimeRecognize = true;
-        unawaited(session.beginRecognize());
-      }
-    }
-  }
-
   int get _remainingSeconds {
     final elapsed = (_recordingDurationMs / 1000).floor();
     return _maxDurationSec - elapsed;
@@ -688,10 +594,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
 
   bool get _showCountdown =>
       _remainingSeconds <= _countdownThresholdSec && _isRecording;
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -702,32 +604,32 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
 
     return Stack(
       children: [
-        // Semi-transparent top area: tap-through gradient that fades into
-        // the solid bottom panel, allowing the message list to remain visible.
         Positioned.fill(
           child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    colorScheme.bgColorOperate.withValues(alpha: 0.0),
-                    colorScheme.bgColorOperate.withValues(alpha: 0.6),
-                    colorScheme.bgColorOperate,
-                  ],
-                  stops: const [0.0, 0.55, 0.7],
-                ),
-              ),
-            ),
+            child: _state == _OverlayState.recording
+                ? ColoredBox(color: Colors.black.withValues(alpha: 0.7))
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          colorScheme.bgColorOperate.withValues(alpha: 0),
+                          colorScheme.bgColorOperate.withValues(alpha: 0.7),
+                          colorScheme.bgColorOperate,
+                          colorScheme.bgColorOperate,
+                        ],
+                        stops: const [0, 0.42, 0.67, 1],
+                      ),
+                    ),
+                  ),
           ),
         ),
 
-        // 录音中的识别气泡：浮在屏幕中部，与底部按钮行分开（图 1 / 图 2 / 图 4）。
+        // 录音中的识别气泡：浮在屏幕中部，与底部按钮行分开。
         if (_state == _OverlayState.recording)
           _buildRecognitionBubble(colorScheme),
 
-        // Bottom-aligned content panel — content varies by state.
         Positioned(
           left: 0,
           right: 0,
@@ -735,7 +637,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
           child: _buildBottomPanel(colorScheme, chatLocale),
         ),
 
-        // Error state overlays a tap-anywhere catcher across the full screen.
         if (_state == _OverlayState.error) _buildErrorTapCatcher(),
       ],
     );
@@ -750,62 +651,53 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     // visible while the user edits the converted text.
     final keyboardInset = mediaQuery.viewInsets.bottom;
     final liftedAboveKeyboard = keyboardInset > 0;
-    Widget content;
-    switch (_state) {
-      case _OverlayState.recording:
-        content = _buildRecording(colorScheme, chatLocale);
-        break;
-      case _OverlayState.converting:
-        content = _buildConverting(colorScheme, chatLocale);
-        break;
-      case _OverlayState.editing:
-        content = _buildEditing(colorScheme, chatLocale);
-        break;
-      case _OverlayState.error:
-        content = _buildError(colorScheme, chatLocale);
-        break;
-    }
     // NOTE: Do NOT wrap with AnimatedPadding — `viewInsets.bottom` is already
     // updated continuously by the framework in sync with the system keyboard
     // animation (iOS in particular). Layering an AnimatedPadding on top adds
     // a second easing curve, making the panel visibly lag behind the keyboard.
+    // The recording state floats on the mask and draws its own arc down to
+    // the screen edge (spec 02-17), so it skips the solid panel.
+    final isRecording = _state == _OverlayState.recording;
     return Padding(
       padding: EdgeInsets.only(bottom: keyboardInset),
       child: Container(
-        color: colorScheme.bgColorOperate,
+        color: Colors.transparent,
         padding: EdgeInsets.only(
           // When keyboard is up the safe-area is irrelevant (keyboard already
           // covers it), so collapse padding to 0 to avoid extra empty space.
-          bottom: liftedAboveKeyboard ? 0 : bottomPadding,
+          bottom: liftedAboveKeyboard || isRecording ? 0 : bottomPadding,
         ),
-        child: content,
+        child: isRecording
+            ? _buildRecording(colorScheme, chatLocale)
+            : _buildPreviewPanel(colorScheme, chatLocale),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // recording state
-  // ---------------------------------------------------------------------------
-
   Widget _buildRecording(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: 20),
-        _buildHintText(colorScheme, chatLocale),
-        const SizedBox(height: 16),
         _buildRecordingButtonsRow(colorScheme, chatLocale),
         const SizedBox(height: 24),
+        _buildHintText(colorScheme, chatLocale),
+        const SizedBox(height: 14),
+        _RecordSendArc(
+          isCancelling: _isFingerOverCancel || _isFingerOverConvert,
+          bottomPadding: bottomPadding,
+          colorScheme: colorScheme,
+        ),
       ],
     );
   }
 
-  /// 屏幕中部的识别气泡。三种形态，与 Android 端一致：
+  /// 屏幕中部的识别气泡。三种形态：
   ///
-  /// - 默认：居中的小气泡，只有波形，箭头在正中（图 1）
-  /// - 停在「转文字」且已经识别出字：铺满宽度显示实时文本，箭头指向转文字按钮（图 2）
-  /// - 停在「取消」：小气泡变红并左移到取消按钮上方，箭头指向取消按钮（图 4）
+  /// - 默认：居中的小气泡，只有波形，箭头在正中
+  /// - 停在「转文字」且已经识别出字：铺满宽度显示实时文本，箭头指向转文字按钮
+  /// - 停在「取消」：小气泡变红并左移到取消按钮上方，箭头指向取消按钮
   Widget _buildRecognitionBubble(SemanticColorScheme colorScheme) {
     final size = MediaQuery.of(context).size;
     final anchorY = _recognitionBubbleAnchorY ??=
@@ -815,7 +707,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     final expanded = _isFingerOverConvert && _realtimeSession != null;
     final bubbleColor = _isFingerOverCancel
         ? colorScheme.textColorError
-        : colorScheme.buttonColorPrimaryDefault;
+        : colorScheme.bgColorBubbleOwn;
 
     // 两个圆形按钮各自在自己那一侧，spaceEvenly 排布下中心大致在 1/4 与 3/4 处
     final cancelCenterFromLeft = size.width * 0.25;
@@ -862,11 +754,40 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: expanded
                   ? _buildRecognitionBubbleText(colorScheme)
-                  : Center(
-                      child: _buildWaveform(colorScheme, barCount: 20),
-                    ),
+                  : _buildCompactBubbleContent(colorScheme),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactBubbleContent(SemanticColorScheme colorScheme) {
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            KeyedSubtree(
+              key: const Key('vtt_recording_waveform'),
+              child: _buildWaveform(colorScheme, barCount: 20),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              formatRecordingDuration(_recordingDurationMs),
+              key: const Key('vtt_recording_duration'),
+              maxLines: 1,
+              softWrap: false,
+              style: FontScheme.caption3Bold.copyWith(
+                color: colorScheme.textColorAntiPrimary,
+                decoration: TextDecoration.none,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -890,12 +811,11 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
                             ChatLocalizations.of(context))
                         .realtimeTranscribing
                     : _realtimeText,
-                style: TextStyle(
-                  fontSize: 16,
+                style: FontScheme.fontBody.copyWith(
                   height: 1.4,
                   color: _realtimeText.isEmpty
-                      ? colorScheme.textColorButton.withValues(alpha: 0.6)
-                      : colorScheme.textColorButton,
+                      ? colorScheme.textColorAntiPrimary.withValues(alpha: 0.6)
+                      : colorScheme.textColorAntiPrimary,
                   decoration: TextDecoration.none,
                 ),
               ),
@@ -903,6 +823,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
           ),
         ),
         const SizedBox(height: 8),
+        // 铺开出字后文本是主角，波形缩到行尾。时长让位。
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: _buildWaveform(colorScheme, barCount: 8),
@@ -914,8 +835,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   Widget _buildRecordingButtonsRow(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
     final cancelBtn = _buildCancelButton(colorScheme, chatLocale);
-    if (!widget.enableVoiceToText) {
-      // Single button centered (legacy behavior).
+    if (!widget.enableAudioToText) {
       return Center(child: cancelBtn);
     }
     final convertBtn = _buildConvertButton(colorScheme, chatLocale);
@@ -935,7 +855,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: List.generate(barCount, (index) {
-          // Varied base heights for visual rhythm
           const baseHeights = [
             6.0,
             8.0,
@@ -955,14 +874,14 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
               : baseHeight * 0.3;
 
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
+            padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 2.5),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              width: 3,
+              width: 2.5,
               height: animatedHeight.clamp(3.0, 24.0),
               decoration: BoxDecoration(
-                color: colorScheme.switchColorButton,
-                borderRadius: BorderRadius.circular(1.5),
+                color: colorScheme.textColorAntiPrimary,
+                borderRadius: BorderRadius.circular(1.25),
               ),
             ),
           );
@@ -983,9 +902,9 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
       hintText = _realtimeSession != null ? '' : chatLocale.releaseToConvert;
     } else if (_showCountdown) {
       hintText = chatLocale.recordCountdownTips(_remainingSeconds);
-    } else if (!widget.enableSendRecordedVoice) {
+    } else if (!widget.enableSendRecordedAudio) {
       // 中间松手不会发语音，只会取消
-      hintText = widget.enableVoiceToText
+      hintText = widget.enableAudioToText
           ? chatLocale.slideToTranscribeHint
           : chatLocale.releaseToCancel;
     } else {
@@ -997,8 +916,8 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
       child: Center(
         child: Text(
           hintText,
-          style: FontScheme.caption2Regular.copyWith(
-            color: colorScheme.textColorSecondary,
+          style: FontScheme.fontSummary.copyWith(
+            color: colorScheme.textColorButton.withValues(alpha: 0.8),
             decoration: TextDecoration.none,
           ),
         ),
@@ -1006,81 +925,95 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     );
   }
 
-  /// Circular cancel button.
-  /// Normal: light gray bg + dark text, no border.
-  /// Cancel hover: red bg + white text.
   Widget _buildCancelButton(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
     final isHover = _isFingerOverCancel;
     final bgColor = isHover
-        ? colorScheme.textColorError
-        : colorScheme.buttonColorSecondaryDefault;
-    final textColor =
-        isHover ? colorScheme.textColorButton : colorScheme.textColorPrimary;
+        ? colorScheme.listColorDefault
+        : colorScheme.textColorButton
+            .withValues(alpha: _kRecordButtonIdleAlpha);
+    final iconColor =
+        isHover ? colorScheme.textColorPrimary : colorScheme.textColorButton;
 
     return AnimatedContainer(
       key: _cancelButtonKey,
       duration: const Duration(milliseconds: 200),
-      width: 80,
-      height: 80,
+      width: isHover ? _kRecordButtonHoverSize : _kRecordButtonSize,
+      height: isHover ? _kRecordButtonHoverSize : _kRecordButtonSize,
       decoration: BoxDecoration(
         color: bgColor,
         shape: BoxShape.circle,
       ),
       child: Center(
-        child: Text(
-          chatLocale.cancel,
+        child: Semantics(
           key: const Key('vtt_cancel_button'),
-          style: FontScheme.caption1Medium.copyWith(
-            color: textColor,
-            decoration: TextDecoration.none,
+          label: chatLocale.cancel,
+          child: SvgPicture.asset(
+            'chat_assets/icon/record_cancel_x.svg',
+            package: 'tencent_chat_uikit',
+            width: 28,
+            height: 28,
+            colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
           ),
         ),
       ),
     );
   }
 
-  /// Circular convert-to-text button.
-  /// Normal: light gray bg + dark text.
-  /// Hover: primary bg + white text.
   Widget _buildConvertButton(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
     final isHover = _isFingerOverConvert;
     final bgColor = isHover
-        ? colorScheme.buttonColorPrimaryDefault
-        : colorScheme.buttonColorSecondaryDefault;
+        ? colorScheme.listColorDefault
+        : colorScheme.textColorButton
+            .withValues(alpha: _kRecordButtonIdleAlpha);
     final textColor =
-        isHover ? colorScheme.textColorButton : colorScheme.textColorPrimary;
+        isHover ? colorScheme.textColorPrimary : colorScheme.textColorButton;
 
     return AnimatedContainer(
       key: _convertButtonKey,
       duration: const Duration(milliseconds: 200),
-      width: 80,
-      height: 80,
+      width: isHover ? _kRecordButtonHoverSize : _kRecordButtonSize,
+      height: isHover ? _kRecordButtonHoverSize : _kRecordButtonSize,
       decoration: BoxDecoration(
         color: bgColor,
         shape: BoxShape.circle,
       ),
       child: Center(
-        child: Text(
-          chatLocale.convertToText,
-          key: const Key('vtt_convert_button'),
-          textAlign: TextAlign.center,
-          style: FontScheme.caption1Medium.copyWith(
-            color: textColor,
-            decoration: TextDecoration.none,
+        child: Semantics(
+          label: chatLocale.convertToText,
+          excludeSemantics: true,
+          child: Text(
+            chatLocale.messageInputTranscribeGlyph,
+            key: const Key('vtt_convert_button'),
+            textAlign: TextAlign.center,
+            style: FontScheme.fontPageTitle.copyWith(
+              color: textColor,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // converting state
-  // ---------------------------------------------------------------------------
-
-  Widget _buildConverting(
+  Widget _buildPreviewPanel(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
+    final editing = _state == _OverlayState.editing;
+    final failed = _state == _OverlayState.error;
+    final Widget bubbleContent;
+    if (editing) {
+      bubbleContent = _buildTranscriptEditor(colorScheme);
+    } else if (failed) {
+      bubbleContent = _buildErrorContent(colorScheme, chatLocale);
+    } else {
+      bubbleContent = _ConvertingBubbleContent(
+        key: const Key('vtt_converting_dots'),
+        controller: _dotsAnimationController,
+        dotColor: colorScheme.textColorAntiPrimary,
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1088,142 +1021,101 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: _kPanelHPadding),
           child: _BubbleWithArrow(
-            color: colorScheme.buttonColorPrimaryDefault,
+            key: failed ? const Key('vtt_error_bubble') : null,
+            color: failed
+                ? colorScheme.textColorError
+                : colorScheme.bgColorBubbleOwn,
             arrowRightOffset: _kSendButtonCenterFromRight,
-            child: _ConvertingBubbleContent(
-              key: const Key('vtt_converting_dots'),
-              controller: _dotsAnimationController,
-              dotColor: colorScheme.textColorButton,
-            ),
+            child: bubbleContent,
           ),
         ),
-        const SizedBox(height: _kBubbleToButtonsGap),
-        // Buttons remain visible (Figma 1826-5936) but ignore taps.
-        IgnorePointer(
-          child: _buildEditingButtonsRow(
-            colorScheme,
-            chatLocale,
-            disabled: true,
-          ),
-        ),
+        if (editing) ...[
+          const SizedBox(height: 12),
+          _buildTranslateChipRow(colorScheme),
+          const SizedBox(height: 16),
+        ] else
+          const SizedBox(height: _kBubbleToButtonsGap),
+        _buildEditingButtonsRow(colorScheme, chatLocale, disabled: !editing),
         const SizedBox(height: 16),
-        // The static gray waveform bar is shown from the moment conversion
-        // starts and stays through the editing state, providing visual
-        // continuity with the recording state.
         _buildPreviewWaveformBar(colorScheme),
         const SizedBox(height: 8),
       ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // editing state
-  // ---------------------------------------------------------------------------
+  Widget _buildTranscriptEditor(SemanticColorScheme colorScheme) {
+    final textColor = colorScheme.textColorAntiPrimary;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _editingFocusNode.requestFocus,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 70, maxHeight: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            textSelectionTheme: TextSelectionThemeData(
+              cursorColor: textColor,
+              selectionHandleColor: textColor,
+              selectionColor: textColor.withValues(alpha: 0.35),
+            ),
+          ),
+          child: TextField(
+            key: const Key('vtt_editing_textfield'),
+            controller: _editingController,
+            focusNode: _editingFocusNode,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            cursorColor: textColor,
+            selectionControls: _NoCollapsedHandleSelectionControls.instance,
+            magnifierConfiguration: TextMagnifierConfiguration.disabled,
+            style: FontScheme.caption1Regular.copyWith(
+              color: textColor,
+              decoration: TextDecoration.none,
+            ),
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  Widget _buildEditing(
+  Widget _buildErrorContent(
       SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
-    final controller = _editingController!;
-    final focusNode = _editingFocusNode!;
-    // Per Figma: bubble is ALWAYS blue with white text (independent of focus
-    // state). The only thing focus changes is whether the keyboard is up.
-    final bubbleColor = colorScheme.buttonColorPrimaryDefault;
-    final textColor = colorScheme.textColorButton;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _kPanelHPadding),
-          child: _BubbleWithArrow(
-            color: bubbleColor,
-            arrowRightOffset: _kSendButtonCenterFromRight,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 70, maxHeight: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              // Tapping anywhere on the bubble (including padding) requests
-              // focus, which raises the keyboard.
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (!focusNode.hasFocus) {
-                    focusNode.requestFocus();
-                  }
-                },
-                // Override the inherited TextSelectionTheme so the cursor,
-                // the iOS-style water-drop selection handle, and the
-                // selection highlight all stay visible on the blue bubble
-                // background (default handle color comes from the app's
-                // primary color, which is the same blue as the bubble).
-                child: Theme(
-                  data: Theme.of(context).copyWith(
-                    textSelectionTheme: TextSelectionThemeData(
-                      cursorColor: textColor,
-                      selectionHandleColor: textColor,
-                      selectionColor: textColor.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: TextField(
-                    key: const Key('vtt_editing_textfield'),
-                    controller: controller,
-                    focusNode: focusNode,
-                    // Do NOT autofocus: editing opens with the keyboard hidden.
-                    // User taps the bubble to start editing.
-                    autofocus: false,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.newline,
-                    cursorColor: textColor,
-                    // Suppress the collapsed-state handle entirely.
-                    // Material draws a 45°-rotated square (looks like a
-                    // water-drop / diamond) directly below the caret on
-                    // tap, and iOS draws an actual oval water-drop — both
-                    // are visually distracting on the blue bubble. Custom
-                    // controls return SizedBox.shrink() for collapsed so
-                    // only the white caret line stays. Long-press text
-                    // selection still draws normal left/right handles.
-                    selectionControls:
-                        _NoCollapsedHandleSelectionControls.instance,
-                    // Disable the iOS-style magnifier (floating lens that
-                    // appears under the finger while tapping/dragging the
-                    // caret). It also looks like a "water-drop" on the
-                    // bubble, and the user wants the editing area to show
-                    // only a plain caret line.
-                    magnifierConfiguration: TextMagnifierConfiguration.disabled,
-                    style: FontScheme.caption1Regular.copyWith(
-                      color: textColor,
-                      decoration: TextDecoration.none,
-                    ),
-                    decoration: const InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 70),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      alignment: Alignment.center,
+      child: Text(
+        chatLocale.voiceToTextFailed,
+        style: FontScheme.caption1Regular.copyWith(
+          color: colorScheme.textColorButton,
+          decoration: TextDecoration.none,
         ),
-        const SizedBox(height: 12),
-        _buildTranslateChipRow(colorScheme),
-        const SizedBox(height: 16),
-        _buildEditingButtonsRow(colorScheme, chatLocale, disabled: false),
-        const SizedBox(height: 16),
-        // Static gray waveform bar is shown both before AND after the
-        // keyboard pops up — the parent's AnimatedPadding lifts the entire
-        // panel above the keyboard, so the bar stays visible at the bottom
-        // of the panel rather than being hidden.
-        _buildPreviewWaveformBar(colorScheme),
-        const SizedBox(height: 8),
-      ],
+      ),
     );
   }
 
-  /// Static, evenly-sized waveform bar shown in the editing-preview
-  /// sub-state. Per Figma: equal-height short vertical bars in a neutral
-  /// gray color on a light gray rounded-rectangle background. Not animated
-  /// since recording is over.
   Widget _buildPreviewWaveformBar(SemanticColorScheme colorScheme) {
+    const dotSize = 3.0;
+    const dotPadding = 4.0;
+    const dotSpacing = dotSize + dotPadding * 2;
+    const maxDots = 24;
+    final dot = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: dotPadding),
+      child: Container(
+        width: dotSize,
+        height: dotSize,
+        decoration: BoxDecoration(
+          color: colorScheme.textColorPrimary,
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -1233,30 +1125,41 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: List.generate(_waveHeights.length, (_) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2.5),
-              child: Container(
-                width: 3,
-                // Equal-height bars per Figma 1783-12707 design.
-                height: 5,
-                decoration: BoxDecoration(
-                  color: colorScheme.textColorTertiary,
-                  borderRadius: BorderRadius.circular(1.5),
+          children: [
+            const SizedBox(width: 48),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, constraints) {
+                  final count =
+                      min(maxDots, constraints.maxWidth ~/ dotSpacing);
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.filled(count, dot),
+                  );
+                },
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  formatRecordingDuration(_originalAudio.duration * 1000),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    decoration: TextDecoration.none,
+                    color: colorScheme.textColorPrimary,
+                  ),
                 ),
               ),
-            );
-          }),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // editing state — translate / read-aloud chip row
-  // ---------------------------------------------------------------------------
 
   /// Row of action chips shown between the text bubble and the three buttons.
   /// Before translation: a single "Translate" chip. After translation:
@@ -1337,6 +1240,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     // Refresh from local storage so a previously saved language survives an
     // app restart (the singleton's in-memory cache starts empty).
     await config.load();
+    if (_closed) return;
     var lang = config.recordTranslateTargetLanguage;
     if (lang.isEmpty) {
       final picked = await _showLanguageSelector();
@@ -1380,11 +1284,10 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
   }
 
   void _setControllerText(String text) {
-    final controller = _editingController;
-    if (controller == null) return;
-    _lastProgrammaticText = text;
-    controller.text = text;
-    controller.selection = TextSelection.collapsed(offset: text.length);
+    _editingController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 
   Future<void> _onReadAloudTapped() async {
@@ -1394,10 +1297,11 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
       return;
     }
     // Strip emoji so they aren't spoken.
-    final text = sanitizeTextForTts(_editingController?.text ?? '');
+    final text = sanitizeTextForTts(_editingController.text);
     if (text.isEmpty) return;
     // Refresh selected voice from local storage (survives app restart).
     await VoiceMessageConfig.instance.load();
+    if (_closed) return;
     _ttsHelper ??= TtsPlaybackHelper(service: _mediaProcessManager);
     setState(() => _isPlayingTts = true);
     await _ttsHelper!.speak(
@@ -1440,7 +1344,6 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
         final mediaQuery = MediaQuery.of(overlayContext);
         return Stack(
           children: [
-            // Dimming barrier; tap to dismiss.
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -1532,7 +1435,7 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     //   as the bubble), which keeps the bubble's downward arrow aligned with
     //   its center (`_kSendButtonCenterFromRight`).
     // - The send button's vertical center aligns with the small icon-circles'
-    //   vertical centers (24px from the row top): 70/2 - 48/2 = 11px upward
+    //   vertical centers (24px from the row top): 80/2 - 48/2 = 16px upward
     //   translation.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _kPanelHPadding),
@@ -1545,25 +1448,27 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
             label: chatLocale.cancel,
             iconAsset: 'chat_assets/icon/close_audio_record.svg',
             colorScheme: colorScheme,
-            onTap: disabled ? null : _onEditingCancelTapped,
+            onTap: disabled ? null : _cancel,
           ),
-          if (widget.enableSendRecordedVoice)
+          if (widget.enableSendRecordedAudio)
             _SmallActionButton(
               key: const Key('vtt_btn_send_original'),
               label: chatLocale.sendOriginalVoice,
               iconAsset: 'chat_assets/icon/send_origin_audio.svg',
               colorScheme: colorScheme,
-              onTap: disabled ? null : _onSendOriginalTapped,
+              onTap: disabled ? null : () => _sendAudio(_originalAudio),
             ),
           Transform.translate(
-            offset: const Offset(0, -11),
-            child: _SendTextButton(
-              key: const Key('vtt_btn_send_text'),
-              label: chatLocale.send,
-              colorScheme: colorScheme,
-              enabled: !disabled &&
-                  (_editingController?.text.trim().isNotEmpty ?? false),
-              onTap: _onSendTextTapped,
+            offset: const Offset(0, -16),
+            child: ValueListenableBuilder(
+              valueListenable: _editingController,
+              builder: (_, value, __) => _SendTextButton(
+                key: const Key('vtt_btn_send_text'),
+                label: chatLocale.send,
+                colorScheme: colorScheme,
+                enabled: !disabled && value.text.trim().isNotEmpty,
+                onTap: _sendText,
+              ),
             ),
           ),
         ],
@@ -1571,91 +1476,15 @@ class AudioRecordOverlayState extends State<AudioRecordOverlay>
     );
   }
 
-  void _onEditingCancelTapped() {
-    widget.onRecordCancelled();
-  }
-
-  void _onSendOriginalTapped() {
-    final path = _capturedRecordPath;
-    if (path == null) {
-      widget.onRecordCancelled();
-      return;
-    }
-    final info = RecordInfo(duration: _capturedRecordDurationSec, path: path)
-      ..errorCode = AudioRecordResultCode.success;
-    widget.onRecordFinish(info);
-  }
-
-  void _onSendTextTapped() {
-    final controller = _editingController;
-    if (controller == null) return;
-    final text = controller.text.trim();
-    if (text.isEmpty) return;
-    widget.onSendText?.call(text);
-  }
-
-  // ---------------------------------------------------------------------------
-  // error state
-  // ---------------------------------------------------------------------------
-
-  Widget _buildError(
-      SemanticColorScheme colorScheme, ChatLocalizations chatLocale) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _kPanelHPadding),
-          child: _BubbleWithArrow(
-            key: const Key('vtt_error_bubble'),
-            color: colorScheme.textColorError,
-            arrowRightOffset: _kSendButtonCenterFromRight,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 70),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              alignment: Alignment.center,
-              child: Text(
-                chatLocale.voiceToTextFailed,
-                style: FontScheme.caption1Regular.copyWith(
-                  color: colorScheme.textColorButton,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: _kBubbleToButtonsGap),
-        // Buttons present but inert.
-        IgnorePointer(
-          child: _buildEditingButtonsRow(
-            colorScheme,
-            chatLocale,
-            disabled: true,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Match editing/converting: keep the gray waveform visible so the
-        // overall layout remains consistent across the three end-states.
-        _buildPreviewWaveformBar(colorScheme),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  /// Full-screen tap catcher in error state. Any tap closes the overlay.
   Widget _buildErrorTapCatcher() {
     return Positioned.fill(
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTap: widget.onRecordCancelled,
+        onTap: _cancel,
       ),
     );
   }
 }
-
-// =============================================================================
-// Sub-widgets
-// =============================================================================
 
 class _RecognitionBubbleLayoutDelegate extends SingleChildLayoutDelegate {
   const _RecognitionBubbleLayoutDelegate({
@@ -1722,7 +1551,6 @@ class _BubbleWithArrow extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Bubble body.
         Container(
           decoration: BoxDecoration(
             color: color,
@@ -1782,10 +1610,6 @@ class _ConvertingBubbleContent extends StatelessWidget {
 
   final AnimationController controller;
 
-  /// Base color for the three pulsing dots. Each dot's alpha is multiplied
-  /// by a staggered brightness value to produce the shimmer effect.
-  /// Caller passes `colorScheme.textColorButton` (white) so the dots stay
-  /// theme-aware on the bubble's primary background.
   final Color dotColor;
 
   @override
@@ -1816,7 +1640,6 @@ class _PulsingDots extends StatelessWidget {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: List.generate(3, (i) {
-            // Stagger each dot's brightness by 1/3 cycle.
             final phase = (controller.value + i / 3) % 1.0;
             final brightness = 0.3 + 0.7 * (1 - (phase * 2 - 1).abs());
             return Padding(
@@ -1837,9 +1660,6 @@ class _PulsingDots extends StatelessWidget {
   }
 }
 
-/// Small circular button used for cancel / send-original in editing state.
-/// 48x48 light-gray background with a centered SVG icon (20x20) and a
-/// caption label rendered below the circle. Disabled when [onTap] is null.
 class _SmallActionButton extends StatelessWidget {
   const _SmallActionButton({
     super.key,
@@ -1903,9 +1723,7 @@ class _SmallActionButton extends StatelessWidget {
   }
 }
 
-/// Primary "send" button used in editing state. Sized so its bottom edge
-/// aligns with the bottom of the small-action buttons' label text — i.e.,
-/// total height matches `48 (circle) + 5 (gap) + ~17 (label) = 70`.
+/// Primary "send" button used in editing state. 80pt, matching Android.
 class _SendTextButton extends StatelessWidget {
   const _SendTextButton({
     super.key,
@@ -1926,8 +1744,8 @@ class _SendTextButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
       child: Container(
-        width: 70,
-        height: 70,
+        width: 80,
+        height: 80,
         decoration: BoxDecoration(
           color: enabled
               ? colorScheme.buttonColorPrimaryDefault
@@ -1989,4 +1807,81 @@ class _NoCollapsedHandleSelectionControls
     }
     return super.getHandleAnchor(type, textLineHeight);
   }
+}
+
+/// Curved send area at the bottom of the recording overlay: a light dome
+/// with the voice glyph, which turns gray while the finger is over cancel
+/// or transcribe.
+class _RecordSendArc extends StatelessWidget {
+  final bool isCancelling;
+  final double bottomPadding;
+  final SemanticColorScheme colorScheme;
+
+  const _RecordSendArc({
+    required this.isCancelling,
+    required this.bottomPadding,
+    required this.colorScheme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = isCancelling
+        ? colorScheme.floatingColorDefault
+        : colorScheme.bgColorBottomBar;
+    final bottom = Color.lerp(top, colorScheme.textColorPrimary, 0.1) ?? top;
+    final iconColor = isCancelling
+        ? colorScheme.textColorTertiary
+        : colorScheme.textColorSecondary;
+    return SizedBox(
+      height: _kRecordArcHeight + bottomPadding,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _RecordSendArcPainter(top: top, bottom: bottom),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 34),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SvgPicture.asset(
+              'chat_assets/icon/message_sound.svg',
+              package: 'tencent_chat_uikit',
+              width: 30,
+              height: 30,
+              colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordSendArcPainter extends CustomPainter {
+  final Color top;
+  final Color bottom;
+
+  _RecordSendArcPainter({required this.top, required this.bottom});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Same curve as the design: edges start 55pt down, the crest peaks at
+    // the top, sampled from a 375pt-wide reference.
+    final w = size.width;
+    final path = Path()
+      ..moveTo(0, 55)
+      ..cubicTo(w / 3, -18.33, w * 2 / 3, -18.33, w, 55)
+      ..lineTo(w, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [top, bottom],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RecordSendArcPainter oldDelegate) =>
+      oldDelegate.top != top || oldDelegate.bottom != bottom;
 }

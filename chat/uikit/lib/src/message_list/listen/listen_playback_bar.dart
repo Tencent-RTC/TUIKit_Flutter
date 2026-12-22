@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 import 'listen_from_here_controller.dart';
 
@@ -10,7 +10,6 @@ import 'listen_from_here_controller.dart';
 class ListenPlaybackBar extends StatefulWidget {
   const ListenPlaybackBar({super.key, this.controller});
 
-  /// Defaults to the shared singleton; injectable for tests.
   final ListenFromHereController? controller;
 
   @override
@@ -68,20 +67,17 @@ class _ListenPlaybackBarState extends State<ListenPlaybackBar> {
     );
   }
 
-  /// Rounded white "card" decoration shared by both states: light background,
-  /// hairline border and a soft drop shadow.
   BoxDecoration _cardDecoration(
     SemanticColorScheme colors,
     BorderRadius borderRadius,
   ) {
     return BoxDecoration(
-      color: colors.bgColorOperate,
+      color: colors.listColorDefault,
       borderRadius: borderRadius,
-      border: Border.all(color: colors.strokeColorPrimary, width: 0.5),
       boxShadow: [
         BoxShadow(
           color: colors.shadowColor,
-          blurRadius: 8,
+          blurRadius: 12,
           offset: const Offset(0, 2),
         ),
       ],
@@ -97,16 +93,16 @@ class _ListenPlaybackBarState extends State<ListenPlaybackBar> {
         height: size,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation<Color>(colors.textColorLink),
+          valueColor: AlwaysStoppedAnimation<Color>(colors.buttonColorPrimaryDefault),
         ),
       );
     }
     return SvgPicture.asset(
-      'chat_assets/icon/tts_play.svg',
+      'chat_assets/icon/listen_headphone.svg',
       package: 'tencent_chat_uikit',
       width: size,
       height: size,
-      colorFilter: ColorFilter.mode(colors.textColorLink, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(colors.buttonColorPrimaryDefault, BlendMode.srcIn),
     );
   }
 
@@ -134,13 +130,13 @@ class _ListenPlaybackBarState extends State<ListenPlaybackBar> {
     return Container(
       margin: const EdgeInsets.only(right: 12),
       constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: _cardDecoration(colors, BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: _cardDecoration(colors, BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _ttsIcon(colors, 18),
-          const SizedBox(width: 8),
+          _ttsIcon(colors, 20),
+          const SizedBox(width: 10),
           Flexible(
             child: GestureDetector(
               onTap: () => setState(() => _expanded = false),
@@ -148,22 +144,24 @@ class _ListenPlaybackBarState extends State<ListenPlaybackBar> {
                 _controller.currentText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: FontScheme.caption2Regular.copyWith(
-                  color: colors.textColorSecondary,
+                style: FontScheme.fontSummary.copyWith(
+                  color: colors.textColorPrimary,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           GestureDetector(
             onTap: () {
               _controller.stop();
               setState(() => _expanded = false);
             },
-            child: Icon(
-              Icons.close,
-              color: colors.textColorPrimary,
-              size: 14,
+            child: SvgPicture.asset(
+              'chat_assets/icon/listen_close.svg',
+              package: 'tencent_chat_uikit',
+              width: 18,
+              height: 18,
+              colorFilter: ColorFilter.mode(colors.textColorTertiary, BlendMode.srcIn),
             ),
           ),
         ],

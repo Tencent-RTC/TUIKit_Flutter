@@ -1,13 +1,13 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/merged_message_detail_page.dart';
 import 'package:tencent_chat_uikit/src/third_party/extended_text/extended_text.dart';
 import '../../../common/language/gen/chat_localizations.dart';
 
-/// Merged message display widget
 class MergedMessageWidget extends StatefulWidget {
   final MessageInfo message;
   final bool isSelf;
@@ -18,9 +18,6 @@ class MergedMessageWidget extends StatefulWidget {
   final MessageListStore messageListStore;
   final bool isInMergedDetailView;
 
-  /// Optional override for bubble background color — used by the
-  /// "highlight after navigate" animation in `MessageBubble`. Matches
-  /// the same hook on [SoundMessageWidget] / [FileMessageWidget].
   final Color? bubbleColor;
 
   const MergedMessageWidget({
@@ -40,11 +37,7 @@ class MergedMessageWidget extends StatefulWidget {
   State<MergedMessageWidget> createState() => _MergedMessageWidgetState();
 }
 
-/// A merged forward is rendered as a card rather than a chat bubble: fixed
-/// width, symmetric corners and a hairline border on both sides of the
-/// conversation, so it reads as an attached transcript instead of speech.
-const double _cardWidth = 214;
-const double _cardCornerRadius = 12;
+const double _cardWidth = 236;
 const int _maxAbstractCount = 4;
 
 class _MergedMessageWidgetState extends State<MergedMessageWidget> {
@@ -59,12 +52,14 @@ class _MergedMessageWidgetState extends State<MergedMessageWidget> {
       onLongPress: widget.onLongPress,
       child: Container(
         key: widget.bubbleKey,
-        width: _cardWidth,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: widget.bubbleColor ?? colors.bgColorOperate,
-          borderRadius: BorderRadius.circular(_cardCornerRadius),
-          border: Border.all(color: colors.strokeColorPrimary, width: 1),
+        width: widget.maxWidth < _cardWidth ? widget.maxWidth : _cardWidth,
+        padding: EdgeInsets.all(MetricsScheme.chatBubblePaddingH),
+        decoration: MessageUtil.bubbleDecoration(
+          color: widget.bubbleColor ?? colors.bgColorBubbleReciprocal,
+          alignment: widget.config.alignment,
+          isSelf: widget.isSelf,
+          radius: widget.config.textBubbleCornerRadius,
+          showTail: !widget.isInMergedDetailView,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,15 +67,16 @@ class _MergedMessageWidgetState extends State<MergedMessageWidget> {
           children: [
             Text(
               mergedInfo?.title ?? _chatHistoryText(context),
-              style: FontScheme.caption1Regular.copyWith(
+              style: FontScheme.fontSubBody.copyWith(
                 color: colors.textColorPrimary,
+                height: 22 / 16,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             for (var index = 0; index < abstracts.length; index++)
               Padding(
-                padding: EdgeInsets.only(top: index == 0 ? 6 : 2),
+                padding: const EdgeInsets.only(top: 6),
                 // ExtendedText so [TUIEmoji_*] tokens in the preview render as
                 // inline emoji images rather than raw tokens.
                 child: ExtendedText(
@@ -89,15 +85,16 @@ class _MergedMessageWidgetState extends State<MergedMessageWidget> {
                     colorScheme: colors,
                     onTapUrl: (_) {},
                   ),
-                  style: FontScheme.caption3Regular.copyWith(
-                    color: colors.textColorTertiary,
+                  style: FontScheme.fontTip.copyWith(
+                    color: colors.textColorSecondary,
+                    height: 18 / 13,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.only(top: 9, bottom: 6),
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: Container(
                 width: double.infinity,
                 height: 0.5,
@@ -106,7 +103,7 @@ class _MergedMessageWidgetState extends State<MergedMessageWidget> {
             ),
             Text(
               _chatHistoryText(context),
-              style: FontScheme.caption4Regular.copyWith(
+              style: FontScheme.fontCaption.copyWith(
                 color: colors.textColorTertiary,
               ),
             ),
@@ -122,6 +119,7 @@ class _MergedMessageWidgetState extends State<MergedMessageWidget> {
         builder: (context) => MergedMessageDetailPage(
           message: widget.message,
           messageListStore: widget.messageListStore,
+          messageListConfig: widget.config,
         ),
       ),
     );

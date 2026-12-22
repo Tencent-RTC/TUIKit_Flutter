@@ -5,7 +5,7 @@ import 'package:flutter/cupertino.dart';
 
 import 'package:flutter/material.dart' hide AlertDialog;
 import 'package:flutter/services.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/common/utils/chat_background_store.dart';
 import 'package:tencent_chat_uikit/src/common/utils/time_util.dart';
 import 'package:tencent_chat_uikit/src/message_list/chatbot/chatbot_reply_waiting_controller.dart';
@@ -14,16 +14,19 @@ import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/asr_display_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/call_ui_extension.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/calling_message_data_provider.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_tongue_policy.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/translation_display_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/translation_text_parser.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/asr_popup_menu.dart';
+import 'package:tencent_chat_uikit/src/message_list/widgets/join_in_group_call_widget.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_item.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_tongue_widget.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/forward/forward_service.dart';
 import 'package:tencent_chat_uikit/src/third_party/scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:tencent_chat_uikit/src/third_party/visibility_detector/visibility_detector.dart';
 import '../common/language/gen/chat_localizations.dart';
+import '../audio_player/audio_player_platform.dart';
 
 export 'message_list_config.dart';
 export 'utils/message_summary_registry.dart';
@@ -36,26 +39,17 @@ export 'widgets/multi_select_bottom_bar.dart';
 export 'widgets/message_checkbox.dart';
 export 'widgets/message_reaction_bar.dart';
 export 'widgets/reaction_emoji_picker.dart';
-export 'widgets/reaction_detail_sheet.dart';
 export 'utils/recent_emoji_manager.dart';
 export 'widgets/message_tongue_widget.dart';
 
 typedef OnUserClick = void Function(String userID);
 
-/// Callback when user long presses on avatar (for @ mention feature)
-/// [userID] is the user ID of the message sender
-/// [displayName] is the display name of the message sender
 typedef OnUserLongPress = void Function(String userID, String displayName);
 
-/// Callback when call message is clicked in C2C conversation
-/// [userID] is the user ID of the other party
-/// [isVideoCall] is true for video call, false for voice call
 typedef OnCallMessageClick = void Function(String userID, bool isVideoCall);
 
-/// Multi-select mode state callback
 typedef OnMultiSelectModeChanged = void Function(bool isMultiSelectMode, int selectedCount);
 
-/// Multi-select mode state
 class MultiSelectState {
   final bool isActive;
   final int selectedCount;
@@ -63,16 +57,25 @@ class MultiSelectState {
   final VoidCallback onDelete;
   final Future<void> Function(BuildContext context) onForward;
 
+  /// Forwards each selected message separately, skipping the forward-type
+  /// selector. Null falls back to [onForward].
+  final Future<void> Function(BuildContext context)? onForwardIndividually;
+
+  /// Forwards the selected messages as one merged message, skipping the
+  /// forward-type selector. Null falls back to [onForward].
+  final Future<void> Function(BuildContext context)? onForwardMerged;
+
   const MultiSelectState({
     required this.isActive,
     required this.selectedCount,
     required this.onCancel,
     required this.onDelete,
     required this.onForward,
+    this.onForwardIndividually,
+    this.onForwardMerged,
   });
 }
 
-/// Multi-select mode action callbacks
 class MultiSelectCallbacks {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
@@ -106,20 +109,14 @@ class MessageList extends StatefulWidget {
   final MessageListConfigProtocol config;
   final MessageInfo? locateMessage;
   final OnUserClick? onUserClick;
-  /// Callback when user long presses on avatar (for @ mention feature in group chat)
   final OnUserLongPress? onUserLongPress;
-  /// Callback when call message is clicked in C2C conversation
   final OnCallMessageClick? onCallMessageClick;
-  /// Callback when user taps "Quote" in the long-press menu
   final void Function(MessageInfo message)? onQuoteMessage;
   final List<MessageCustomAction> customActions;
-  /// Multi-select mode change callback
   final OnMultiSelectModeChanged? onMultiSelectModeChanged;
-  /// Multi-select state change callback (includes action methods)
   final void Function(MultiSelectState? state)? onMultiSelectStateChanged;
-  /// Group at-mention info list from ConversationInfo for tongue navigation
   final List<GroupAtInfo>? groupAtInfoList;
-  /// Initial unread count from ConversationInfo when entering the chat
+  /// Retained for API compatibility; opening a conversation does not show an unread tongue.
   final int initialUnreadCount;
   /// Space kept below the newest message so widgets floating over the list
   /// bottom don't cover it. Messages still scroll underneath them.
@@ -148,12 +145,11 @@ class MessageList extends StatefulWidget {
 
 /// What the message list is currently doing, navigation-wise.
 ///
-/// All four "in-flight" states are mutually exclusive: the list can be
-/// navigating to the oldest unread message, or to an @ mention, or to a
-/// quoted message, or reloading to the latest page — never two at once.
-/// Modelling them as a sealed hierarchy instead of as a bag of independent
-/// booleans (the previous design) makes that exclusivity a compile-time
-/// guarantee, lets the scroll listener short-circuit on the single check
+/// All three "in-flight" states are mutually exclusive: the list can be
+/// navigating to an @ mention, or to a quoted message, or reloading to the
+/// latest page — never two at once.
+/// A sealed hierarchy makes that exclusivity a compile-time guarantee, lets
+/// the scroll listener short-circuit on the single check
 /// `_navigationState is _NavIdle`, and gives the inbound
 /// `_onMessageListStateChanged` dispatcher exhaustive pattern matching
 /// over each navigation kind.
@@ -170,10 +166,6 @@ sealed class _NavigationState {
 
 class _NavIdle extends _NavigationState {
   const _NavIdle();
-}
-
-class _NavToUnread extends _NavigationState {
-  const _NavToUnread();
 }
 
 class _NavToAtMention extends _NavigationState {
@@ -221,7 +213,6 @@ class _NavReloadingLatest extends _NavigationState {
 
 class _MessageListState extends State<MessageList> with TickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late MessageListStore _messageListStore;
-  GroupInfo? _groupInfo;
   late ChatLocalizations _chatLocale;
   final ItemScrollController _itemScrollController = ItemScrollController();
   final ItemPositionsListener _itemPositionsListener = ItemPositionsListener.create();
@@ -230,9 +221,8 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   bool isLoading = false;
   bool _isLoadingNewer = false;
 
-  /// Single source of truth for "what kind of navigation is in flight".
-  /// See [_NavigationState] for why this replaces the previous bag of
-  /// `_isNavigatingTo* / _isReloadingLatest` booleans.
+  /// Single source of truth for "what kind of navigation is in flight"; see
+  /// [_NavigationState].
   _NavigationState _navigationState = const _NavIdle();
 
   bool _isInitialLoad = true;
@@ -250,8 +240,12 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   MessageInfo? _quoteReturnSource;
 
   Widget? _callStatusWidget;
+  double _joinCallBannerTopPadding = 0;
   Timer? _groupAttributesRefreshTimer;
   static const Duration _groupAttributesRefreshDebounce = Duration(milliseconds: 500);
+  Map<String, String>? _previousObservedGroupAttributes;
+  Map<String, String>? _latestGroupAttributes;
+  int _groupAttributesLoadGeneration = 0;
 
   static const int _messageAggregationTime = 300;
 
@@ -259,58 +253,40 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   final Set<String> _sentReceiptMessageIDs = {};
   Timer? _receiptTimer;
   static const Duration _receiptDebounceInterval = Duration(milliseconds: 800);
-  // Threshold: auto-load older messages when within this many items of the oldest message
   static const int _loadOlderMessagesThreshold = 5;
 
-  // Multi-select mode state
   bool _isMultiSelectMode = false;
   final Set<String> _selectedMessageIDs = {};
 
-  // Tongue (小舌头) state
   TongueType _tongueType = TongueType.none;
   int _newMessageCount = 0;
   String? _atMentionText;
   int? _atMessageSeq;
-  static const int _tongueScrollThreshold = 15;
+  static const int _tongueScrollThreshold = MessageTonguePolicy.scrollThreshold;
 
-  // Unread messages tongue (右上角未读消息小舌头) state
-  TongueType _unreadTongueType = TongueType.none;
-  int _initialUnreadCount = 0;
-  int? _oldestUnreadMessageSeq;
-  bool _pendingUnreadCheck = false; // Defer tongue display until visibility check
-
-  // @mention tracking for sequential navigation
+  bool _pendingAtMentionCheck = false;
   List<GroupAtInfo> _remainingAtInfoList = [];
 
-  // ASR display manager for voice-to-text feature
   late AsrDisplayManager _asrDisplayManager;
   late final ChatbotReplyWaitingController _chatbotReplyWaiting;
 
-  // Translation display manager for text translation feature
   late TranslationDisplayManager _translationDisplayManager;
 
-  // Listener references for proper removal
   late final VoidCallback _messageListStateChangedListener;
   late final VoidCallback _scrollListenerCallback;
   late final VoidCallback _joinedGroupListChangedListener;
   late final VoidCallback _chatBackgroundListener;
 
-  /// Persisted chat background image for this conversation, `null` for none.
   String? _chatBackgroundImageUri;
 
-  // AutomaticKeepAliveClientMixin requires this method to be implemented
-  // Returning true indicates that the state is maintained even if the Widget is not in the view.
   @override
   bool get wantKeepAlive => true;
 
-  /// Whether in multi-select mode
   bool get isMultiSelectMode => _isMultiSelectMode;
 
-  /// List of selected messages
   List<MessageInfo> get selectedMessages => 
       _messages.where((m) => m.msgID != null && _selectedMessageIDs.contains(m.msgID)).toList();
 
-  /// Number of selected messages
   int get selectedCount => _selectedMessageIDs.length;
 
   @override
@@ -324,7 +300,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       shouldHideMessage: widget.config.shouldHideMessage,
     )..addListener(_onChatbotReplyWaitingChanged);
 
-    // Initialize listener references
     _messageListStateChangedListener = _onMessageListStateChanged;
     _scrollListenerCallback = _scrollListener;
     _joinedGroupListChangedListener = _onJoinedGroupListChanged;
@@ -347,7 +322,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
 
     _initAtMentionTongue();
-    _initUnreadTongue();
     _loadInitialMessages();
   }
 
@@ -358,8 +332,9 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         child: Text(
           timeString,
           textAlign: TextAlign.center,
-          style: FontScheme.caption3Regular.copyWith(
-            color: colorsTheme.textColorTertiary,
+          style: FontScheme.fontTip.copyWith(
+            color: colorsTheme.textColorSummary,
+            height: 18 / 13,
           ),
         ),
       ),
@@ -377,6 +352,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     ChatBackgroundStore.shared.revision.removeListener(_chatBackgroundListener);
     _groupAttributesRefreshTimer?.cancel();
     _receiptTimer?.cancel();
+    AudioPlayerPlatform.stop();
     _asrDisplayManager.dispose();
     _translationDisplayManager.dispose();
     _chatbotReplyWaiting
@@ -405,7 +381,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     final positions = _itemPositionsListener.itemPositions.value;
     if (positions.isEmpty) return;
 
-    // Single-pass: compute minIndex, maxIndex, isAtBottom in one traversal
     int minIndex = positions.first.index;
     int maxIndex = minIndex;
     bool isAtBottom = minIndex <= 1;
@@ -441,7 +416,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       }
     }
 
-    // Auto-load older messages when scrolled near the oldest message (reverse list: largest index = oldest)
     if (!isLoading &&
         isNavIdle &&
         _messageListStore.state.hasOlderMessages.value) {
@@ -450,7 +424,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       }
     }
 
-    // Tongue visibility logic
     if (!widget.config.isSupportTongue) return;
     _updateTongueState(minIndex, isAtBottom);
   }
@@ -463,6 +436,24 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // Reload-latest needs the tongue's loading spinner kept on too, until
     // the Completer-driven cleanup hides it.
     if (_navigationState is! _NavIdle) return;
+
+    final removedAtMentions = _pruneVisibleAtMentions();
+    if (removedAtMentions) {
+      if (_remainingAtInfoList.isNotEmpty) {
+        final nextAt = _remainingAtInfoList.first;
+        final nextSeq = nextAt.msgSeq;
+        final nextText = _getAtMentionTextForType(nextAt.atType);
+        if (_atMessageSeq != nextSeq || _atMentionText != nextText) {
+          setState(() {
+            _atMessageSeq = nextSeq;
+            _atMentionText = nextText;
+          });
+        }
+      } else {
+        _atMessageSeq = null;
+        _atMentionText = null;
+      }
+    }
 
     if (isAtBottom) {
       if (_tongueType != TongueType.none || _newMessageCount > 0) {
@@ -500,20 +491,23 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       // the threshold (atMention).  Keep newMessages and backToLatest tongue
       // visible: the user is NOT at bottom (handled above) so they should
       // still see the indicator to jump back to the latest position.
-      if (_tongueType != TongueType.none
-          && _tongueType != TongueType.newMessages
-          && _tongueType != TongueType.backToLatest
-          && _tongueType != TongueType.backToQuote
-          && _remainingAtInfoList.isEmpty) {
-        setState(() {
-          _tongueType = TongueType.none;
-        });
+      if (_tongueType != TongueType.none &&
+          _tongueType != TongueType.newMessages &&
+          _tongueType != TongueType.backToLatest &&
+          _tongueType != TongueType.backToQuote &&
+          _remainingAtInfoList.isEmpty) {
+        final fallbackType = _resolveFallbackTongueTypeAfterMention(minIndex: minIndex);
+        if (fallbackType != _tongueType) {
+          setState(() {
+            _tongueType = fallbackType;
+          });
+        }
       }
     }
   }
 
   TongueType _computeTongueType() {
-    if (_remainingAtInfoList.isNotEmpty && _unreadTongueType == TongueType.none) return TongueType.atMention;
+    if (_remainingAtInfoList.isNotEmpty) return TongueType.atMention;
     if (_newMessageCount > 0) return TongueType.newMessages;
     return TongueType.backToLatest;
   }
@@ -538,10 +532,10 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       _isInitialLoad = false;
     });
 
-    if (_pendingUnreadCheck) {
+    if (_pendingAtMentionCheck) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _checkUnreadTongueVisibility();
+          if (mounted) _checkAtMentionTongueVisibility();
         });
       });
     }
@@ -571,15 +565,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // jump and yank the user away from where they just landed.
     final navState = _navigationState;
     switch (navState) {
-      case _NavToUnread()
-          when _oldestUnreadMessageSeq != null && _oldestUnreadMessageSeq! > 0:
-        setState(() {
-          _messages = _reversedVisible(state.messageList.value);
-          isLoading = false;
-        });
-        _scrollToSeq(_oldestUnreadMessageSeq!);
-        return;
-
       case _NavToAtMention(targetSeq: final targetSeq?):
         debugPrint('messageList, _onMessageListStateChanged [AT_MENTION], '
             'targetSeq: $targetSeq, '
@@ -589,10 +574,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
           isLoading = false;
         });
         _scrollToSeq(targetSeq, alignment: 0);
-        final idx = _messages.indexWhere((m) {
-          final seq = int.tryParse(m.rawMessage?.seq ?? '') ?? 0;
-          return seq == targetSeq;
-        });
+        final idx = _messages.indexWhere((m) => MessageTonguePolicy.messageSeq(m) == targetSeq);
         if (idx != -1 && _messages[idx].msgID != null) {
           setState(() {
             _highlightedMessageId = _messages[idx].msgID;
@@ -604,7 +586,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         // through this switch to the default branch instead of
         // re-jumping back to the @ message.
         _navigationState = const _NavToAtMention(null);
-        _activateAtMentionTongueIfNeeded();
+        _activateAtMentionTongueIfNeeded(landedIndex: idx != -1 ? idx : null);
         return;
 
       case _NavToQuotedMessage(
@@ -636,7 +618,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         return;
 
       case _NavIdle():
-      case _NavToUnread():
       case _NavToAtMention():
       case _NavToQuotedMessage():
       case _NavReloadingLatest():
@@ -644,8 +625,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
 
     final oldLength = _messages.length;
-    // Remember the first message's ID to detect head-insertion (new messages)
-    // vs tail-append (older history messages).
     final oldFirstMsgID = _messages.isNotEmpty ? _messages.first.msgID : null;
 
     setState(() {
@@ -677,7 +656,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         _messages.isNotEmpty &&
         _messages.first.isSentBySelf) {
       if (_messageListStore.state.hasNewerMessages.value) {
-        // List was loaded around an older position, need to reload latest
         _reloadLatestMessages();
       } else if (_itemScrollController.isAttached) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -725,7 +703,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
             _tongueType = _computeTongueType();
           });
         }
-        // Fetch reactions for new message
         if (widget.config.isSupportReaction) {
           _fetchMessageReactions([message]);
         }
@@ -734,8 +711,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   }
 
   Future<void> _fetchMessageReactions(List<MessageInfo> messages) async {
-    // Reactions are now auto-fetched by MessageListStore's internal listener
-    // when new messages are added to the message list.
+    // Reactions of new messages are fetched by MessageListStore itself.
   }
 
   bool _isUserAtBottom() {
@@ -883,11 +859,9 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     final shouldShowTime = widget.config.isShowTimeMessage && timeString != null;
     Widget messageWidget = _buildMessageItem(message, colors);
 
-    // Add spacing between messages
     final spacing =
         index < _messages.length - 1 ? SizedBox(height: widget.config.cellSpacing) : const SizedBox.shrink();
 
-    // Loading indicator at the newest end (index 0 area in reverse list, visually at bottom)
     if (_isLoadingNewer && index == _messages.length - 1) {
       return Column(
         children: [
@@ -922,11 +896,22 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   }
 
   double _resolveBubbleMaxWidth(BuildContext context) {
-    return MessageUtil.bubbleMaxWidth(
-      contentWidth: MediaQuery.sizeOf(context).width - widget.config.horizontalPadding * 2,
-      avatarColumn: AvatarSize.m.value + widget.config.avatarSpacing,
-      isAvatarVisible: widget.config.isShowLeftAvatar || widget.config.isShowRightAvatar,
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final avatarColumn = AvatarSize.m.value + widget.config.avatarSpacing;
+    final isAvatarVisible =
+        widget.config.isShowLeftAvatar || widget.config.isShowRightAvatar;
+    final available = MessageUtil.bubbleMaxWidth(
+      contentWidth: screenWidth - widget.config.horizontalPadding * 2,
+      avatarColumn: avatarColumn,
+      isAvatarVisible: isAvatarVisible,
     );
+    // Spec 02-01 caps bubbles at 240pt on the 375pt reference screen; scale the
+    // cap with the screen so wide layouts keep the same proportion.
+    // Android adds the avatar column back when avatars are hidden, otherwise
+    // the 240pt cap still leaves that gap empty (AI assistant messages).
+    final cap = MetricsScheme.chatBubbleMaxW * screenWidth / 375 +
+        (isAvatarVisible ? 0.0 : avatarColumn);
+    return available < cap ? available : cap;
   }
 
   Widget _buildMessageItem(MessageInfo message, SemanticColorScheme colors) {
@@ -974,7 +959,10 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       return VisibilityDetector(
         key: Key('visibility_${message.msgID}'),
         onVisibilityChanged: (info) {
-          if (info.visibleFraction > 0.5) {
+          // A message taller than the screen never reaches 50% visibility, so a
+          // long text stayed unread after the peer had it on screen. Any visible
+          // part counts, matching the native list's visible-item receipt.
+          if (info.visibleFraction > 0) {
             _handleMessageAppear(message);
           }
         },
@@ -1004,14 +992,13 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    // Super.build must be called; AutomaticKeepAliveClientMixin is required.
     super.build(context);
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     final backgroundImageUri = _chatBackgroundImageUri;
     return Expanded(
       child: Container(
-        color: colorsTheme.bgColorTopBar,
+        color: colorsTheme.bgColorDefault,
         child: Stack(
           children: [
             if (backgroundImageUri != null)
@@ -1031,54 +1018,34 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
               key: const ValueKey('message_list_content'),
               child: Align(
                 alignment: Alignment.topCenter,
-                child: Container(
+                child: ScrollablePositionedList.builder(
+                  reverse: true,
+                  shrinkWrap: true,
                   padding: EdgeInsets.only(
                     left: widget.config.horizontalPadding,
                     right: widget.config.horizontalPadding,
-                    top: _callStatusWidget != null ? 70 : 0,
+                    top: _callStatusWidget != null ? _joinCallBannerTopPadding : 0,
                     bottom: 8,
                   ),
-                  child: ScrollablePositionedList.builder(
-                    reverse: true,
-                    shrinkWrap: true,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemScrollController: _itemScrollController,
-                    itemPositionsListener: _itemPositionsListener,
-                    itemCount: _messages.length,
-                    itemBuilder: _renderItem,
-                    addRepaintBoundaries: true,
-                    addAutomaticKeepAlives: true,
-                    addSemanticIndexes: false,
-                  ),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemScrollController: _itemScrollController,
+                  itemPositionsListener: _itemPositionsListener,
+                  itemCount: _messages.length,
+                  itemBuilder: _renderItem,
+                  addRepaintBoundaries: true,
+                  addAutomaticKeepAlives: true,
+                  addSemanticIndexes: false,
                 ),
               ),
             ),
             if (_callStatusWidget != null)
               Positioned(
                 key: const ValueKey('message_list_call_status'),
-                top: 8,
-                left: 8,
-                right: 8,
+                top: 0,
+                left: 0,
+                right: 0,
                 child: _callStatusWidget!,
               ),
-            // Top-right unread messages tongue
-            if (widget.config.isSupportTongue && _unreadTongueType == TongueType.unreadMessages)
-              Positioned(
-                key: const ValueKey('message_list_unread_tongue'),
-                top: _callStatusWidget != null ? 78 : 16,
-                right: 16,
-                child: MessageTongueWidget(
-                  tongueState: TongueState(
-                    type: TongueType.unreadMessages,
-                    unreadCount: _initialUnreadCount,
-                    isLoading: _navigationState is _NavToUnread,
-                  ),
-                  onTap: _onUnreadTongueTap,
-                  backToLatestText: _chatLocale.backToLatest,
-                  newMessageCountText: (count) => _chatLocale.newMessageCount(count),
-                ),
-              ),
-            // Bottom-right tongue (back to latest / new messages / @mention)
             if (widget.config.isSupportTongue && _tongueType != TongueType.none)
               Positioned(
                 key: const ValueKey('message_list_tongue'),
@@ -1110,85 +1077,63 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     conversationListStore.clearConversationUnreadCount(conversationID: widget.conversationID);
   }
 
-  // ==================== Tongue (小舌头) ====================
-
   void _initAtMentionTongue() {
-    final atInfoList = widget.groupAtInfoList;
-    if (atInfoList == null || atInfoList.isEmpty) return;
+    _remainingAtInfoList = MessageTonguePolicy.initPendingAtMentions(
+      isSupportTongue: widget.config.isSupportTongue,
+      hasLocateMessage: widget.locateMessage != null,
+      isGroupConversation: widget.conversationID.startsWith(groupConversationIDPrefix),
+      groupAtInfoList: widget.groupAtInfoList,
+    );
+    if (_remainingAtInfoList.isEmpty) return;
 
-    // Sort by msgSeq ascending (oldest first) for sequential navigation
-    _remainingAtInfoList = List.from(atInfoList)
-      ..sort((a, b) => a.msgSeq.compareTo(b.msgSeq));
-
-    // Don't show @mention tongue immediately; it will be shown
-    // after the unread tongue is consumed or if there's no unread tongue
-    // and the @messages are not visible on screen
     final oldest = _remainingAtInfoList.first;
     _atMessageSeq = oldest.msgSeq;
-
-    // Store atType for later text resolution
     _pendingAtType = oldest.atType;
+    _pendingAtMentionCheck = true;
   }
 
-  /// Initialize unread messages tongue (右上角)
-  /// Only for group conversations — C2C message seq is not sequential,
-  /// so seq-based positioning is not possible.
-  void _initUnreadTongue() {
-    if (!widget.config.isSupportTongue) return;
-    if (widget.initialUnreadCount <= 0) return;
-    if (widget.locateMessage != null) return;
-    if (!widget.conversationID.startsWith(groupConversationIDPrefix)) return;
-
-    _initialUnreadCount = widget.initialUnreadCount;
-    _pendingUnreadCheck = true;
-  }
-
-  /// Check if unread messages exceed visible count; if so, show unread tongue.
-  /// Called after messages are loaded and layout is settled.
-  /// Tongue is NOT shown until this check confirms it's needed (avoids flash).
-  void _checkUnreadTongueVisibility() {
-    if (!_pendingUnreadCheck) return;
-    _pendingUnreadCheck = false;
-
+  Set<int> _visibleMessageSeqs() {
     final positions = _itemPositionsListener.itemPositions.value;
-    if (positions.isEmpty) {
-      // Layout not ready yet — show tongue as fallback (unread count > 0)
-      setState(() {
-        _unreadTongueType = TongueType.unreadMessages;
-      });
-      return;
-    }
+    if (positions.isEmpty || _messages.isEmpty) return const {};
 
-    // Count visible message items on screen
-    int visibleMessageCount = 0;
+    final visibleSeqs = <int>{};
     for (final pos in positions) {
       if (pos.itemLeadingEdge < 1.0 && pos.itemTrailingEdge > 0.0) {
-        visibleMessageCount++;
+        if (pos.index >= 0 && pos.index < _messages.length) {
+          final seq = MessageTonguePolicy.messageSeq(_messages[pos.index]);
+          if (seq > 0) {
+            visibleSeqs.add(seq);
+          }
+        }
       }
     }
-
-    if (_initialUnreadCount <= visibleMessageCount) {
-      // All unread messages are visible, no need for the tongue
-      // _unreadTongueType remains TongueType.none — tongue was never shown
-      _activateAtMentionTongueIfNeeded();
-    } else {
-      // Unread messages exceed visible area, NOW show the tongue
-      setState(() {
-        _unreadTongueType = TongueType.unreadMessages;
-      });
-      _computeOldestUnreadSeq();
-    }
+    return visibleSeqs;
   }
 
-  /// Compute the seq of the oldest unread message based on the latest message seq and unread count
-  void _computeOldestUnreadSeq() {
+  bool _pruneVisibleAtMentions() {
+    return MessageTonguePolicy.pruneVisibleAtMentions(
+      _remainingAtInfoList,
+      _visibleMessageSeqs(),
+    );
+  }
+
+  void _checkAtMentionTongueVisibility() {
+    if (!_pendingAtMentionCheck) return;
+    _pendingAtMentionCheck = false;
+
     if (_messages.isEmpty) return;
 
-    // Messages are in reverse order (newest first), so first message is newest
-    final newestMessage = _messages.first;
-    final newestSeq = int.tryParse(newestMessage.rawMessage?.seq ?? '') ?? 0;
-    if (newestSeq > 0) {
-      _oldestUnreadMessageSeq = newestSeq - _initialUnreadCount + 1;
+    _pruneVisibleAtMentions();
+    if (_remainingAtInfoList.isNotEmpty) {
+      _activateAtMentionTongueIfNeeded();
+    } else {
+      setState(() {
+        _atMessageSeq = null;
+        _atMentionText = null;
+        if (_tongueType == TongueType.atMention) {
+          _tongueType = TongueType.none;
+        }
+      });
     }
   }
 
@@ -1199,7 +1144,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     super.didChangeDependencies();
     _chatLocale = ChatLocalizations.of(context);
 
-    // Resolve @mention text after locale is available
     if (_pendingAtType != null) {
       _atMentionText = _getAtMentionTextForType(_pendingAtType!);
       _pendingAtType = null;
@@ -1234,117 +1178,17 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
   }
 
-  /// Handle tap on the top-right unread messages tongue
-  Future<void> _onUnreadTongueTap() async {
-    if (_initialUnreadCount <= 0) return;
-
-    setState(() {
-      _navigationState = const _NavToUnread();
-    });
-
-    if (_initialUnreadCount <= 20) {
-      // No network fetch needed, hide tongue immediately
-      setState(() {
-        _unreadTongueType = TongueType.none;
-      });
-
-      // Unread count within the loaded page, scroll to the oldest unread message
-      // _messages is newest-first (reversed), so index = unreadCount - 1 is the oldest unread
-      final targetIndex = _initialUnreadCount - 1;
-      if (targetIndex >= 0 && targetIndex < _messages.length) {
-        // In reverse:true list, a higher alignment moves the item towards the top.
-        // alignment=1.0 leaves 0 paint extent so the item becomes invisible.
-        // 0.9 places the item near the top of the viewport.
-        _itemScrollController.jumpTo(index: targetIndex, alignment: 0.9);
-      }
-    } else {
-      // Unread count exceeds default page size, need to load around oldest unread message.
-      // Compute seq if not already computed
-      if (_oldestUnreadMessageSeq == null || _oldestUnreadMessageSeq! <= 0) {
-        _computeOldestUnreadSeq();
-      }
-
-      if (_oldestUnreadMessageSeq == null || _oldestUnreadMessageSeq! <= 0) {
-        // Fallback: still can't compute seq, just scroll to the top of current list
-        if (_messages.isNotEmpty) {
-          _itemScrollController.jumpTo(index: _messages.length - 1);
-        }
-        setState(() {
-          _navigationState = const _NavIdle();
-          _unreadTongueType = TongueType.none;
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _activateAtMentionTongueIfNeeded();
-        });
-        return;
-      }
-
-      setState(() {
-        isLoading = true;
-      });
-
-      // Use both direction to load messages around the oldest unread message.
-      // This gives us some older (read) messages above and newer (unread) messages below,
-      // matching WeChat's experience of showing context above the first unread message.
-      final cursorMsg = MessageInfo(sequence: _oldestUnreadMessageSeq!);
-      final option = MessageLoadOption()
-        ..cursor = cursorMsg
-        ..direction = MessageLoadDirection.both
-        ..pageCount = 20;
-
-      final result = await _messageListStore.loadMessages(option: option);
-
-      if (mounted) {
-        // All state (messages, isLoading, hasMore*) and the jumpTo have
-        // already been applied inside _onMessageListStateChanged (which
-        // fires synchronously via notifyListeners during fetchMessageList).
-        // No additional setState is needed here — doing one would cause a
-        // second build frame (visible as a "list flicker").
-
-        debugPrint('messageList, _onUnreadTongueTap, fetchComplete, '
-            'result.isSuccess: ${result.isSuccess}, messageCount: ${_messages.length}, '
-            'oldestUnreadSeq: $_oldestUnreadMessageSeq');
-      }
-    }
-
-    // Delay clearing _NavToUnread by TWO frames.
-    // After _scrollToSeq's jumpTo executes, _itemPositionsListener only
-    // fires after layout completes (next frame).  _scrollListener then
-    // re-checks `_navigationState is _NavIdle` — if we cleared it
-    // immediately and hasNewerMessages is true with index 0 visible
-    // (few messages), _loadNewerMessages would be triggered, pulling
-    // in the latest messages and causing a second visual change.
-    // Frame 1: jumpTo → build + layout, positions update
-    // Frame 2: scroll listener has fired; safe to exit nav state.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _navigationState is _NavToUnread) {
-          setState(() {
-            _navigationState = const _NavIdle();
-            _unreadTongueType = TongueType.none;
-          });
-          _activateAtMentionTongueIfNeeded();
-        }
-      });
-    });
-  }
-
   /// Scroll to a message by its seq number.
   /// In a reversed list (reverse: true), the alignment is used as CustomScrollView's anchor.
   /// anchor: 0.0 places the center item at the top of the viewport.
   void _scrollToSeq(int targetSeq, {double alignment = 0.9}) {
-    // Try exact match first
-    int targetIndex = _messages.indexWhere((m) {
-      final seq = int.tryParse(m.rawMessage?.seq ?? '') ?? 0;
-      return seq == targetSeq;
-    });
+    int targetIndex = _messages.indexWhere((m) => MessageTonguePolicy.messageSeq(m) == targetSeq);
 
-    // Fallback: find the message with the closest seq
     if (targetIndex == -1 && _messages.isNotEmpty) {
       int bestIndex = -1;
       int bestDiff = 999999999;
       for (int i = 0; i < _messages.length; i++) {
-        final seq = int.tryParse(_messages[i].rawMessage?.seq ?? '') ?? 0;
+        final seq = MessageTonguePolicy.messageSeq(_messages[i]);
         if (seq <= 0) continue;
         final diff = (seq - targetSeq).abs();
         if (diff < bestDiff) {
@@ -1360,22 +1204,43 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
   }
 
-  /// Activate @mention tongue if there are remaining @messages
-  void _activateAtMentionTongueIfNeeded() {
+  TongueType _resolveFallbackTongueTypeAfterMention({int? minIndex}) {
+    int? resolvedMinIndex = minIndex;
+    if (resolvedMinIndex == null) {
+      final positions = _itemPositionsListener.itemPositions.value;
+      if (positions.isNotEmpty) {
+        resolvedMinIndex = positions.first.index;
+        for (final pos in positions) {
+          if (pos.index < resolvedMinIndex!) {
+            resolvedMinIndex = pos.index;
+          }
+        }
+      }
+    }
+    return MessageTonguePolicy.resolveFallbackAfterMention(
+      newMessageCount: _newMessageCount,
+      hasNewerMessages: _messageListStore.state.hasNewerMessages.value,
+      minVisibleIndex: resolvedMinIndex,
+    );
+  }
+
+  void _activateAtMentionTongueIfNeeded({int? landedIndex}) {
     if (_remainingAtInfoList.isEmpty) {
       setState(() {
-        _tongueType = _computeTongueType();
+        _atMessageSeq = null;
+        _atMentionText = null;
+        if (_tongueType != TongueType.backToQuote) {
+          _tongueType = _resolveFallbackTongueTypeAfterMention(minIndex: landedIndex);
+        }
       });
       return;
     }
 
-    // Show tongue for the oldest remaining @message
     final nextAt = _remainingAtInfoList.first;
     setState(() {
       _atMessageSeq = nextAt.msgSeq;
       _atMentionText = _getAtMentionTextForType(nextAt.atType);
-      // Only show @mention tongue when unread tongue is not displayed
-      if (_unreadTongueType == TongueType.none) {
+      if (_tongueType != TongueType.backToQuote) {
         _tongueType = TongueType.atMention;
       }
     });
@@ -1403,7 +1268,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
   }
 
-  /// Handle tap on quote preview inside a message bubble — navigate to quoted message
   void _onQuotePreviewTap(MessageInfo message) {
     final quoteInfo = message.quoteInfo;
     if (quoteInfo == null || quoteInfo.msgID.isEmpty) return;
@@ -1414,7 +1278,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // list and the source is no longer in it.
     _quoteReturnSource = message;
 
-    // Search for the quoted message in current loaded list
     final targetMsgID = quoteInfo.msgID;
     final targetIndex = _messages.indexWhere((msg) => msg.msgID == targetMsgID);
 
@@ -1424,16 +1287,13 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         'targetIndex: $targetIndex, listSize: ${_messages.length}');
 
     if (targetIndex != -1) {
-      // Found in current list - scroll to it and highlight
       _scrollToIndexAndHighlight(targetIndex, targetMsgID);
     } else {
-      // Not in current list - need to reload around the quoted message
       _loadAndNavigateToQuotedMessage(quoteInfo);
     }
   }
 
   void _scrollToIndexAndHighlight(int index, String msgID) {
-    // Check if target is already visible on screen
     bool isVisible = false;
     if (_itemScrollController.isAttached) {
       final positions = _itemPositionsListener.itemPositions.value;
@@ -1441,14 +1301,12 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
 
     if (!isVisible && _itemScrollController.isAttached) {
-      // Target not visible - scroll to it and show "back to quote" tongue
       _itemScrollController.jumpTo(index: index, alignment: 0.3);
       setState(() {
         _highlightedMessageId = msgID;
         _tongueType = TongueType.backToQuote;
       });
     } else {
-      // Target already visible - just highlight, no scroll, no tongue
       setState(() {
         _highlightedMessageId = msgID;
       });
@@ -1506,8 +1364,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // Enter "quote navigation in progress" state. The actual
     // setState/jumpTo/tongue work happens inside `_onMessageListStateChanged`
     // (the `_NavToQuotedMessage` case) when the Store fires
-    // notifyListeners — same atomic-frame pattern as _NavToAtMention /
-    // _NavToUnread.
+    // notifyListeners — same atomic-frame pattern as _NavToAtMention.
     setState(() {
       _navigationState =
           _NavToQuotedMessage(targetMsgID, tongueAfter, highlightTarget);
@@ -1525,7 +1382,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // Defer exiting the nav state by two frames so the scroll listener
     // that fires off the back of our synchronous jumpTo has settled
     // before _scrollListener / _updateTongueState are allowed to react
-    // again. Mirrors the _NavToAtMention / _NavToUnread tail.
+    // again. Mirrors the _NavToAtMention tail.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _navigationState is _NavToQuotedMessage) {
@@ -1537,21 +1394,12 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     });
   }
 
-  /// Handle tap on "back to quote position" tongue.
+  /// Reverse leg of the quote round-trip: jump back to the source message
+  /// whose quote preview the user tapped earlier.
   ///
-  /// Reverse leg of the quote round-trip: jump back to the source
-  /// message whose quote preview the user tapped earlier.
-  ///
-  /// If the forward leg had to wholesale-reload the list around the
-  /// quoted target (because the target wasn't in the loaded page),
-  /// the source itself has been evicted — the previous implementation
-  /// fell through to `_reloadLatestMessages()` here, which is the
-  /// reported bug: tapping "back to quote" was silently jumping the
-  /// user to the latest page instead of returning them to where they
-  /// had tapped. Fix: when the source isn't in the current list,
-  /// load around it the same way the forward leg loads around the
-  /// quoted target, but pass `tongueAfter: TongueType.none` so we
-  /// don't chain a second backToQuote tongue off the back-navigation.
+  /// If the forward leg reloaded the list around the quoted target, the
+  /// source is no longer loaded; load around it the same way, but with
+  /// `tongueAfter: TongueType.none` so no second backToQuote tongue is chained.
   void _onBackToQuoteTongueTap() {
     final returnSource = _quoteReturnSource;
     _quoteReturnSource = null;
@@ -1645,17 +1493,11 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     final targetSeq = _atMessageSeq!;
     debugPrint('messageList, _onAtMentionTongueTap, targetSeq: $targetSeq, messagesCount: ${_messages.length}');
 
-    // Try to find the @message in the current list
-    final targetIndex = _messages.indexWhere((m) {
-      final seq = int.tryParse(m.rawMessage?.seq ?? '') ?? 0;
-      return seq == targetSeq;
-    });
+    final targetIndex = _messages.indexWhere((m) => MessageTonguePolicy.messageSeq(m) == targetSeq);
 
     if (targetIndex != -1) {
-      // Message found in current list
       final targetMessage = _messages[targetIndex];
       if (targetMessage.msgID != null) {
-        // Only scroll if target is not already visible on screen
         final positions = _itemPositionsListener.itemPositions.value;
         final isVisible = positions.any((pos) => pos.index == targetIndex);
         if (!isVisible) {
@@ -1665,9 +1507,8 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
           _highlightedMessageId = targetMessage.msgID;
         });
       }
-      // Mark this @message as consumed, activate next
       _remainingAtInfoList.removeWhere((info) => info.msgSeq == targetSeq);
-      _activateAtMentionTongueIfNeeded();
+      _activateAtMentionTongueIfNeeded(landedIndex: targetIndex);
     } else {
       // Message not in current list, reload around the target seq.
       // Enter _NavToAtMention(targetSeq) so the _onMessageListStateChanged
@@ -1687,8 +1528,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       await _messageListStore.loadMessages(option: option);
     }
 
-    // Delay exiting the nav state by TWO frames (same pattern as
-    // _NavToUnread in _onUnreadTongueTap). After _scrollToSeq's jumpTo
+    // Delay exiting the nav state by TWO frames. After _scrollToSeq's jumpTo
     // executes, _itemPositionsListener only fires after layout completes
     // (next frame). _scrollListener then re-checks `is _NavIdle` — if
     // we exited immediately, it could fire off an unwanted load.
@@ -1705,9 +1545,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     });
   }
 
-  // ==================== Multi-select mode ====================
-
-  /// Enter multi-select mode
   void enterMultiSelectMode({MessageInfo? initialMessage}) {
     setState(() {
       _isMultiSelectMode = true;
@@ -1719,7 +1556,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     _notifyMultiSelectModeChanged();
   }
 
-  /// Exit multi-select mode
   void exitMultiSelectMode() {
     setState(() {
       _isMultiSelectMode = false;
@@ -1728,7 +1564,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     _notifyMultiSelectModeChanged();
   }
 
-  /// Toggle message selection state
   void toggleMessageSelection(MessageInfo message) {
     final msgID = message.msgID;
     if (msgID == null) return;
@@ -1743,16 +1578,13 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     _notifyMultiSelectModeChanged();
   }
 
-  /// Check if message is selected
   bool isMessageSelected(MessageInfo message) {
     return message.msgID != null && _selectedMessageIDs.contains(message.msgID);
   }
 
-  /// Notify multi-select mode change
   void _notifyMultiSelectModeChanged() {
     widget.onMultiSelectModeChanged?.call(_isMultiSelectMode, _selectedMessageIDs.length);
     
-    // Notify full state
     if (_isMultiSelectMode) {
       widget.onMultiSelectStateChanged?.call(MultiSelectState(
         isActive: true,
@@ -1760,17 +1592,17 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         onCancel: exitMultiSelectMode,
         onDelete: deleteSelectedMessages,
         onForward: forwardSelectedMessages,
+        onForwardIndividually: (context) => forwardSelectedMessages(context, forwardType: ForwardType.separate),
+        onForwardMerged: (context) => forwardSelectedMessages(context, forwardType: ForwardType.merged),
       ));
     } else {
       widget.onMultiSelectStateChanged?.call(null);
     }
   }
 
-  /// Delete selected messages
   Future<void> deleteSelectedMessages() async {
     if (_selectedMessageIDs.isEmpty) return;
 
-    // Show confirmation dialog
     AtomicAlertDialog.showWithConfig(
       context,
       config: AlertDialogConfig(
@@ -1790,7 +1622,9 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   }
 
   /// Forward selected messages
-  Future<void> forwardSelectedMessages(BuildContext context) async {
+  /// When [forwardType] is given (02-09 bottom bar buttons) the forward-type
+  /// selector is skipped; otherwise the user picks the type from a sheet.
+  Future<void> forwardSelectedMessages(BuildContext context, {ForwardType? forwardType}) async {
     if (_selectedMessageIDs.isEmpty) return;
 
     // Get selected messages in the order they appear in _messages.
@@ -1802,27 +1636,24 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     // 1. Validate message status first (don't exit multi-select if failed)
     final statusError = ForwardService.validateMessagesStatus(context, messages);
     if (statusError != null) {
-      Toast.error(context, statusError);
+      Toast.warning(context, statusError);
       return;
     }
 
-    // 2. Select forward type
-    final forwardType = await ForwardService.showForwardTypeSelector(context);
-    if (forwardType == null) {
+    forwardType ??= await ForwardService.showForwardTypeSelector(context);
+    if (forwardType == null || !context.mounted) {
       return;
     }
 
     // 3. Validate separate forward limit (don't exit multi-select if failed)
     final limitError = ForwardService.validateSeparateForwardLimit(context, messages, forwardType);
     if (limitError != null) {
-      Toast.error(context, limitError);
+      Toast.warning(context, limitError);
       return;
     }
 
-    // 4. Exit multi-select mode before showing target selector
     exitMultiSelectMode();
 
-    // 5. Continue with forward flow (target selection and execution)
     ForwardService.forwardMessagesWithType(
       context: context,
       messages: messages,
@@ -1832,8 +1663,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       sourceConversationID: widget.conversationID,
     );
   }
-
-  // ==================== Multi-select mode end ====================
 
   bool _isSystemMessage(MessageInfo message) {
     if (message.messageType == MessageType.tips) {
@@ -1874,7 +1703,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       break;
     }
 
-    // Oldest message in the list always gets a time header.
     if (prevMessage == null) {
       return _getTimeString(message.timestamp ?? 0);
     }
@@ -1899,10 +1727,20 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     );
   }
 
+  void _scheduleGroupAttributesRefresh() {
+    _groupAttributesRefreshTimer?.cancel();
+    _groupAttributesRefreshTimer = Timer(_groupAttributesRefreshDebounce, () {
+      if (!mounted) return;
+      _loadGroupAttributes();
+    });
+  }
+
   Future<void> _loadGroupAttributes() async {
     final groupId = widget.conversationID.replaceFirst(groupConversationIDPrefix, '');
+    final generation = ++_groupAttributesLoadGeneration;
     final result = await GroupStore.shared.getGroupInfo(groupID: groupId);
-    if (result.isSuccess && result.groupInfo != null && mounted) {
+    if (!mounted || generation != _groupAttributesLoadGeneration) return;
+    if (result.isSuccess && result.groupInfo != null) {
       // Prefer the joinedGroupList entry (same instance attribute pushes mutate)
       // so the call banner stays in sync with subsequent _onGroupAttributeChanged.
       final list = GroupStore.shared.state.joinedGroupList.value;
@@ -1913,10 +1751,15 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
           break;
         }
       }
-      setState(() {
-        _groupInfo = fromList ?? result.groupInfo;
-      });
-      _updateCallStatusWidget();
+      final resolved = fromList ?? result.groupInfo!;
+      final resolvedAttributes = resolved.groupAttributes ?? const <String, String>{};
+      _latestGroupAttributes = resolvedAttributes;
+      if (fromList?.groupAttributes != null) {
+        _previousObservedGroupAttributes = fromList!.groupAttributes;
+      }
+      _updateCallStatusWidget(resolvedAttributes);
+    } else if (_latestGroupAttributes == null) {
+      _updateCallStatusWidget(null);
     }
   }
 
@@ -1945,11 +1788,7 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     }
     if (!isGroupCallSignal) return;
 
-    _groupAttributesRefreshTimer?.cancel();
-    _groupAttributesRefreshTimer = Timer(_groupAttributesRefreshDebounce, () {
-      if (!mounted) return;
-      _loadGroupAttributes();
-    });
+    _scheduleGroupAttributesRefresh();
   }
 
   /// Sync call banner when GroupStore pushes group attribute / profile updates
@@ -1965,29 +1804,50 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         break;
       }
     }
-    if (updated == null) return;
-    _groupInfo = updated;
-    _updateCallStatusWidget();
-  }
-
-  void _updateCallStatusWidget() {
-    if (_groupInfo == null) return;
-
-    final groupId = widget.conversationID.replaceFirst(groupConversationIDPrefix, '');
-    final groupAttributes = _groupInfo!.groupAttributes;
-
-    debugPrint('_updateCallStatusWidget: $groupAttributes');
-
-    final callWidget = CallUIExtension.getJoinInGroupCallWidget(groupId, groupAttributes);
-
-    if (mounted) {
-      setState(() {
-        _callStatusWidget = callWidget is SizedBox ? null : callWidget;
-      });
+    final observedAttributes = updated?.groupAttributes;
+    if (observedAttributes != null) {
+      _previousObservedGroupAttributes = observedAttributes;
+      _latestGroupAttributes = observedAttributes;
+      _updateCallStatusWidget(observedAttributes);
+    } else if (_previousObservedGroupAttributes != null) {
+      // loadJoinedGroups() replaces entries with groupAttributes == null.
+      // Keep the current banner visible to prevent flicker and re-pull after debounce.
+      _previousObservedGroupAttributes = null;
+      _scheduleGroupAttributesRefresh();
     }
   }
 
-  // ==================== readReceipt ====================
+  void _onJoinCallBannerCollapsedHeightChanged(double height) {
+    if (!mounted || _callStatusWidget == null) return;
+    if ((height - _joinCallBannerTopPadding).abs() <= 0.5) return;
+    setState(() {
+      _joinCallBannerTopPadding = height;
+    });
+  }
+
+  void _updateCallStatusWidget(Map<String, String>? groupAttributes) {
+    final groupId = widget.conversationID.replaceFirst(groupConversationIDPrefix, '');
+
+    debugPrint('_updateCallStatusWidget: $groupAttributes');
+
+    final callWidget = CallUIExtension.getJoinInGroupCallWidget(
+      groupId,
+      groupAttributes,
+      onCollapsedHeightChanged: _onJoinCallBannerCollapsedHeightChanged,
+    );
+    final nextCallWidget = callWidget is SizedBox ? null : callWidget;
+
+    if (mounted) {
+      setState(() {
+        _callStatusWidget = nextCallWidget;
+        if (nextCallWidget == null) {
+          _joinCallBannerTopPadding = 0;
+        } else if (_joinCallBannerTopPadding == 0) {
+          _joinCallBannerTopPadding = JoinInGroupCallWidget.defaultCollapsedHeight;
+        }
+      });
+    }
+  }
 
   void _handleMessageAppear(MessageInfo message) {
     if (message.isSentBySelf) return;
@@ -2037,13 +1897,9 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
       }
     }
 
-    // 清空待发送列表
     _pendingReceiptMessageIDs.clear();
   }
 
-  // ==================== ASR text bubble menu ====================
-
-  /// Show ASR text bubble long press menu (popup above the target)
   void _showAsrTextMenu(MessageInfo message, GlobalKey asrBubbleKey) {
     final asrText = (message.messagePayload as AudioMessagePayload?)?.asrText ?? '';
     if (asrText.isEmpty) return;
@@ -2060,14 +1916,14 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         //   onTap: () => _hideAsrText(message),
         // ),
         AsrPopupMenuAction(
-          label: _chatLocale.forward,
-          iconAsset: 'chat_assets/icon/forward.svg',
-          onTap: () => _forwardAsrText(message),
+          label: _chatLocale.copy,
+          iconAsset: 'chat_assets/icon/menu_copy.svg',
+          onTap: () => _copyAsrText(message),
         ),
         AsrPopupMenuAction(
-          label: _chatLocale.copy,
-          iconAsset: 'chat_assets/icon/copy.svg',
-          onTap: () => _copyAsrText(message),
+          label: _chatLocale.forward,
+          iconAsset: 'chat_assets/icon/menu_forward.svg',
+          onTap: () => _forwardAsrText(message),
         ),
       ],
     );
@@ -2080,7 +1936,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   //   _asrDisplayManager.hide(messageID);
   // }
 
-  /// Forward ASR text as text message
   void _forwardAsrText(MessageInfo message) {
     final asrText = (message.messagePayload as AudioMessagePayload?)?.asrText ?? '';
     if (asrText.isEmpty) return;
@@ -2092,7 +1947,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     );
   }
 
-  /// Copy ASR text to clipboard
   void _copyAsrText(MessageInfo message) {
     final asrText = (message.messagePayload as AudioMessagePayload?)?.asrText ?? '';
     if (asrText.isEmpty) return;
@@ -2100,9 +1954,6 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     Clipboard.setData(ClipboardData(text: asrText));
   }
 
-  // ==================== Translation text bubble menu ====================
-
-  /// Show translation text bubble long press menu (popup above the target)
   void _showTranslationTextMenu(MessageInfo message, GlobalKey translationBubbleKey) {
     final translatedTextMap = (message.messagePayload as TextMessagePayload?)?.translatedText;
     if (translatedTextMap == null || translatedTextMap.isEmpty) return;
@@ -2119,14 +1970,14 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
         //   onTap: () => _hideTranslationText(message),
         // ),
         AsrPopupMenuAction(
-          label: _chatLocale.forward,
-          iconAsset: 'chat_assets/icon/forward.svg',
-          onTap: () => _forwardTranslationText(message),
+          label: _chatLocale.copy,
+          iconAsset: 'chat_assets/icon/menu_copy.svg',
+          onTap: () => _copyTranslationText(message),
         ),
         AsrPopupMenuAction(
-          label: _chatLocale.copy,
-          iconAsset: 'chat_assets/icon/copy.svg',
-          onTap: () => _copyTranslationText(message),
+          label: _chatLocale.forward,
+          iconAsset: 'chat_assets/icon/menu_forward.svg',
+          onTap: () => _forwardTranslationText(message),
         ),
       ],
     );
@@ -2139,12 +1990,10 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
   //   _translationDisplayManager.hide(messageID);
   // }
 
-  /// Forward translated text as text message
   void _forwardTranslationText(MessageInfo message) {
     final translatedTextMap = (message.messagePayload as TextMessagePayload?)?.translatedText;
     if (translatedTextMap == null || translatedTextMap.isEmpty) return;
 
-    // Build translated display text with emoji preserved (same as copy logic)
     final originalText = (message.messagePayload as TextMessagePayload?)?.text ?? '';
     final translatedText = TranslationTextParser.buildTranslatedDisplayText(
       originalText,
@@ -2160,12 +2009,10 @@ class _MessageListState extends State<MessageList> with TickerProviderStateMixin
     );
   }
 
-  /// Copy translated text to clipboard
   void _copyTranslationText(MessageInfo message) {
     final translatedTextMap = (message.messagePayload as TextMessagePayload?)?.translatedText;
     if (translatedTextMap == null || translatedTextMap.isEmpty) return;
 
-    // Get the translated display text with emoji preserved (no need to fetch atUserNames)
     final originalText = (message.messagePayload as TextMessagePayload?)?.text ?? '';
     final textToCopy = TranslationTextParser.buildTranslatedDisplayText(
       originalText,

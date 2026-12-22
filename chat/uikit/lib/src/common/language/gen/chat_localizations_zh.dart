@@ -174,10 +174,10 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get theme => '主题';
 
   @override
-  String get themeLight => '明亮';
+  String get themeLight => '浅色';
 
   @override
-  String get themeDark => '暗黑';
+  String get themeDark => '深色';
 
   @override
   String get followSystem => '跟随系统';
@@ -202,6 +202,24 @@ class ChatLocalizationsZh extends ChatLocalizations {
 
   @override
   String get colorHex => '色值';
+
+  @override
+  String get themeColorRed => '红色';
+
+  @override
+  String get themeColorOrange => '橙色';
+
+  @override
+  String get themeColorYellow => '黄色';
+
+  @override
+  String get themeColorGreen => '绿色';
+
+  @override
+  String get themeColorBlue => '蓝色';
+
+  @override
+  String get themeColorPurple => '紫色';
 
   @override
   String get reset => '重置';
@@ -231,7 +249,7 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get contact => '通讯录';
 
   @override
-  String get messageRevokedBySelf => '你撤回了一条消息';
+  String get messageRevokedBySelf => '您撤回了一条消息';
 
   @override
   String get messageRevokedByOther => '对方撤回了一条消息';
@@ -484,20 +502,19 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get groupCommunityType => '社群(Community)';
 
   @override
-  String get groupWorkDesc =>
-      '好友工作群(Work）：类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审批。';
+  String get groupWorkDesc => '类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审批。';
 
   @override
   String get groupPublicDesc =>
-      '陌生人社交群(Public）：类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。';
+      '类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。';
 
   @override
   String get groupMeetingDesc =>
-      '临时会议群(Meeting）：创建后可以随意进出，且支持查看入群前消息；适用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。';
+      '创建后可以随意进出，且支持查看入群前消息；适用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。';
 
   @override
   String get groupCommunityDesc =>
-      '社群(Community)：创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。';
+      '创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。';
 
   @override
   String get groupDetail => '群聊详情';
@@ -1068,6 +1085,9 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get sendMessageFail => '发送失败';
 
   @override
+  String get fileSizeCheckLimited => '文件大小超出了限制';
+
+  @override
   String get resendTips => '确定重发吗？';
 
   @override
@@ -1206,9 +1226,6 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get selectMentionMember => '选择提醒的人';
 
   @override
-  String get tapToRemove => '点击移除';
-
-  @override
   String get messageTypeSecurityStrike => '涉及敏感内容';
 
   @override
@@ -1264,18 +1281,21 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get backToQuotePosition => '回到引用位置';
 
   @override
-  String get quotedMessageRevoked => '引用内容已撤回';
+  String get quotedMessageRevoked => '原消息已被撤回';
+
+  @override
+  String get quotedMessageDeleted => '原消息已被删除';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender：';
+  }
 
   @override
   String get quotedMessageNotFound => '无法找到引用内容';
 
   @override
   String get quotedOriginalMessageUnreachable => '无法定位到原消息';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name等$totalCount人';
-  }
 
   @override
   String get messageTypeMerged => '[合并消息]';
@@ -1300,6 +1320,15 @@ class ChatLocalizationsZh extends ChatLocalizations {
 
   @override
   String get album => '相册';
+
+  @override
+  String get saveToAlbum => '保存到相册';
+
+  @override
+  String get savedToAlbum => '已保存到相册';
+
+  @override
+  String get saveMediaFailed => '保存失败';
 
   @override
   String get cancel => '取消';
@@ -1425,6 +1454,33 @@ class ChatLocalizationsZh extends ChatLocalizations {
   String get aiCallPlaybackUnavailable => '语音播放不可用，回复将以文字显示';
 
   @override
+  String get on => '开';
+
+  @override
+  String get off => '关';
+
+  @override
+  String get permissionNeeded => '需要权限';
+
+  @override
+  String get permissionDeniedContent => '请前往设置并启用相应权限。';
+
+  @override
+  String get permissionDeniedCamera => '请前往设置并启用相机权限。';
+
+  @override
+  String get permissionDeniedMicrophone => '请前往设置并启用麦克风权限。';
+
+  @override
+  String get permissionDeniedPhotos => '请前往设置并启用相册权限。';
+
+  @override
+  String get permissionDeniedStorage => '请前往设置并启用存储权限。';
+
+  @override
+  String get permissionDeniedNotification => '请前往设置并启用通知权限。';
+
+  @override
   String aiCallTrySaying(String hint) {
     return '试试说：“$hint”';
   }
@@ -1448,6 +1504,48 @@ class ChatLocalizationsZh extends ChatLocalizations {
 
   @override
   String get aiCallLabelHangup => '挂断';
+
+  @override
+  String get messageInputTranscribeGlyph => '文';
+
+  @override
+  String get deleteConversationDesc => '此会话及聊天记录将全部被删除';
+
+  @override
+  String get quitGroupDesc => '退出后不会再接收到此群聊消息';
+
+  @override
+  String get clearAction => '清空';
+
+  @override
+  String get readReceiptTitle => '已读回执';
+
+  @override
+  String get selectGroupType => '选择群类型';
+
+  @override
+  String get groupTypeDocPrefix => '详见';
+
+  @override
+  String get groupTypeDocLink => '产品文档';
+
+  @override
+  String get groupCallInProgress => '当前群组已有正在进行的通话';
+
+  @override
+  String get messageReactionFailed => '添加表情回应失败';
+
+  @override
+  String get messageReactionCountLimit => '该消息的表情回应数量已达上限';
+
+  @override
+  String get messageReactionUserCountLimit => '该表情的回应人数已达上限';
+
+  @override
+  String get conversationMute => '消息免打扰';
+
+  @override
+  String get conversationUnmute => '取消免打扰';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -1620,10 +1718,10 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get theme => '主题';
 
   @override
-  String get themeLight => '明亮';
+  String get themeLight => '浅色';
 
   @override
-  String get themeDark => '暗黑';
+  String get themeDark => '深色';
 
   @override
   String get followSystem => '跟随系统';
@@ -1648,6 +1746,24 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
 
   @override
   String get colorHex => '色值';
+
+  @override
+  String get themeColorRed => '红色';
+
+  @override
+  String get themeColorOrange => '橙色';
+
+  @override
+  String get themeColorYellow => '黄色';
+
+  @override
+  String get themeColorGreen => '绿色';
+
+  @override
+  String get themeColorBlue => '蓝色';
+
+  @override
+  String get themeColorPurple => '紫色';
 
   @override
   String get reset => '重置';
@@ -1677,7 +1793,7 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get contact => '通讯录';
 
   @override
-  String get messageRevokedBySelf => '你撤回了一条消息';
+  String get messageRevokedBySelf => '您撤回了一条消息';
 
   @override
   String get messageRevokedByOther => '对方撤回了一条消息';
@@ -1930,20 +2046,19 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get groupCommunityType => '社群(Community)';
 
   @override
-  String get groupWorkDesc =>
-      '好友工作群(Work）：类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审批。';
+  String get groupWorkDesc => '类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审批。';
 
   @override
   String get groupPublicDesc =>
-      '陌生人社交群(Public）：类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。';
+      '类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。';
 
   @override
   String get groupMeetingDesc =>
-      '临时会议群(Meeting）：创建后可以随意进出，且支持查看入群前消息；适用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。';
+      '创建后可以随意进出，且支持查看入群前消息；适用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。';
 
   @override
   String get groupCommunityDesc =>
-      '社群(Community)：创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。';
+      '创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。';
 
   @override
   String get groupDetail => '群聊详情';
@@ -2514,6 +2629,9 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get sendMessageFail => '发送失败';
 
   @override
+  String get fileSizeCheckLimited => '文件大小超出了限制';
+
+  @override
   String get resendTips => '确定重发吗？';
 
   @override
@@ -2652,9 +2770,6 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get selectMentionMember => '选择提醒的人';
 
   @override
-  String get tapToRemove => '点击移除';
-
-  @override
   String get messageTypeSecurityStrike => '涉及敏感内容';
 
   @override
@@ -2710,18 +2825,21 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get backToQuotePosition => '回到引用位置';
 
   @override
-  String get quotedMessageRevoked => '引用内容已撤回';
+  String get quotedMessageRevoked => '原消息已被撤回';
+
+  @override
+  String get quotedMessageDeleted => '原消息已被删除';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender：';
+  }
 
   @override
   String get quotedMessageNotFound => '无法找到引用内容';
 
   @override
   String get quotedOriginalMessageUnreachable => '无法定位到原消息';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name等$totalCount人';
-  }
 
   @override
   String get messageTypeMerged => '[合并消息]';
@@ -2746,6 +2864,15 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
 
   @override
   String get album => '相册';
+
+  @override
+  String get saveToAlbum => '保存到相册';
+
+  @override
+  String get savedToAlbum => '已保存到相册';
+
+  @override
+  String get saveMediaFailed => '保存失败';
 
   @override
   String get cancel => '取消';
@@ -2871,6 +2998,33 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
   String get aiCallPlaybackUnavailable => '语音播放不可用，回复将以文字显示';
 
   @override
+  String get on => '开';
+
+  @override
+  String get off => '关';
+
+  @override
+  String get permissionNeeded => '需要权限';
+
+  @override
+  String get permissionDeniedContent => '请前往设置并启用相应权限。';
+
+  @override
+  String get permissionDeniedCamera => '请前往设置并启用相机权限。';
+
+  @override
+  String get permissionDeniedMicrophone => '请前往设置并启用麦克风权限。';
+
+  @override
+  String get permissionDeniedPhotos => '请前往设置并启用相册权限。';
+
+  @override
+  String get permissionDeniedStorage => '请前往设置并启用存储权限。';
+
+  @override
+  String get permissionDeniedNotification => '请前往设置并启用通知权限。';
+
+  @override
   String aiCallTrySaying(String hint) {
     return '试试说：“$hint”';
   }
@@ -2894,6 +3048,48 @@ class ChatLocalizationsZhHans extends ChatLocalizationsZh {
 
   @override
   String get aiCallLabelHangup => '挂断';
+
+  @override
+  String get messageInputTranscribeGlyph => '文';
+
+  @override
+  String get deleteConversationDesc => '此会话及聊天记录将全部被删除';
+
+  @override
+  String get quitGroupDesc => '退出后不会再接收到此群聊消息';
+
+  @override
+  String get clearAction => '清空';
+
+  @override
+  String get readReceiptTitle => '已读回执';
+
+  @override
+  String get selectGroupType => '选择群类型';
+
+  @override
+  String get groupTypeDocPrefix => '详见';
+
+  @override
+  String get groupTypeDocLink => '产品文档';
+
+  @override
+  String get groupCallInProgress => '当前群组已有正在进行的通话';
+
+  @override
+  String get messageReactionFailed => '添加表情回应失败';
+
+  @override
+  String get messageReactionCountLimit => '该消息的表情回应数量已达上限';
+
+  @override
+  String get messageReactionUserCountLimit => '该表情的回应人数已达上限';
+
+  @override
+  String get conversationMute => '消息免打扰';
+
+  @override
+  String get conversationUnmute => '取消免打扰';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3066,10 +3262,10 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get theme => '主題';
 
   @override
-  String get themeLight => '明亮';
+  String get themeLight => '淺色';
 
   @override
-  String get themeDark => '暗黑';
+  String get themeDark => '深色';
 
   @override
   String get followSystem => '跟隨系統';
@@ -3094,6 +3290,24 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
 
   @override
   String get colorHex => '色值';
+
+  @override
+  String get themeColorRed => '紅色';
+
+  @override
+  String get themeColorOrange => '橙色';
+
+  @override
+  String get themeColorYellow => '黃色';
+
+  @override
+  String get themeColorGreen => '綠色';
+
+  @override
+  String get themeColorBlue => '藍色';
+
+  @override
+  String get themeColorPurple => '紫色';
 
   @override
   String get reset => '重設';
@@ -3123,7 +3337,7 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get contact => '通訊錄';
 
   @override
-  String get messageRevokedBySelf => '你撤回了一條消息';
+  String get messageRevokedBySelf => '您撤回了一條消息';
 
   @override
   String get messageRevokedByOther => '對方撤回了一條消息';
@@ -3376,20 +3590,19 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get groupCommunityType => '社群(Community)';
 
   @override
-  String get groupWorkDesc =>
-      '好友工作群(Work）：類似普通微信群，創建後僅支持已在群內的好友邀請加群，且無需被邀請方同意或群主審批。';
+  String get groupWorkDesc => '類似普通微信群，創建後僅支持已在群內的好友邀請加群，且無需被邀請方同意或群主審批。';
 
   @override
   String get groupPublicDesc =>
-      '陌生人社交群(Public）：類似 QQ 群，創建後群主可以指定群管理員，用戶搜索群 ID 發起加群申請後，需要群主或管理員審批通過才能入群。';
+      '類似 QQ 群，創建後群主可以指定群管理員，用戶搜索群 ID 發起加群申請後，需要群主或管理員審批通過才能入群。';
 
   @override
   String get groupMeetingDesc =>
-      '臨時會議群(Meeting）：創建後可以隨意進出，且支持查看入群前消息；適用於音視頻會議場景、在線教育場景等與實時音視頻產品結合的場景。';
+      '創建後可以隨意進出，且支持查看入群前消息；適用於音視頻會議場景、在線教育場景等與實時音視頻產品結合的場景。';
 
   @override
   String get groupCommunityDesc =>
-      '社群(Community)：創建後可以隨意進出，最多支持100000人，支持歷史消息存儲，用戶搜索群 ID 發起加群申請後，無需管理員審批即可進群。';
+      '創建後可以隨意進出，最多支持100000人，支持歷史消息存儲，用戶搜索群 ID 發起加群申請後，無需管理員審批即可進群。';
 
   @override
   String get groupDetail => '群聊詳情';
@@ -3960,6 +4173,9 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get sendMessageFail => '發送失敗';
 
   @override
+  String get fileSizeCheckLimited => '文件大小超出了限制';
+
+  @override
   String get resendTips => '確定重發嗎？';
 
   @override
@@ -4098,9 +4314,6 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get selectMentionMember => '選擇提醒的人';
 
   @override
-  String get tapToRemove => '點擊移除';
-
-  @override
   String get messageTypeSecurityStrike => '涉及敏感內容';
 
   @override
@@ -4156,18 +4369,21 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get backToQuotePosition => '回到引用位置';
 
   @override
-  String get quotedMessageRevoked => '引用內容已撤回';
+  String get quotedMessageRevoked => '原訊息已被撤回';
+
+  @override
+  String get quotedMessageDeleted => '原訊息已被刪除';
+
+  @override
+  String quotedMessageSender(String sender) {
+    return '$sender：';
+  }
 
   @override
   String get quotedMessageNotFound => '無法找到引用內容';
 
   @override
   String get quotedOriginalMessageUnreachable => '無法定位到原消息';
-
-  @override
-  String reactionUserSummary(String name, int totalCount, int othersCount) {
-    return '$name等$totalCount人';
-  }
 
   @override
   String get messageTypeMerged => '[合併消息]';
@@ -4192,6 +4408,15 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
 
   @override
   String get album => '相册';
+
+  @override
+  String get saveToAlbum => '儲存到相簿';
+
+  @override
+  String get savedToAlbum => '已儲存到相簿';
+
+  @override
+  String get saveMediaFailed => '儲存失敗';
 
   @override
   String get cancel => '取消';
@@ -4317,6 +4542,33 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
   String get aiCallPlaybackUnavailable => '語音播放不可用，回覆將以文字顯示';
 
   @override
+  String get on => '開';
+
+  @override
+  String get off => '關';
+
+  @override
+  String get permissionNeeded => '需要權限';
+
+  @override
+  String get permissionDeniedContent => '請前往設定並啟用相應權限。';
+
+  @override
+  String get permissionDeniedCamera => '請前往設定並啟用相機權限。';
+
+  @override
+  String get permissionDeniedMicrophone => '請前往設定並啟用麥克風權限。';
+
+  @override
+  String get permissionDeniedPhotos => '請前往設定並啟用相簿權限。';
+
+  @override
+  String get permissionDeniedStorage => '請前往設定並啟用儲存空間權限。';
+
+  @override
+  String get permissionDeniedNotification => '請前往設定並啟用通知權限。';
+
+  @override
   String aiCallTrySaying(String hint) {
     return '試試說：「$hint」';
   }
@@ -4340,4 +4592,46 @@ class ChatLocalizationsZhHant extends ChatLocalizationsZh {
 
   @override
   String get aiCallLabelHangup => '掛斷';
+
+  @override
+  String get messageInputTranscribeGlyph => '文';
+
+  @override
+  String get deleteConversationDesc => '此會話及聊天記錄將全部被刪除';
+
+  @override
+  String get quitGroupDesc => '退出後不會再接收到此群聊消息';
+
+  @override
+  String get clearAction => '清空';
+
+  @override
+  String get readReceiptTitle => '已讀回執';
+
+  @override
+  String get selectGroupType => '選擇群組類型';
+
+  @override
+  String get groupTypeDocPrefix => '詳見';
+
+  @override
+  String get groupTypeDocLink => '產品文檔';
+
+  @override
+  String get groupCallInProgress => '目前群組已有正在進行的通話';
+
+  @override
+  String get messageReactionFailed => '新增表情回應失敗';
+
+  @override
+  String get messageReactionCountLimit => '該訊息的表情回應數量已達上限';
+
+  @override
+  String get messageReactionUserCountLimit => '該表情的回應人數已達上限';
+
+  @override
+  String get conversationMute => '訊息免打擾';
+
+  @override
+  String get conversationUnmute => '取消免打擾';
 }

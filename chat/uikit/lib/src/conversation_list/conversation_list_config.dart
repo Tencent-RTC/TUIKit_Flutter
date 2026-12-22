@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/utils/app_builder.dart';
+import 'package:tencent_chat_uikit/src/base_component/utils/app_builder.dart';
 
 abstract class ConversationActionConfigProtocol {
   bool get isSupportDelete;

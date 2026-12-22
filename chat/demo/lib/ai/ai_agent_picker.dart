@@ -10,9 +10,12 @@ import 'support_agent_catalog.dart';
 class AIAgentPicker {
   AIAgentPicker._();
 
+  /// 快速体验引导、自定义助手弹窗共用的品牌色（这两个弹窗还是原来的紫色系）。
   static const Color brandPurple = Color(0xFF7B5CFF);
   static const Color brandBlue = Color(0xFF2EC5FF);
-  static const Color _purpleSoft = Color(0x267B5CFF);
+
+  /// 头像/加号底色的主色透明度（约 12%），浅到不抢文本。
+  static Color _primaryTile(Color primary) => primary.withAlpha(31);
 
   static Future<bool> show(BuildContext context, Rect anchor) async {
     final colors = BaseThemeProvider.colorsOf(context);
@@ -85,14 +88,14 @@ class _AgentMenu extends StatelessWidget {
       elevation: 12,
       shadowColor: Colors.black38,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: colors.strokeColorSecondary),
       ),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        width: 292,
+        width: 280,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -125,21 +128,16 @@ class _AgentMenu extends StatelessWidget {
                 trailing: GestureDetector(
                   onTap: () =>
                       onAction(const _MenuAction(_MenuKind.editCustom)),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AIAgentPicker._purpleSoft,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 6),
                     child: Text(
                       configured
                           ? l10n.aiAgentCustomEdit
                           : l10n.aiAgentCustomGo,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AIAgentPicker.brandPurple),
+                          color: colors.buttonColorPrimaryDefault),
                     ),
                   ),
                 ),
@@ -163,11 +161,11 @@ class _AgentMenu extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: selected ? AIAgentPicker._purpleSoft : null,
+        color: selected ? colors.listColorHover : null,
         padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 12, 10),
         child: Row(
           children: [
-            SizedBox.square(dimension: 34, child: icon),
+            SizedBox.square(dimension: 32, child: icon),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -179,10 +177,7 @@ class _AgentMenu extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: selected
-                          ? AIAgentPicker.brandPurple
-                          : colors.textColorPrimary,
+                      color: colors.textColorPrimary,
                     ),
                   ),
                   if (subtitle != null && subtitle.isNotEmpty)
@@ -197,13 +192,13 @@ class _AgentMenu extends StatelessWidget {
               ),
             ),
             if (selected)
-              const Padding(
-                padding: EdgeInsetsDirectional.only(start: 8),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
                 child: Text('✓',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: AIAgentPicker.brandPurple)),
+                        color: colors.buttonColorPrimaryDefault)),
               ),
             if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
@@ -212,23 +207,20 @@ class _AgentMenu extends StatelessWidget {
     );
   }
 
-  /// Built-in assistant: gradient circle with the first character.
+  /// Built-in assistant: primary-tinted circle with the first character.
   Widget _builtInIcon(AIAssistantAgent agent) {
     final name = agent.displayName.trim();
+    final primary = colors.buttonColorPrimaryDefault;
     return Container(
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AIAgentPicker.brandPurple, AIAgentPicker.brandBlue],
-        ),
+        color: AIAgentPicker._primaryTile(primary),
       ),
       child: Text(
         name.isEmpty ? '' : name.characters.first,
-        style: const TextStyle(
-            fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+        style: TextStyle(
+            fontSize: 14, fontWeight: FontWeight.bold, color: primary),
       ),
     );
   }
@@ -240,25 +232,27 @@ class _CustomIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = BaseThemeProvider.colorsOf(context).buttonColorPrimaryDefault;
     return CustomPaint(
-      painter: _DashedCirclePainter(),
-      child: const Center(
-        child: Text('+',
-            style: TextStyle(fontSize: 20, color: AIAgentPicker.brandPurple)),
+      painter: _DashedCirclePainter(primary),
+      child: Center(
+        child: Text('+', style: TextStyle(fontSize: 18, color: primary)),
       ),
     );
   }
 }
 
 class _DashedCirclePainter extends CustomPainter {
+  _DashedCirclePainter(this.primary);
+
+  final Color primary;
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2 - 0.5;
-    canvas.drawCircle(
-        center, radius, Paint()..color = AIAgentPicker._purpleSoft);
     final stroke = Paint()
-      ..color = AIAgentPicker.brandPurple
+      ..color = primary.withAlpha(90)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     const dash = 3.0, gap = 2.0;

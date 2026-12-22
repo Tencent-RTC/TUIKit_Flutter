@@ -1,6 +1,10 @@
 library tencent_chat_uikit;
 
+export 'package:atomic_x_core/atomicxcore.dart';
 export 'package:tuikit_atomic_x/atomicx.dart';
+export 'src/album_picker/album_picker.dart';
+export 'src/base_component/base_component.dart';
+export 'src/permission/permission.dart';
 
 export 'src/common/language/index.dart';
 export 'src/ai/ai_media_process_manager.dart';
@@ -13,7 +17,7 @@ export 'src/aiassistant/call/ai_call_state.dart' show AICallState;
 export 'src/aiassistant/call/ai_call_ui_options.dart';
 export 'src/aiassistant/call/ui/voice_orb.dart';
 export 'src/audio_player/audio_player.dart';
-export 'src/audio_recoder/audio_recorder.dart';
+export 'src/audio_recorder/audio_recorder.dart';
 export 'src/chat_setting/chat_setting.dart';
 export 'src/chat_setting/widgets/chat_background_picker.dart';
 export 'src/chat_setting/widgets/setting_widgets.dart';

@@ -21,34 +21,28 @@ class TranslationTextParser {
 
     List<String> result = [];
 
-    // Build @user strings with @ prefix and trailing space
     List<String> atUsers = [];
     atUserNames?.forEach((user) {
       atUsers.add('@$user ');
     });
 
-    // Find @user ranges in string
     List<_TextRange> atUserRanges = _rangeOfAtUsers(atUsers, text);
 
-    // Split text using @user ranges
     var splitResult = _splitArrayWithRanges(atUserRanges, text);
     if (splitResult == null) return null;
 
     List<String> splitArrayByAtUser = splitResult.strings;
     Set<int> atUserIndex = splitResult.specialIndexes.toSet();
 
-    // Iterate split array to match emoji in non-@ parts
     int k = -1;
     List<int> textIndexArray = [];
 
     for (int i = 0; i < splitArrayByAtUser.length; i++) {
       String str = splitArrayByAtUser[i];
       if (atUserIndex.contains(i)) {
-        // str is @user info, keep as-is
         result.add(str);
         k++;
       } else {
-        // str is not @user info, parse emoji
         List<_TextRange> emojiRanges = _matchTextByEmoji(str);
         var emojiSplitResult = _splitArrayWithRanges(emojiRanges, str);
         if (emojiSplitResult != null) {
@@ -60,7 +54,6 @@ class TranslationTextParser {
             result.add(tmp);
             k++;
             if (!emojiIndex.contains(j)) {
-              // This is text that needs translation
               textIndexArray.add(k);
             }
           }
@@ -68,7 +61,6 @@ class TranslationTextParser {
       }
     }
 
-    // Extract text array from result using indices
     List<String> textArray = [];
     for (int n in textIndexArray) {
       if (n < result.length) {
@@ -83,7 +75,6 @@ class TranslationTextParser {
     };
   }
 
-  /// Reconstruct translated text by replacing text segments with translations.
   static String? replacedStringWithArray(
     List<String> array,
     List<int> indexArray,
@@ -116,7 +107,6 @@ class TranslationTextParser {
 
     List<String> atUserIDs = messageInfo.atUserList;
 
-    // Separate @All from regular users
     List<String> regularUserIDs = [];
     List<int> atAllIndexes = [];
 
@@ -129,13 +119,10 @@ class TranslationTextParser {
       }
     }
 
-    // If only @All
     if (regularUserIDs.isEmpty) {
-      // Use localized "All" as the display name for @All
       return List.filled(atAllIndexes.length, allMembersText);
     }
 
-    // Fetch user info for regular users using ContactStore
     List<String> names = List.filled(regularUserIDs.length, '');
     
     final handler = await ContactStore.shared.getContactInfo(userIDList: regularUserIDs);
@@ -155,7 +142,6 @@ class TranslationTextParser {
       }
     }
 
-    // Restore @All at original positions
     for (int idx in atAllIndexes) {
       if (idx <= names.length) {
         names.insert(idx, allMembersText);
@@ -165,12 +151,9 @@ class TranslationTextParser {
     return names;
   }
 
-  // Private helpers
-
   static List<_TextRange> _rangeOfAtUsers(List<String> atUsers, String string) {
     if (atUsers.isEmpty) return [];
 
-    // Find all '@' positions
     List<int> atPositions = [];
     for (int i = 0; i < string.length; i++) {
       if (string[i] == '@') {
@@ -200,7 +183,6 @@ class TranslationTextParser {
     if (ranges.isEmpty) return _SplitResult([string], []);
     if (string.isEmpty) return null;
 
-    // Sort by location
     ranges.sort((a, b) => a.location.compareTo(b.location));
 
     List<String> result = [];
@@ -211,14 +193,12 @@ class TranslationTextParser {
     for (int i = 0; i < ranges.length; i++) {
       _TextRange cur = ranges[i];
 
-      // Add text before current range
       if (cur.location > prev) {
         String str = string.substring(prev, cur.location);
         result.add(str);
         j++;
       }
 
-      // Add content within current range (special element)
       String str = string.substring(cur.location, cur.location + cur.length);
       result.add(str);
       j++;
@@ -226,7 +206,6 @@ class TranslationTextParser {
 
       prev = cur.location + cur.length;
 
-      // Handle text after last range
       if (i == ranges.length - 1 && prev < string.length) {
         String last = string.substring(prev);
         result.add(last);
@@ -236,16 +215,12 @@ class TranslationTextParser {
     return _SplitResult(result, indexes);
   }
 
-  /// Match emoji in text using EmojiManager.findEmojiKeyListFromText.
-  /// Returns ranges of emoji positions in the text.
   static List<_TextRange> _matchTextByEmoji(String text) {
     List<_TextRange> result = [];
 
-    // Get emoji list from EmojiManager
     List<String> emojiList = EmojiManager.findEmojiKeyListFromText(text);
     if (emojiList.isEmpty) return result;
 
-    // Find positions of each emoji in text
     Set<int> usedPositions = {};
 
     for (String emoji in emojiList) {
@@ -254,7 +229,6 @@ class TranslationTextParser {
         int index = text.indexOf(emoji, searchStart);
         if (index == -1) break;
 
-        // Skip if this position is already used
         if (!usedPositions.contains(index)) {
           result.add(_TextRange(index, emoji.length));
           usedPositions.add(index);
@@ -277,21 +251,18 @@ class TranslationTextParser {
   ) {
     if (translatedTextMap.isEmpty) return originalText;
 
-    // Parse the original text
     final splitResult = splitTextByEmojiAndAtUsers(
       originalText,
       atUserNames: atUserNames,
     );
 
     if (splitResult == null) {
-      // If parsing fails, try direct lookup
       return translatedTextMap[originalText] ?? originalText;
     }
 
     final resultArray = splitResult[kSplitStringResultKey] as List<String>? ?? [];
     final textIndexArray = splitResult[kSplitStringTextIndexKey] as List<int>? ?? [];
 
-    // Reconstruct with translations
     final translated = replacedStringWithArray(
       resultArray,
       textIndexArray,

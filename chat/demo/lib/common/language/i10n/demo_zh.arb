@@ -1,4 +1,6 @@
 {
+  "report": "举报",
+  "openBrowserFailed": "未找到可打开链接的应用",
   "@@locale": "zh",
   "customMessageMenuTitle": "自定义消息",
   "customMessageContent": "欢迎加入云通信IM大家庭！",
@@ -54,5 +56,10 @@
   "aiCtaTitle": "把同款 AI 助手接入你的 App",
   "aiCtaDesc": "基于腾讯云 IM + 对话式 AI",
   "aiCtaAction": "立即了解",
-  "aiCtaClose": "关闭"
+  "aiCtaClose": "关闭",
+  "profileAvatar": "头像",
+  "profileNickname": "昵称",
+  "personalInfo": "个人信息",
+  "logoutConfirmDesc": "退出后不会删除任何历史数据，下次登录依然可以使用本账号。",
+  "clearAllUnreadDone": "已清空全部未读消息"
 }

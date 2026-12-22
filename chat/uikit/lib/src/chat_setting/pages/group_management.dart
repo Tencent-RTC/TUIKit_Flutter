@@ -1,9 +1,10 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/material.dart' hide IconButton;
 
 import 'group_add_mute_member.dart';
+import '../../user_picker/user_picker.dart';
 import '../../common/language/gen/chat_localizations.dart';
 
 class GroupManagement extends StatefulWidget {
@@ -64,30 +65,23 @@ class _GroupManagementState extends State<GroupManagement> {
     final isAllMuted = _groupInfo?.isAllMuted ?? false;
 
     return Scaffold(
-      backgroundColor: colorsTheme.listColorHover,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
         backgroundColor: colorsTheme.bgColorTopBar,
         scrolledUnderElevation: 0,
         leading: IconButton.buttonContent(
-          content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: ButtonType.noBorder,
           size: ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
           chatLocale.groupManagement,
-          style: FontScheme.caption1Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
       ),
       body: SafeArea(
         left: false,
@@ -95,6 +89,7 @@ class _GroupManagementState extends State<GroupManagement> {
         child: Column(
           children: [
             const SizedBox(height: 8),
+            _buildAdminSection(),
             Container(
               decoration: BoxDecoration(
                 color: colorsTheme.bgColorOperate,
@@ -142,6 +137,127 @@ class _GroupManagementState extends State<GroupManagement> {
     );
   }
 
+  Widget _buildAdminSection() {
+    return ValueListenableBuilder<List<GroupMember>>(
+      valueListenable: widget.memberStore.state.memberList,
+      builder: (context, members, child) {
+        final admins = members.where((m) => m.role == GroupMemberRole.admin).toList();
+        final selfID = LoginStore.shared.loginState.loginUserInfo?.userID ?? '';
+        final selfIsOwner = members.any((m) => m.userID == selfID && m.role == GroupMemberRole.owner);
+        final canManage = selfIsOwner && (_groupInfo?.groupType ?? GroupType.work) != GroupType.work;
+        if (!canManage) return const SizedBox.shrink();
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 16),
+          color: colorsTheme.bgColorOperate,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chatLocale.admin,
+                style: FontScheme.caption3Regular.copyWith(color: colorsTheme.textColorSecondary),
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ...admins.map((member) => _buildAdminAvatarCell(member)),
+                    _buildAdminActionCell(true),
+                    if (admins.isNotEmpty) _buildAdminActionCell(false),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAdminAvatarCell(GroupMember member) {
+    return Container(
+      width: AvatarSize.l.value,
+      margin: const EdgeInsets.only(right: 20),
+      child: Column(
+        children: [
+          Avatar.image(
+            url: member.avatarURL,
+            name: UIKitUtil.memberDisplayName(member),
+            size: AvatarSize.l,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            UIKitUtil.memberDisplayName(member),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: FontScheme.caption3Regular.copyWith(color: colorsTheme.textColorSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminActionCell(bool isAdd) {
+    return GestureDetector(
+      onTap: () => _onAdminAction(isAdd),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: AvatarSize.l.value,
+        height: AvatarSize.l.value,
+        margin: const EdgeInsets.only(right: 20),
+        alignment: Alignment.center,
+        child: CustomPaint(
+          painter: _AdminDashedBorderPainter(
+            color: colorsTheme.textColorTertiary,
+            radius: MetricsScheme.avatarRadius,
+          ),
+          child: Center(
+            child: Text(
+              isAdd ? '+' : '\u2212',
+              style: FontScheme.fontPageTitle.copyWith(
+                color: colorsTheme.textColorTertiary,
+                fontWeight: FontWeight.w400,
+                height: 1.0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _onAdminAction(bool isAdd) {
+    final members = widget.memberStore.state.memberList.value;
+    final candidates = members.where((m) =>
+        m.role == (isAdd ? GroupMemberRole.member : GroupMemberRole.admin)).toList();
+    final dataSource = candidates.map((m) => UserPickerData(
+          key: m.userID,
+          label: UIKitUtil.memberDisplayName(m),
+          avatarURL: m.avatarURL,
+        )).toList();
+
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => UserPicker(
+        dataSource: dataSource,
+        title: chatLocale.admin,
+        maxCount: 20,
+        onConfirm: (selected) async {
+          for (final item in selected) {
+            await widget.memberStore.setMemberRole(
+              userID: item.key,
+              role: isAdd ? GroupMemberRole.admin : GroupMemberRole.member,
+            );
+          }
+          if (mounted && context.mounted) Navigator.of(context).pop();
+        },
+      ),
+    ));
+  }
+
   Widget _buildSwitchRow({
     required String title,
     required bool value,
@@ -159,23 +275,7 @@ class _GroupManagementState extends State<GroupManagement> {
               ),
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            thumbColor: WidgetStateProperty.resolveWith<Color>((states) {
-              return colorsTheme.textColorButton;
-            }),
-            trackColor: WidgetStateProperty.resolveWith<Color>((states) {
-              if (states.contains(WidgetState.selected)) {
-                return colorsTheme.switchColorOn;
-              }
-              return colorsTheme.switchColorOff;
-            }),
-            trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((states) {
-              return colorsTheme.clearColor;
-            }),
-          ),
+          CustomSwitch(checked: value, onCheckedChange: onChanged),
         ],
       ),
     );
@@ -191,21 +291,40 @@ class _GroupManagementState extends State<GroupManagement> {
             GestureDetector(
               onTap: _onAddMuteMember,
               child: Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 color: colorsTheme.bgColorOperate,
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.add_circle_outline,
-                      size: 20,
-                      color: colorsTheme.buttonColorPrimaryDefault,
+                    SizedBox(
+                      width: 40,
+                      height: 56,
+                      child: Center(
+                        child: Text(
+                          '+',
+                          style: FontScheme.fontPageTitle.copyWith(
+                            color: colorsTheme.textColorTertiary,
+                            fontWeight: FontWeight.w400,
+                            height: 1.0,
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      chatLocale.addMuteMemberTip,
-                      style: FontScheme.caption2Regular.copyWith(
-                        color: colorsTheme.buttonColorPrimaryDefault,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Container(
+                        height: 56,
+                        alignment: Alignment.centerLeft,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: colorsTheme.strokeColorPrimary, width: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          chatLocale.addMuteMemberTip,
+                          style: FontScheme.caption1Regular.copyWith(
+                            color: colorsTheme.textColorLink,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -276,4 +395,37 @@ class _GroupManagementState extends State<GroupManagement> {
   Future<void> _onUnmuteMember(GroupMember member) async {
     await widget.memberStore.muteMember(userID: member.userID, time: 0);
   }
+}
+
+class _AdminDashedBorderPainter extends CustomPainter {
+  const _AdminDashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dashWidth = 4.0;
+    const dashGap = 3.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final dashed = Path();
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0.0, metric.length);
+        dashed.addPath(metric.extractPath(distance, end), Offset.zero);
+        distance += dashWidth + dashGap;
+      }
+    }
+    canvas.drawPath(dashed, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AdminDashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
 }

@@ -73,11 +73,11 @@ flutter {
 }
 
 dependencies {
-    implementation 'com.tencent.timpush:huawei:9.0.7652'
-    implementation 'com.tencent.timpush:xiaomi:9.0.7652'
-    implementation 'com.tencent.timpush:oppo:9.0.7652'
-    implementation 'com.tencent.timpush:vivo:9.0.7652'
-    implementation 'com.tencent.timpush:honor:9.0.7652'
-    implementation 'com.tencent.timpush:meizu:9.0.7652'
-    implementation 'com.tencent.timpush:fcm:9.0.7652'
+    implementation 'com.tencent.timpush:huawei:9.1.7824'
+    implementation 'com.tencent.timpush:xiaomi:9.1.7824'
+    implementation 'com.tencent.timpush:oppo:9.1.7824'
+    implementation 'com.tencent.timpush:vivo:9.1.7824'
+    implementation 'com.tencent.timpush:honor:9.1.7824'
+    implementation 'com.tencent.timpush:meizu:9.1.7824'
+    implementation 'com.tencent.timpush:fcm:9.1.7824'
 }

@@ -1,10 +1,22 @@
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide IconButton;
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
+import 'package:tencent_chat_uikit/src/third_party/extended_text/extended_text.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../../common/utils/time_util.dart';
+import '../utils/message_utils.dart';
+import 'message_types/file_message_widget.dart';
+import 'message_types/image_message_widget.dart';
+import 'message_types/video_message_widget.dart';
+
+const double _previewMediaLongSide = 120;
+const double _previewMediaShortSideMin = 48;
+const double _previewPlayIconSize = 32;
+const double _previewFileIconSize = 40;
 
 class MessageReadReceiptView extends StatefulWidget {
   final MessageActionStore messageActionStore;
@@ -23,8 +35,7 @@ class MessageReadReceiptView extends StatefulWidget {
 }
 
 class _MessageReadReceiptViewState extends State<MessageReadReceiptView> {
-  bool _isReadSectionExpanded = true;
-  bool _isUnreadSectionExpanded = true;
+  bool _showReadTab = true;
   List<GroupMember> _readMemberList = [];
   bool _hasMoreReadMembers = true;
   List<GroupMember> _unReadMemberList = [];
@@ -102,419 +113,350 @@ class _MessageReadReceiptViewState extends State<MessageReadReceiptView> {
   }
 
   String get _formattedDate {
-    final timestamp = widget.message.timestamp;
-    if (timestamp == null) return '';
-
-    final date = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
-    return '${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    return TimeUtil.convertToFormatTime(
+      widget.message.timestamp ?? 0,
+      context,
+      style: TimeFormatStyle.messageList,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
+    final isRead = _showReadTab;
+    final isLoading = isRead ? _isLoadingRead : _isLoadingUnread;
+    final members = isRead ? _readMemberList : _unReadMemberList;
+    final hasMore = isRead ? _hasMoreReadMembers : _hasMoreUnReadMembers;
 
     return Scaffold(
       backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsTheme.bgColorDefault,
+        backgroundColor: colorsTheme.listColorDefault,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: MetricsScheme.navBarH,
+        shape: Border(
+          bottom: BorderSide(color: colorsTheme.strokeColorPrimary, width: MetricsScheme.dividerThickness),
+        ),
         leading: GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Center(
-            child: Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary),
+            child: ChatNavBackIcon(color: colorsTheme.textColorPrimary),
           ),
         ),
         title: Text(
-          _chatLocale.detail,
-          style: FontScheme.body4Medium.copyWith(
+          _chatLocale.readReceiptTitle,
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // 日期标签
-            Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Text(
-                _formattedDate,
-                style: FontScheme.caption2Medium.copyWith(
-                  color: colorsTheme.textColorSecondary,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildMessagePreview(colorsTheme),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildReadSection(colorsTheme),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildUnreadSection(colorsTheme),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMessagePreview(SemanticColorScheme colorsTheme) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: _buildMessageContent(colorsTheme),
-    );
-  }
-
-  Widget _buildMessageContent(SemanticColorScheme colorsTheme) {
-    final payload = widget.message.messagePayload;
-    if (payload == null) {
-      return _buildDefaultMessagePreview(colorsTheme, '[${_chatLocale.message}]');
-    }
-
-    switch (payload) {
-      case TextMessagePayload p:
-        return _buildTextMessagePayloadPreview(colorsTheme, p);
-      case ImageMessagePayload p:
-        return _buildImageMessagePayloadPreview(colorsTheme, p);
-      case VideoMessagePayload p:
-        return _buildVideoMessagePayloadPreview(colorsTheme, p);
-      case AudioMessagePayload p:
-        return _buildAudioMessagePayloadPreview(colorsTheme, p);
-      case FileMessagePayload p:
-        return _buildFileMessagePayloadPreview(colorsTheme, p);
-      default:
-        return _buildDefaultMessagePreview(colorsTheme, '[${_chatLocale.message}]');
-    }
-  }
-
-  Widget _buildTextMessagePayloadPreview(SemanticColorScheme colorsTheme, TextMessagePayload payload) {
-    return Container(
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorsTheme.bgColorBubbleOwn,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(16),
-          topRight: Radius.circular(16),
-          bottomLeft: Radius.circular(16),
-          bottomRight: Radius.circular(0),
-        ),
-      ),
-      child: Text(
-        payload.text ?? '',
-        style: FontScheme.caption2Medium.copyWith(
-          color: colorsTheme.textColorAntiPrimary,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImageMessagePayloadPreview(SemanticColorScheme colorsTheme, ImageMessagePayload payload) {
-    String? imagePath = payload.originalImagePath ?? payload.largeImagePath ?? payload.thumbImagePath;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 120,
-        height: 120,
-        child: imagePath != null && imagePath.isNotEmpty
-            ? (imagePath.startsWith('http')
-                ? Image.network(imagePath, fit: BoxFit.cover)
-                : Image.file(File(imagePath), fit: BoxFit.cover))
-            : Container(
-                color: colorsTheme.bgColorTopBar,
-                child: Icon(Icons.image, color: colorsTheme.textColorSecondary),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildVideoMessagePayloadPreview(SemanticColorScheme colorsTheme, VideoMessagePayload payload) {
-    String? snapshotPath = payload.videoSnapshotPath;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Stack(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 120,
-            height: 120,
-            child: snapshotPath != null && snapshotPath.isNotEmpty
-                ? (snapshotPath.startsWith('http')
-                    ? Image.network(snapshotPath, fit: BoxFit.cover)
-                    : Image.file(File(snapshotPath), fit: BoxFit.cover))
-                : Container(
-                    color: colorsTheme.bgColorTopBar,
-                    child: Icon(Icons.videocam, color: colorsTheme.textColorSecondary),
-                  ),
-          ),
-          Positioned.fill(
-            child: Center(
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.play_arrow, color: Colors.white, size: 24),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAudioMessagePayloadPreview(SemanticColorScheme colorsTheme, AudioMessagePayload payload) {
-    final duration = payload.audioDuration;
-    final displayText = _formatDuration(duration);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorsTheme.bgColorBubbleOwn,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.play_arrow,
-            size: 20,
-            color: colorsTheme.textColorAntiPrimary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(width: 8),
-          Row(
-            children: List.generate(8, (index) {
-              final heights = [8.0, 16.0, 12.0, 20.0, 10.0, 14.0, 17.0, 8.0];
-              return Container(
-                width: 2,
-                height: heights[index],
-                margin: const EdgeInsets.symmetric(horizontal: 1),
-                decoration: BoxDecoration(
-                  color: colorsTheme.textColorAntiPrimary.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(1),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            displayText,
-            style: FontScheme.caption3Regular.copyWith(
-              color: colorsTheme.textColorAntiSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFileMessagePayloadPreview(SemanticColorScheme colorsTheme, FileMessagePayload payload) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colorsTheme.bgColorBubbleOwn,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      constraints: const BoxConstraints(maxWidth: 250),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.insert_drive_file,
-            size: 30,
-            color: colorsTheme.textColorAntiPrimary,
-          ),
-          const SizedBox(width: 12),
-          Flexible(
+          Container(
+            color: colorsTheme.listColorDefault,
+            padding: EdgeInsets.all(MetricsScheme.screenPaddingH),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  payload.fileName ?? _chatLocale.unknown,
-                  style: FontScheme.caption2Medium.copyWith(
-                    color: colorsTheme.textColorAntiPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  _formattedDate,
+                  style: FontScheme.fontTip.copyWith(color: colorsTheme.textColorSummary),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatFileSize(payload.fileSize),
-                  style: FontScheme.caption3Regular.copyWith(
-                    color: colorsTheme.textColorAntiSecondary,
-                  ),
-                ),
+                const SizedBox(height: 8),
+                _buildMessageContent(colorsTheme),
               ],
             ),
           ),
+          SizedBox(height: MetricsScheme.groupGap),
+          _buildTabs(colorsTheme),
+          Expanded(
+            child: Container(
+              color: colorsTheme.listColorDefault,
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.builder(
+                      itemCount: members.length + (hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= members.length) {
+                          return _buildLoadMoreButton(isRead: isRead, colorsTheme: colorsTheme);
+                        }
+                        return _buildUserRow(members[index], colorsTheme);
+                      },
+                    ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildDefaultMessagePreview(SemanticColorScheme colorsTheme, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorsTheme.bgColorBubbleOwn,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        text,
-        style: FontScheme.caption2Medium.copyWith(
-          color: colorsTheme.textColorAntiPrimary,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReadSection(SemanticColorScheme colorsTheme) {
+  Widget _buildTabs(SemanticColorScheme colorsTheme) {
     final readCount = widget.message.readReceiptInfo?.readCount ?? _readMemberList.length;
-    return Column(
-      children: [
-        _buildSectionHeader(
-          title: '${_chatLocale.groupReadBy} ($readCount)',
-          iconName: 'read_receipt_check_all_highlight',
-          isExpanded: _isReadSectionExpanded,
-          onTap: () => setState(() => _isReadSectionExpanded = !_isReadSectionExpanded),
-          colorsTheme: colorsTheme,
-        ),
-        if (_isReadSectionExpanded) ...[
-          const SizedBox(height: 12),
-          if (_isLoadingRead)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
-            )
-          else ...[
-            ..._readMemberList.map((member) => _buildUserRow(member, colorsTheme)),
-            if (_hasMoreReadMembers)
-              _buildLoadMoreButton(
-                isRead: true,
-                colorsTheme: colorsTheme,
-              ),
-          ],
-        ],
-      ],
-    );
-  }
-
-  Widget _buildUnreadSection(SemanticColorScheme colorsTheme) {
     final unreadCount = widget.message.readReceiptInfo?.unreadCount ?? _unReadMemberList.length;
-    return Column(
-      children: [
-        _buildSectionHeader(
-          title: '${_chatLocale.groupDeliveredTo} ($unreadCount)',
-          iconName: 'read_receipt_check',
-          isExpanded: _isUnreadSectionExpanded,
-          onTap: () => setState(() => _isUnreadSectionExpanded = !_isUnreadSectionExpanded),
-          colorsTheme: colorsTheme,
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: colorsTheme.listColorDefault,
+        border: Border(
+          bottom: BorderSide(color: colorsTheme.strokeColorSecondary, width: MetricsScheme.dividerThickness),
         ),
-        if (_isUnreadSectionExpanded) ...[
-          const SizedBox(height: 12),
-          if (_isLoadingUnread)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
-            )
-          else ...[
-            ..._unReadMemberList.map((member) => _buildUserRow(member, colorsTheme)),
-            if (_hasMoreUnReadMembers)
-              _buildLoadMoreButton(
-                isRead: false,
-                colorsTheme: colorsTheme,
-              ),
-          ],
+      ),
+      child: Row(
+        children: [
+          _buildTab('${_chatLocale.groupReadBy} ($readCount)', true, colorsTheme),
+          _buildTab('${_chatLocale.groupDeliveredTo} ($unreadCount)', false, colorsTheme),
         ],
-      ],
+      ),
     );
   }
 
-  Widget _buildSectionHeader({
-    required String title,
-    required String iconName,
-    required bool isExpanded,
-    required VoidCallback onTap,
-    required SemanticColorScheme colorsTheme,
-  }) {
-    final isHighlight = iconName == 'read_receipt_check_all_highlight';
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        decoration: BoxDecoration(
-          color: colorsTheme.bgColorOperate,
-          borderRadius: BorderRadius.circular(isExpanded ? 40 : 30),
-        ),
-        child: Row(
+  Widget _buildTab(String title, bool isReadTab, SemanticColorScheme colorsTheme) {
+    final selected = _showReadTab == isReadTab;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _showReadTab = isReadTab),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            isHighlight
-                ? SvgPicture.asset(
-                    'chat_assets/icon/$iconName.svg',
-                    width: 14,
-                    height: 14,
-                    package: 'tencent_chat_uikit',
-                    fit: BoxFit.contain,
-                  )
-                : SvgPicture.asset(
-                    'chat_assets/icon/$iconName.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
-                    package: 'tencent_chat_uikit',
-                    fit: BoxFit.contain,
-                  ),
-            const SizedBox(width: 8),
             Text(
               title,
-              style: FontScheme.caption2Regular.copyWith(
-                color: colorsTheme.textColorPrimary,
-              ),
+              style: (selected ? FontScheme.fontSubBody.copyWith(fontWeight: FontWeight.w500) : FontScheme.fontSubBody)
+                  .copyWith(color: selected ? colorsTheme.buttonColorPrimaryDefault : colorsTheme.textColorSecondary),
             ),
-            const Spacer(),
-            Icon(
-              isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-              size: 16,
-              color: colorsTheme.textColorSecondary,
+            const SizedBox(height: 11),
+            Container(
+              width: 32,
+              height: 3,
+              decoration: BoxDecoration(
+                color: selected ? colorsTheme.buttonColorPrimaryDefault : Colors.transparent,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// The preview follows the message type — text (with inline emoji),
+  /// image / video thumbnails, a file card; anything else falls back to the
+  /// shared summary, e.g. "[Voice]".
+  Widget _buildMessageContent(SemanticColorScheme colorsTheme) {
+    final message = widget.message;
+    if (message.status != MessageStatus.revoked) {
+      final payload = message.messagePayload;
+      switch (payload) {
+        case TextMessagePayload p:
+          return _buildTextPreview(p.text, colorsTheme);
+        case ImageMessagePayload p:
+          final path = ImageMessageWidget.resolveDisplayPath(p);
+          if (path != null) {
+            return _buildMediaPreview(
+              path: path,
+              sourceWidth: p.originalImageWidth.toDouble(),
+              sourceHeight: p.originalImageHeight.toDouble(),
+              isVideo: false,
+              colorsTheme: colorsTheme,
+            );
+          }
+          break;
+        case VideoMessagePayload p:
+          final path = VideoMessageWidget.resolveSnapshotPath(p);
+          if (path != null) {
+            return _buildMediaPreview(
+              path: path,
+              sourceWidth: p.videoSnapshotWidth.toDouble(),
+              sourceHeight: p.videoSnapshotHeight.toDouble(),
+              isVideo: true,
+              colorsTheme: colorsTheme,
+            );
+          }
+          break;
+        case FileMessagePayload p:
+          return _buildFilePreview(p, colorsTheme);
+        default:
+          break;
+      }
+    }
+    return _buildTextPreview(MessageUtil.getMessageAbstract(message, context), colorsTheme);
+  }
+
+  Widget _buildTextPreview(String text, SemanticColorScheme colorsTheme) {
+    return ExtendedText(
+      text,
+      specialTextSpanBuilder: ChatSpecialTextSpanBuilder(
+        colorScheme: colorsTheme,
+        onTapUrl: (_) {},
+      ),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+      style: FontScheme.fontSubBody.copyWith(color: colorsTheme.textColorPrimary, height: 1.5),
+    );
+  }
+
+  Widget _buildMediaPreview({
+    required String path,
+    required double sourceWidth,
+    required double sourceHeight,
+    required bool isVideo,
+    required SemanticColorScheme colorsTheme,
+  }) {
+    double width = _previewMediaLongSide;
+    double height = _previewMediaLongSide;
+    if (sourceWidth > 0 && sourceHeight > 0) {
+      if (sourceWidth >= sourceHeight) {
+        height = math.max(_previewMediaShortSideMin, _previewMediaLongSide * sourceHeight / sourceWidth);
+      } else {
+        width = math.max(_previewMediaShortSideMin, _previewMediaLongSide * sourceWidth / sourceHeight);
+      }
+    }
+
+    Widget placeholder(BuildContext context, Object error, StackTrace? stackTrace) => Container(
+          color: colorsTheme.bgColorTopBar,
+          alignment: Alignment.center,
+          child: Icon(Icons.broken_image, color: colorsTheme.textColorSecondary),
+        );
+
+    final image = path.startsWith('http')
+        ? Image.network(path, width: width, height: height, fit: BoxFit.cover, errorBuilder: placeholder)
+        : Image.file(File(path), width: width, height: height, fit: BoxFit.cover, errorBuilder: placeholder);
+
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
+            child: SizedBox(width: width, height: height, child: image),
+          ),
+          if (isVideo) VideoMessageWidget.buildPlayIcon(colorsTheme, size: _previewPlayIconSize),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilePreview(FileMessagePayload payload, SemanticColorScheme colorsTheme) {
+    final fileName = payload.fileName ?? '';
+    final fileExt = FileMessageWidget.fileExtension(fileName);
+    return Row(
+      children: [
+        Container(
+          width: _previewFileIconSize,
+          height: _previewFileIconSize,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: FileMessageWidget.fileTypeColor(colorsTheme, fileExt),
+            borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
+          ),
+          child: Text(
+            fileExt?.toUpperCase() ?? '?',
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: FontScheme.fontTabMedium.copyWith(color: colorsTheme.textColorButton),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) => Text(
+                  _middleEllipsis(
+                    fileName,
+                    FontScheme.fontSubBody,
+                    constraints.maxWidth,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontScheme.fontSubBody.copyWith(color: colorsTheme.textColorPrimary),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                FileMessageWidget.formatFileSize(payload.fileSize),
+                style: FontScheme.fontTip.copyWith(color: colorsTheme.textColorSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Shortens [text] as "head…tail" so it fits [maxWidth] on one line,
+  /// keeping the file extension visible.
+  String _middleEllipsis(String text, TextStyle style, double maxWidth) {
+    if (text.isEmpty || !maxWidth.isFinite) return text;
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    bool fits(String value) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: style),
+        maxLines: 1,
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout();
+      return painter.width <= maxWidth;
+    }
+
+    if (fits(text)) return text;
+    final chars = text.characters.toList();
+    int low = 0;
+    int high = chars.length;
+    String best = '…';
+    while (low <= high) {
+      final keep = (low + high) ~/ 2;
+      final head = chars.take((keep + 1) ~/ 2).join();
+      final tail = chars.skip(chars.length - keep ~/ 2).join();
+      final candidate = '$head…$tail';
+      if (fits(candidate)) {
+        best = candidate;
+        low = keep + 1;
+      } else {
+        high = keep - 1;
+      }
+    }
+    return best;
   }
 
   Widget _buildUserRow(GroupMember member, SemanticColorScheme colorsTheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    final name = (member.nickname?.isNotEmpty ?? false) ? member.nickname! : member.userID;
+    return SizedBox(
+      height: MetricsScheme.contactItemH,
       child: Row(
         children: [
+          SizedBox(width: MetricsScheme.screenPaddingH),
           Avatar.image(
             url: member.avatarURL,
-            name: (member.nickname?.isNotEmpty ?? false) ? member.nickname! : member.userID,
-            size: AvatarSize.s,
+            name: name,
+            size: AvatarSize.m,
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              (member.nickname?.isNotEmpty ?? false) ? member.nickname! : member.userID,
-              style: FontScheme.caption2Medium.copyWith(
-                color: colorsTheme.textColorPrimary,
+            child: Container(
+              height: MetricsScheme.contactItemH,
+              alignment: AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: colorsTheme.strokeColorSecondary, width: MetricsScheme.dividerThickness),
+                ),
               ),
-              overflow: TextOverflow.ellipsis,
+              child: Text(
+                name,
+                style: FontScheme.fontBody.copyWith(
+                  color: colorsTheme.textColorPrimary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
@@ -529,43 +471,17 @@ class _MessageReadReceiptViewState extends State<MessageReadReceiptView> {
     return GestureDetector(
       onTap: () => _loadMoreMembers(isRead: isRead),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8),
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: colorsTheme.bgColorOperate.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(8),
-        ),
+        color: colorsTheme.listColorDefault,
         child: Center(
           child: Text(
             _chatLocale.more,
-            style: FontScheme.caption2Regular.copyWith(
+            style: FontScheme.fontSummary.copyWith(
               color: colorsTheme.textColorLink,
             ),
           ),
         ),
       ),
     );
-  }
-
-  String _formatDuration(int duration) {
-    final seconds = duration % 60;
-    final minutes = duration ~/ 60;
-    if (minutes > 0) {
-      return '$minutes:${seconds.toString().padLeft(2, '0')}';
-    } else {
-      return '$seconds"';
-    }
-  }
-
-  String _formatFileSize(int size) {
-    if (size < 1024) {
-      return '$size B';
-    } else if (size < 1024 * 1024) {
-      return '${(size / 1024).toStringAsFixed(1)} KB';
-    } else if (size < 1024 * 1024 * 1024) {
-      return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-    } else {
-      return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-    }
   }
 }

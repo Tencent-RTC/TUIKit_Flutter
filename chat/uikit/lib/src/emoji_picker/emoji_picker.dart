@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../common/language/gen/chat_localizations.dart';
-import 'package:tuikit_atomic_x/base_component/theme/color_scheme.dart';
-import 'package:tuikit_atomic_x/base_component/theme/theme_state.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/color_scheme.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/font.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/metrics.dart';
+import 'package:tencent_chat_uikit/src/base_component/theme/theme_state.dart';
+import '../message_list/utils/recent_emoji_manager.dart';
 import 'emoji_picker_config.dart';
 import 'emoji_picker_model.dart';
 
@@ -24,10 +28,10 @@ class EmojiPicker extends StatefulWidget {
 
 typedef OnTabClickCallback = void Function(int currentIndex);
 
-class EmojiPickerState extends State<EmojiPicker> with SingleTickerProviderStateMixin {
+class EmojiPickerState extends State<EmojiPicker> {
   int activeTabIndex = 0;
   late OnTabClickCallback onTabClickCallback;
-  late AnimationController _controller;
+  late final Future<void> _recentStickersLoaded;
 
   void handleTabClick(int index) {
     if (index != activeTabIndex) {
@@ -44,10 +48,7 @@ class EmojiPickerState extends State<EmojiPicker> with SingleTickerProviderState
     super.initState();
 
     onTabClickCallback = handleTabClick;
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
+    _recentStickersLoaded = RecentEmojiManager.loadRecentStickers();
   }
 
   @override
@@ -57,42 +58,30 @@ class EmojiPickerState extends State<EmojiPicker> with SingleTickerProviderState
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<bool> delay300() async {
-    await Future.delayed(const Duration(milliseconds: 60));
-    return true;
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (EmojiPickerConfig.customStickerLists.isEmpty) {
       return const EmojiPickerError();
     }
-    return FutureBuilder(
-        future: delay300(),
-        builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
-          if (snapshot.data == true) {
-            return Column(
-              children: [
-                EmojiPickerTab(
-                  onTabClickCallback: onTabClickCallback,
-                  activeTabIndex: activeTabIndex,
-                ),
-                EmojiPickerContent(
-                  activeTabIndex: activeTabIndex,
-                  onEmojiClick: widget.onEmojiClick,
-                  onSendClick: widget.onSendClick,
-                  onDeleteClick: widget.onDeleteClick,
-                ),
-              ],
-            );
-          }
-          return Container();
-        });
+    // 只有一组表情时，顶部那排分类 tab 只剩一个图标、白占一行，直接收起（含分隔线）。
+    final showTabs = EmojiPickerConfig.customStickerLists.length > 1;
+    return FutureBuilder<void>(
+      future: _recentStickersLoaded,
+      builder: (context, snapshot) => Column(
+        children: [
+          if (showTabs)
+            EmojiPickerTab(
+              onTabClickCallback: onTabClickCallback,
+              activeTabIndex: activeTabIndex,
+            ),
+          EmojiPickerContent(
+            activeTabIndex: activeTabIndex,
+            onEmojiClick: widget.onEmojiClick,
+            onSendClick: widget.onSendClick,
+            onDeleteClick: widget.onDeleteClick,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -137,7 +126,7 @@ class EmojiPickerTabState extends State<EmojiPickerTab> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colorsTheme.strokeColorPrimary)),
+        border: Border(bottom: BorderSide(color: colorsTheme.strokeColorPrimary, width: MetricsScheme.dividerThickness)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -157,8 +146,8 @@ class EmojiPickerTabState extends State<EmojiPickerTab> {
                   height: 40,
                   width: 40,
                   decoration: BoxDecoration(
-                    color: showActiveStyle ? colorsTheme.buttonColorSecondaryActive : colorsTheme.clearColor,
-                    borderRadius: BorderRadius.circular(6),
+                    color: showActiveStyle ? colorsTheme.listColorDefault : colorsTheme.clearColor,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   margin: EdgeInsets.only(right: isLastIndex ? 0 : 10),
                   child: Align(
@@ -200,6 +189,9 @@ class EmojiPickerContentState extends State<EmojiPickerContent> {
   late ChatLocalizations chatLocale;
   late SemanticColorScheme colorsTheme;
 
+  /// 最近使用区最多显示多少个，与 Android RECENT_EMOJI_DISPLAY_COUNT 一致。
+  static const int _recentDisplayCount = 8;
+
   sendStickerMessage(int type, String name, int stickerIndex) {
     if (name.startsWith('[') && name.endsWith(']')) {
       var adjustName = name.substring(1, name.length - 1);
@@ -214,6 +206,76 @@ class EmojiPickerContentState extends State<EmojiPickerContent> {
         "eventType": "stickClick",
       });
     }
+  }
+
+  /// 只有内置表情组（type == 0）才有「最近使用 / 全部」分组；自定义表情组与 Android 一样不分段。
+  bool get _isBuiltInGroup {
+    final groups = EmojiPickerConfig.customStickerLists;
+    if (widget.activeTabIndex < 0 || widget.activeTabIndex >= groups.length) return false;
+    return groups[widget.activeTabIndex].type == 0;
+  }
+
+  List<EmojiPickerModelItem> _recentStickers(List<EmojiPickerModelItem> all) {
+    if (all.isEmpty) return const [];
+    final byName = {for (final item in all) item.name: item};
+    final result = <EmojiPickerModelItem>[];
+    for (final name in RecentEmojiManager.recentStickerNames) {
+      final item = byName[name];
+      if (item != null && !result.any((e) => e.name == item.name)) {
+        result.add(item);
+        if (result.length >= _recentDisplayCount) break;
+      }
+    }
+    return result;
+  }
+
+  Widget _buildSectionHeader(String title, {bool followsRecents = false}) {
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(8, followsRecents ? 4 : 8, 8, 4),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          title,
+          style: FontScheme.fontTip.copyWith(color: colorsTheme.textColorSecondary),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmojiGrid({
+    required List<EmojiPickerModelItem> stickers,
+    required int crossAxisCount,
+    required int stickerType,
+    required int stickerIndex,
+  }) {
+    return SliverGrid(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: 1.0,
+        mainAxisSpacing: 0,
+        crossAxisSpacing: 0,
+      ),
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final item = stickers[index];
+          return GestureDetector(
+            onTap: () {
+              if (_isBuiltInGroup) {
+                RecentEmojiManager.addRecentSticker(item.name);
+              }
+              sendStickerMessage(stickerType, item.name, stickerIndex);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Image(
+                image: AssetImage(item.path, package: 'tencent_chat_uikit'),
+              ),
+            ),
+          );
+        },
+        childCount: stickers.length,
+      ),
+    );
   }
 
   @override
@@ -236,57 +298,58 @@ class EmojiPickerContentState extends State<EmojiPickerContent> {
       stickerIndex = EmojiPickerConfig.customStickerLists[widget.activeTabIndex].index;
     }
 
+    final showSections = _isBuiltInGroup && currentStickerList.isNotEmpty;
+
     return Expanded(
       child: SafeArea(
+        top: false,
+        maintainBottomViewPadding: true,
         child: Stack(
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: Container(
-                height: 220 - MediaQuery.of(context).padding.bottom,
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: GridView(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: crossAxisCount,
-                          childAspectRatio: 1.0,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                        ),
-                        children: [
-                          ...currentStickerList
-                              .map(
-                                (e) => GestureDetector(
-                                  onTap: () {
-                                    sendStickerMessage(
-                                      stickerType,
-                                      e.name,
-                                      stickerIndex,
-                                    );
-                                  },
-                                  child: Image(
-                                    image: AssetImage(e.path, package: 'tencent_chat_uikit'),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          // Add blank lines to avoid button obstruction
-                          ...List.generate(crossAxisCount, (index) => const SizedBox()),
+            ValueListenableBuilder<int>(
+              valueListenable: RecentEmojiManager.recentStickerVersion,
+              builder: (context, _, __) {
+                final recents = showSections ? _recentStickers(currentStickerList) : const <EmojiPickerModelItem>[];
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.all(8),
+                      sliver: SliverMainAxisGroup(
+                        slivers: [
+                          if (recents.isNotEmpty) ...[
+                            SliverToBoxAdapter(child: _buildSectionHeader(chatLocale.recentlyUsed)),
+                            _buildEmojiGrid(
+                              stickers: recents,
+                              crossAxisCount: crossAxisCount,
+                              stickerType: stickerType,
+                              stickerIndex: stickerIndex,
+                            ),
+                          ],
+                          if (showSections)
+                            SliverToBoxAdapter(
+                              child: _buildSectionHeader(chatLocale.allEmojis, followsRecents: recents.isNotEmpty),
+                            ),
+                          _buildEmojiGrid(
+                            stickers: currentStickerList,
+                            crossAxisCount: crossAxisCount,
+                            stickerType: stickerType,
+                            stickerIndex: stickerIndex,
+                          ),
+                          if (widget.onDeleteClick != null || widget.onSendClick != null)
+                            const SliverToBoxAdapter(child: SizedBox(height: 60)),
                         ],
                       ),
                     ),
                   ],
-                ),
+                );
+              },
+            ),
+            if (widget.onDeleteClick != null || widget.onSendClick != null)
+              PositionedDirectional(
+                bottom: 0,
+                end: 0,
+                child: _buildActionButtons(colorsTheme, chatLocale),
               ),
-            ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: _buildActionButtons(colorsTheme, chatLocale),
-            ),
           ],
         ),
       ),
@@ -295,51 +358,52 @@ class EmojiPickerContentState extends State<EmojiPickerContent> {
 
   Widget _buildActionButtons(SemanticColorScheme colorsTheme, ChatLocalizations chatLocale) {
     return Container(
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            colorsTheme.textColorButton.withAlpha(0),
-            colorsTheme.textColorButton.withAlpha(200),
-            colorsTheme.textColorButton,
-          ],
-        ),
-      ),
+      // Spec 02-15: white delete key and green send key, 56 × 40, 6pt corners.
+      padding: const EdgeInsets.all(12),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.onDeleteClick != null)
-            Container(
-              margin: const EdgeInsets.only(right: 12),
-              child: InkWell(
-                onTap: widget.onDeleteClick,
-                child: Icon(
-                  Icons.backspace_outlined,
-                  size: 24,
-                  color: colorsTheme.buttonColorOff,
+            GestureDetector(
+              onTap: widget.onDeleteClick,
+              child: Container(
+                width: 56,
+                height: 40,
+                margin: const EdgeInsetsDirectional.only(end: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colorsTheme.listColorDefault,
+                  borderRadius: BorderRadius.circular(6),
+                  boxShadow: [
+                    BoxShadow(color: colorsTheme.shadowColor, blurRadius: 4, offset: const Offset(0, 1)),
+                  ],
+                ),
+                child: SvgPicture.asset(
+                  'chat_assets/icon/emoji_delete.svg',
+                  package: 'tencent_chat_uikit',
+                  width: 22,
+                  height: 18,
+                  colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
+                  matchTextDirection: true,
                 ),
               ),
             ),
           if (widget.onSendClick != null)
-            InkWell(
+            GestureDetector(
               onTap: widget.onSendClick,
               child: Container(
-                width: 60,
-                height: 34,
+                width: 56,
+                height: 40,
                 decoration: BoxDecoration(
                   color: colorsTheme.buttonColorPrimaryDefault,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Center(
                   child: Text(
                     chatLocale.send,
-                    style: TextStyle(
+                    style: FontScheme.fontAction.copyWith(
                       color: colorsTheme.textColorButton,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

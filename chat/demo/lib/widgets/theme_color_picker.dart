@@ -9,14 +9,14 @@ import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 /// Theme color is an app-level concern (the native side keeps this dialog in the
 /// demo app too), so it deliberately lives here rather than in the chat UIKit.
 ///
-/// There is deliberately no preset swatch grid: the native implementation lets
-/// the user land on any hue/saturation/brightness and only offers a reset back
-/// to [defaultPrimaryColor].
+/// A row of WeChat presets (design 06-05) sits above the sliders; each preset
+/// carries hand-tuned own-bubble colors, other colors derive them.
 class ThemeColorPicker extends StatefulWidget {
   const ThemeColorPicker._({required this.initialColor});
 
-  /// Same default as the native demos and `AppBuilderConfig.primaryColor`.
-  static const String defaultPrimaryColor = '#1C66E5';
+  /// WeChat brand green (buttonColorPrimaryDefault); choosing it clears the
+  /// custom primary color so the built-in WeChat scheme is used.
+  static const String defaultPrimaryColor = ThemeColorPresets.defaultPrimaryHex;
 
   final Color initialColor;
 
@@ -52,10 +52,78 @@ class ThemeColorPicker extends StatefulWidget {
 class _ThemeColorPickerState extends State<ThemeColorPicker> {
   late HSVColor _hsv;
 
+  /// Exact preset hex while the color comes from a preset; cleared when a slider moves,
+  /// so confirming a preset persists its hex unchanged (HSV round-trips may shift it by one).
+  String? _presetHex;
+
   @override
   void initState() {
     super.initState();
     _hsv = HSVColor.fromColor(widget.initialColor);
+    _presetHex = ThemeColorPresets.presetFor(ThemeColorPicker.toHex(widget.initialColor))?.primaryHex;
+  }
+
+  String get _hex => _presetHex ?? ThemeColorPicker.toHex(_color);
+
+  void _selectPreset(String hex) {
+    setState(() {
+      _hsv = HSVColor.fromColor(ThemeColorPicker.parseHex(hex)!);
+      _presetHex = hex;
+    });
+  }
+
+  String _presetName(ChatLocalizations locale, String key) {
+    switch (key) {
+      case 'red':
+        return locale.themeColorRed;
+      case 'orange':
+        return locale.themeColorOrange;
+      case 'yellow':
+        return locale.themeColorYellow;
+      case 'green':
+        return locale.themeColorGreen;
+      case 'blue':
+        return locale.themeColorBlue;
+      case 'purple':
+        return locale.themeColorPurple;
+    }
+    return key;
+  }
+
+  Widget _buildPresetRow(ChatLocalizations locale, SemanticColorScheme colors) {
+    return Row(
+      children: [
+        for (final preset in ThemeColorPresets.all)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _selectPreset(preset.primaryHex),
+              child: Column(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: ThemeColorPicker.parseHex(preset.primaryHex),
+                      shape: BoxShape.circle,
+                    ),
+                    child: _presetHex == preset.primaryHex
+                        ? const Icon(Icons.check, size: 18, color: Colors.white)
+                        : null,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _presetName(locale, preset.nameKey),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FontScheme.caption3Regular.copyWith(color: colors.textColorSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Color get _color => _hsv.toColor();
@@ -76,11 +144,7 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
         HSVColor.fromAHSV(1, _hsv.hue, _hsv.saturation, 1).toColor(),
       ];
 
-  void _reset() {
-    setState(() {
-      _hsv = HSVColor.fromColor(ThemeColorPicker.parseHex(ThemeColorPicker.defaultPrimaryColor)!);
-    });
-  }
+  void _reset() => _selectPreset(ThemeColorPicker.defaultPrimaryColor);
 
   @override
   Widget build(BuildContext context) {
@@ -100,9 +164,11 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
             Text(
               locale.selectThemeColor,
               textAlign: TextAlign.center,
-              style: FontScheme.body4Bold.copyWith(color: colors.textColorPrimary),
+              style: FontScheme.fontBodySemibold.copyWith(color: colors.textColorPrimary),
             ),
             const SizedBox(height: 12),
+            _buildPresetRow(locale, colors),
+            const SizedBox(height: 16),
             Center(
               child: Container(
                 width: 48,
@@ -116,7 +182,7 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${locale.colorHex}: ${ThemeColorPicker.toHex(_color)}',
+              '${locale.colorHex}: $_hex',
               textAlign: TextAlign.center,
               style: FontScheme.caption2Regular.copyWith(color: colors.textColorSecondary),
             ),
@@ -126,21 +192,30 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
               value: _hsv.hue / 360,
               gradientColors: _hueGradient,
               colors: colors,
-              onChanged: (value) => setState(() => _hsv = _hsv.withHue(value * 360)),
+              onChanged: (value) => setState(() {
+                _hsv = _hsv.withHue(value * 360);
+                _presetHex = null;
+              }),
             ),
             _buildSlider(
               label: locale.colorSaturation,
               value: _hsv.saturation,
               gradientColors: _saturationGradient,
               colors: colors,
-              onChanged: (value) => setState(() => _hsv = _hsv.withSaturation(value)),
+              onChanged: (value) => setState(() {
+                _hsv = _hsv.withSaturation(value);
+                _presetHex = null;
+              }),
             ),
             _buildSlider(
               label: locale.colorBrightness,
               value: _hsv.value,
               gradientColors: _brightnessGradient,
               colors: colors,
-              onChanged: (value) => setState(() => _hsv = _hsv.withValue(value)),
+              onChanged: (value) => setState(() {
+                _hsv = _hsv.withValue(value);
+                _presetHex = null;
+              }),
               isLast: true,
             ),
             Row(
@@ -161,7 +236,7 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(ThemeColorPicker.toHex(_color)),
+                  onPressed: () => Navigator.of(context).pop(_hex),
                   child: Text(
                     locale.confirm,
                     style: FontScheme.caption1Medium.copyWith(color: colors.textColorLink),

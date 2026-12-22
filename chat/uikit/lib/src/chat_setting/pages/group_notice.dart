@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide IconButton;
 
@@ -105,7 +105,7 @@ class _GroupNoticeState extends State<GroupNotice> {
       backgroundColor: colorsTheme.bgColorTopBar,
       elevation: 0,
       leading: IconButton.buttonContent(
-        content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+        content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
         type: ButtonType.noBorder,
         size: ButtonSize.l,
         onClick: () {
@@ -114,7 +114,7 @@ class _GroupNoticeState extends State<GroupNotice> {
       ),
       title: Text(
         chatLocale.groupOfAnnouncement,
-        style: FontScheme.caption1Medium.copyWith(
+        style: FontScheme.fontNavTitle.copyWith(
           color: colorsTheme.textColorPrimary,
         ),
       ),
@@ -130,13 +130,6 @@ class _GroupNoticeState extends State<GroupNotice> {
             onClick: _onRightButtonTap,
           ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(
-          height: 1,
-          color: colorsTheme.strokeColorPrimary,
-        ),
-      ),
     );
   }
 
@@ -156,8 +149,8 @@ class _GroupNoticeState extends State<GroupNotice> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: colorsTheme.bgColorInput,
-        borderRadius: BorderRadius.circular(8),
+        color: colorsTheme.bgColorEntryCard,
+        borderRadius: BorderRadius.circular(MetricsScheme.inputFieldRadius),
       ),
       child: TextField(
         controller: _controller,

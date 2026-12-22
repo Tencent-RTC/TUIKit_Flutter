@@ -1,5 +1,5 @@
 # Uncomment this line to define a global platform for your project
- platform :ios, '14.0'
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -41,10 +41,9 @@ post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|
-            config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'arm64'
             config.build_settings['ENABLE_BITCODE'] = 'NO'
             config.build_settings["ONLY_ACTIVE_ARCH"] = "NO"
-            config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+            config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
         end
     target.build_configurations.each do |config|
           config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
@@ -54,5 +53,31 @@ post_install do |installer|
             'PERMISSION_PHOTOS=1',
           ]
         end
+  end
+end
+
+# post_integrate runs after CocoaPods writes the embed file lists.
+# Chat_SDK_SwiftPM already embeds ImSDK_Plus.framework. tencent_chat_uikit has
+# Package.swift and is not installed as a pod. If another remaining pod still
+# copies ImSDK_Plus, drop that copy so the app links the SwiftPM one.
+post_integrate do |installer|
+  spm_frameworks = %w[ImSDK_Plus]
+  support = File.join(installer.sandbox.root, 'Target Support Files', 'Pods-Runner')
+  %w[Debug Profile Release].each do |configuration|
+    %w[input output].each do |kind|
+      path = File.join(support, "Pods-Runner-frameworks-#{configuration}-#{kind}-files.xcfilelist")
+      next unless File.exist?(path)
+      lines = File.readlines(path).reject do |line|
+        spm_frameworks.any? { |framework| line.include?("#{framework}.framework") }
+      end
+      File.write(path, lines.join)
+    end
+  end
+  script = File.join(support, 'Pods-Runner-frameworks.sh')
+  if File.exist?(script)
+    content = File.readlines(script).reject do |line|
+      line.include?('install_framework') && spm_frameworks.any? { |framework| line.include?("#{framework}.framework") }
+    end
+    File.write(script, content.join)
   end
 end

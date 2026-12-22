@@ -2,8 +2,8 @@ package com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.impl
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import io.trtc.tuikit.atomicx.basecomponent.theme.ThemeState
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.theme.ThemeState
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.VideoRecordListener
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.RecordMode
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.VideoRecorderConfig

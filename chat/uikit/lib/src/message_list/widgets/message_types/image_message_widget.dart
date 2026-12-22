@@ -1,8 +1,7 @@
 import 'package:atomic_x_core/api/message/message_action_store.dart';
 import 'dart:io';
 
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
-import 'package:tencent_chat_uikit/src/image_viewer/image_viewer.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/image_viewer_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_status_mixin.dart';
@@ -28,6 +27,24 @@ class ImageMessageWidget extends StatefulWidget {
   final List<MessageInfo>? mergedMediaMessages;
 
   static const double kImageFixedHeight = 160.0;
+
+  /// Best source to display [payload] from: any local file first (original,
+  /// large, thumb), then the remote URLs (thumb, large, original).
+  /// Shared with other image previews such as the read-receipt detail page.
+  static String? resolveDisplayPath(ImageMessagePayload? payload) {
+    if (payload == null) return null;
+    for (final candidate in [
+      payload.originalImagePath,
+      payload.largeImagePath,
+      payload.thumbImagePath,
+      payload.thumbImageURL,
+      payload.largeImageURL,
+      payload.originalImageURL,
+    ]) {
+      if (candidate != null && candidate.isNotEmpty) return candidate;
+    }
+    return null;
+  }
 
   const ImageMessageWidget({
     super.key,
@@ -76,49 +93,17 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> with MessageSta
 
   @override
   Widget build(BuildContext context) {
-    final colorsTheme = BaseThemeProvider.colorsOf(context);
-
-    final statusAndTimeWidgets = buildStatusAndTimeWidgets(
+    return buildMediaMessageFrame(
+      context: context,
       message: widget.message,
       isSelf: widget.isSelf,
-      colors: colorsTheme,
-      isOverlay: true,
-      isShowTimeInBubble: widget.config.isShowTimeInBubble,
-      enableReadReceipt: widget.config.enableReadReceipt,
+      config: widget.config,
       isInMergedDetailView: widget.isInMergedDetailView,
-    );
-
-    return GestureDetector(
+      maxWidth: widget.maxWidth,
+      bubbleKey: widget.bubbleKey,
       onTap: _handleTap,
       onLongPress: widget.onLongPress,
-      child: Container(
-        key: widget.bubbleKey,
-        constraints: BoxConstraints(
-          maxWidth: widget.maxWidth,
-        ),
-        margin: EdgeInsets.zero,
-        child: Stack(
-          children: [
-            _buildImageContent(colorsTheme),
-            if (statusAndTimeWidgets.isNotEmpty)
-              Positioned(
-                bottom: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorsTheme.bgColorDefault,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: statusAndTimeWidgets,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      contentBuilder: _buildImageContent,
     );
   }
 
@@ -160,7 +145,7 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> with MessageSta
           height: ImageMessageWidget.kImageFixedHeight,
           decoration: BoxDecoration(
             color: colorsTheme.bgColorTopBar,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
           ),
           child: Center(
             child: CircularProgressIndicator(
@@ -185,26 +170,12 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> with MessageSta
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
       child: SizedBox(
         width: displayWidth,
         height: displayHeight,
         child: (() {
-          // Prefer any available local file, then fall back to a remote URL.
-          String? displayPath;
-          if (originalImagePath != null && originalImagePath.isNotEmpty) {
-            displayPath = originalImagePath;
-          } else if (largeImagePath != null && largeImagePath.isNotEmpty) {
-            displayPath = largeImagePath;
-          } else if (thumbImagePath != null && thumbImagePath.isNotEmpty) {
-            displayPath = thumbImagePath;
-          } else if (thumbImageURL != null && thumbImageURL.isNotEmpty) {
-            displayPath = thumbImageURL;
-          } else if (largeImageURL != null && largeImageURL.isNotEmpty) {
-            displayPath = largeImageURL;
-          } else if (originalImageURL != null && originalImageURL.isNotEmpty) {
-            displayPath = originalImageURL;
-          }
+          final String? displayPath = ImageMessageWidget.resolveDisplayPath(imagePayload);
 
           if (displayPath != null) {
             if (displayPath.startsWith('http')) {
@@ -260,17 +231,6 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> with MessageSta
   }
 
   Future<void> _showImageViewer() async {
-    if (_imageViewerManager == null) return;
-
-    await _imageViewerManager!.showImageViewerIfAvailable();
-
-    if (_imageViewerManager!.initialImageElements.isNotEmpty && mounted) {
-      ImageViewer.view(
-        context,
-        imageElements: _imageViewerManager!.initialImageElements,
-        initialIndex: _imageViewerManager!.initialImageIndex,
-        onEventTriggered: _imageViewerManager!.handleImageViewerEvent,
-      );
-    }
+    await _imageViewerManager?.open(context);
   }
 }

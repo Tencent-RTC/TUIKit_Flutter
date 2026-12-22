@@ -1,50 +1,74 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:flutter/material.dart' hide IconButton;
 import 'package:flutter_svg/svg.dart';
 
 class SettingWidgets {
-  /// Shared minimum height for the tappable/toggle setting rows so a Switch row
-  /// (whose control reserves ~40px) lines up with a plain text/navigation row.
-  static const double _rowMinHeight = 48;
+  /// WeChat setting cell height (settingCellH, 00-04); switch and navigation
+  /// rows share it so they line up.
+  static double get _rowMinHeight => MetricsScheme.settingCellH;
+
+  static TextStyle _titleStyle(SemanticColorScheme colors) =>
+      FontScheme.fontBody.copyWith(color: colors.textColorPrimary);
+
+  static TextStyle _valueStyle(SemanticColorScheme colors) =>
+      FontScheme.fontSubBody.copyWith(color: colors.textColorSecondary);
+
+  /// Max share of the row a navigation-row title may take when a value is shown.
+  static const double _navTitleMaxWidthFactor = 0.6;
+
+  static Widget _buildNavigationTitle(SemanticColorScheme colorsTheme, String title, String? subtitle) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: _titleStyle(colorsTheme),
+        ),
+        if (subtitle != null) const SizedBox(height: 2),
+        if (subtitle != null)
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: FontScheme.fontSummary.copyWith(
+              color: colorsTheme.textColorSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+
+  static Widget buildSwitch({
+    required BuildContext context,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    return CustomSwitch(checked: value, onCheckedChange: onChanged, enabled: onChanged != null);
+  }
 
   static Widget buildSettingRow({
     required BuildContext context,
     required String title,
     required bool value,
     required ValueChanged<bool> onChanged,
+    Widget? leading,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     return Container(
-      constraints: const BoxConstraints(minHeight: _rowMinHeight),
+      constraints: BoxConstraints(minHeight: _rowMinHeight),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
+          if (leading != null) ...[leading, const SizedBox(width: 12)],
           Expanded(
             child: Text(
               title,
-              style: FontScheme.caption1Regular.copyWith(
-                color: colorsTheme.textColorSecondary,
-              ),
+              style: _titleStyle(colorsTheme),
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            thumbColor: WidgetStateProperty.resolveWith<Color>((states) {
-              return colorsTheme.textColorButton;
-            }),
-            trackColor: WidgetStateProperty.resolveWith<Color>((states) {
-              if (states.contains(WidgetState.selected)) {
-                return colorsTheme.switchColorOn;
-              }
-              return colorsTheme.switchColorOff;
-            }),
-            trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((states) {
-              return colorsTheme.clearColor;
-            }),
-          ),
+          buildSwitch(context: context, value: value, onChanged: onChanged),
         ],
       ),
     );
@@ -60,6 +84,7 @@ class SettingWidgets {
     Widget? valueWidget,
     VoidCallback? onTap,
     bool useEditIcon = false,
+    Widget? leading,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
     final showTrailing = useEditIcon || onTap != null;
@@ -68,41 +93,43 @@ class SettingWidgets {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        constraints: const BoxConstraints(minHeight: _rowMinHeight),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        constraints: BoxConstraints(minHeight: _rowMinHeight),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: FontScheme.caption1Regular.copyWith(
-                      color: colorsTheme.textColorSecondary,
-                    ),
-                  ),
-                  if (subtitle != null) const SizedBox(height: 4),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      style: FontScheme.caption2Regular.copyWith(
-                        color: colorsTheme.textColorSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (valueWidget != null)
-              valueWidget
-            else if (value != null)
-              Text(
-                value,
-                style: FontScheme.caption1Regular.copyWith(
-                  color: colorsTheme.textColorPrimary,
+            if (leading != null) ...[leading, const SizedBox(width: 12)],
+            // Title keeps its natural width (capped so a long title cannot
+            // squeeze the value away); the value takes the rest and hugs the
+            // end edge next to the chevron, like Android View setting rows.
+            if (valueWidget == null && value != null)
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Row(
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * _navTitleMaxWidthFactor),
+                          child: _buildNavigationTitle(colorsTheme, title, subtitle),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: _valueStyle(colorsTheme),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              ),
+              )
+            else ...[
+              Expanded(child: _buildNavigationTitle(colorsTheme, title, subtitle)),
+              if (valueWidget != null) valueWidget,
+            ],
             if (showTrailing) const SizedBox(width: 8),
             if (useEditIcon)
               SvgPicture.asset(
@@ -110,16 +137,10 @@ class SettingWidgets {
                 package: 'tencent_chat_uikit',
                 width: 16,
                 height: 16,
-                colorFilter: ColorFilter.mode(colorsTheme.textColorPrimary, BlendMode.srcIn),
+                colorFilter: ColorFilter.mode(colorsTheme.textColorTertiary, BlendMode.srcIn),
               )
             else if (onTap != null)
-              SvgPicture.asset(
-                'chat_assets/icon/chevron_right.svg',
-                package: 'tencent_chat_uikit',
-                width: 12,
-                height: 24,
-                colorFilter: ColorFilter.mode(colorsTheme.textColorTertiary, BlendMode.srcIn),
-              ),
+              buildChevron(context),
           ],
         ),
       ),
@@ -134,22 +155,22 @@ class SettingWidgets {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     return Container(
-      constraints: const BoxConstraints(minHeight: _rowMinHeight),
+      constraints: BoxConstraints(minHeight: _rowMinHeight),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
+          Text(
+            title,
+            style: _titleStyle(colorsTheme),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              title,
-              style: FontScheme.caption1Regular.copyWith(
-                color: colorsTheme.textColorSecondary,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: FontScheme.caption1Regular.copyWith(
-              color: colorsTheme.textColorPrimary,
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: _valueStyle(colorsTheme),
             ),
           ),
         ],
@@ -219,15 +240,15 @@ class SettingWidgets {
     );
   }
 
-  /// A full-width tappable row whose label is centered. Used for the bottom
-  /// action stack on the setting pages (send message / clear history / delete
-  /// etc). [color] picks the label tint — omit for a normal (blue) action,
-  /// pass the error color for a destructive one.
+  /// A full-width tappable row with a centered label, used for the bottom
+  /// action stack on the setting pages. [color] picks the label tint — omit
+  /// for a normal (link) action, pass the error color for a destructive one.
   static Widget buildCenteredActionRow({
     required BuildContext context,
     required String title,
     required VoidCallback onTap,
     Color? color,
+    FontWeight? fontWeight,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
@@ -236,11 +257,14 @@ class SettingWidgets {
       behavior: HitTestBehavior.opaque,
       child: Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        constraints: BoxConstraints(minHeight: _rowMinHeight),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Text(
           title,
-          style: FontScheme.caption1Regular.copyWith(
-            color: color ?? colorsTheme.buttonColorPrimaryDefault,
+          textAlign: TextAlign.center,
+          style: FontScheme.fontBody.copyWith(
+            color: color ?? colorsTheme.textColorLink,
+            fontWeight: fontWeight,
           ),
         ),
       ),
@@ -251,12 +275,14 @@ class SettingWidgets {
     required BuildContext context,
     required String title,
     required VoidCallback onTap,
+    FontWeight? fontWeight,
   }) {
     return buildCenteredActionRow(
       context: context,
       title: title,
       onTap: onTap,
       color: BaseThemeProvider.colorsOf(context).textColorError,
+      fontWeight: fontWeight,
     );
   }
 
@@ -322,17 +348,20 @@ class SettingWidgets {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     return AppBar(
-      backgroundColor: colorsTheme.bgColorOperate,
+      backgroundColor: colorsTheme.bgColorTopBar,
+      surfaceTintColor: colorsTheme.clearColor,
+      elevation: 0,
+      toolbarHeight: MetricsScheme.navBarH,
       scrolledUnderElevation: 0,
       leading: IconButton.buttonContent(
-        content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+        content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
         type: ButtonType.noBorder,
         size: ButtonSize.l,
         onClick: onBackPressed ?? () => Navigator.of(context).pop(),
       ),
       title: Text(
         title,
-        style: FontScheme.caption1Medium.copyWith(
+        style: FontScheme.fontNavTitle.copyWith(
           color: colorsTheme.textColorPrimary,
         ),
       ),
@@ -344,31 +373,47 @@ class SettingWidgets {
     required BuildContext context,
     required List<Widget> children,
     bool showDividers = true,
+    double dividerIndent = 16,
   }) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0 && showDividers) {
-        rows.add(buildRowDivider(context));
+        rows.add(buildRowDivider(context, indent: dividerIndent));
       }
       rows.add(children[i]);
     }
 
     return Container(
-      color: colorsTheme.bgColorOperate,
+      color: colorsTheme.listColorDefault,
       child: Column(children: rows),
     );
   }
 
-  /// A thin separator drawn between rows inside the same card. It is inset on
-  /// the left so it lines up with the row content and runs to the right edge.
-  static Widget buildRowDivider(BuildContext context) {
+  static Widget buildChevron(BuildContext context) {
+    final colorsTheme = BaseThemeProvider.colorsOf(context);
+    final icon = SvgPicture.asset(
+      'chat_assets/icon/chevron_right.svg',
+      package: 'tencent_chat_uikit',
+      width: 16,
+      height: 16,
+      colorFilter: ColorFilter.mode(colorsTheme.textColorTertiary, BlendMode.srcIn),
+    );
+    if (Directionality.of(context) != TextDirection.rtl) return icon;
+    return Transform.flip(flipX: true, child: icon);
+  }
+
+  static Widget buildRowDivider(BuildContext context, {double indent = 16}) {
     final colorsTheme = BaseThemeProvider.colorsOf(context);
 
     return Container(
-      height: 0.5,
-      color: colorsTheme.strokeColorPrimary,
+      color: colorsTheme.listColorDefault,
+      padding: EdgeInsetsDirectional.only(start: indent),
+      child: Container(
+        height: MetricsScheme.dividerThickness,
+        color: colorsTheme.strokeColorPrimary,
+      ),
     );
   }
 }

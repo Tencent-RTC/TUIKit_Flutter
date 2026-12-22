@@ -1,3 +1,5 @@
+# *_zh_Hans.arb duplicates *_zh.arb on purpose: without a zh_Hans locale, a device
+# whose language list is [zh-Hans, zh-Hant] resolves to zh_Hant in Flutter.
 arb-dir: lib/common/language/i10n
 template-arb-file: demo_en.arb
 nullable-getter: false

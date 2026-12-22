@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 
 /// Per-conversation chat background persistence, shared by the chat setting
 /// pages (which write) and the message list (which paints).

@@ -5,6 +5,14 @@ class UIKitUtil {
   static RegExp urlReg = RegExp(
       r"([hH][tT]{2}[pP]:\/\/|[hH][tT]{2}[pP][sS]:\/\/|[wW]{3}.|[wW][aA][pP].|[fF][tT][pP].|[fF][iI][lL][eE].)[-A-Za-z0-9+&@#/%?=~_|!:,.;]+[-A-Za-z0-9+&@#/%=~_|]");
 
+  static String contactDisplayName(ContactInfo contact) {
+    final remark = contact.friendRemark;
+    if (remark != null && remark.isNotEmpty) return remark;
+    final nickname = contact.nickname;
+    if (nickname != null && nickname.isNotEmpty) return nickname;
+    return contact.userID;
+  }
+
   /// Group member display name priority: nameCard > friendRemark > nickname > userID
   static String memberDisplayName(GroupMember member) {
     if (member.nameCard != null && member.nameCard!.isNotEmpty) return member.nameCard!;

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide IconButton;
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/add_friend.dart';
 import 'package:tencent_chat_uikit/src/contact_list/pages/add_group.dart';
@@ -20,6 +19,7 @@ class ContactsPage extends StatelessWidget {
   /// Forwarded to every [ChatPage] opened from this page, so a host can render
   /// custom messages no matter how the user reached the conversation.
   final ChatMessageListConfig messageListConfig;
+  final List<ActionSheetItem>? chatSettingExtraActions;
 
   const ContactsPage({
     super.key,
@@ -29,6 +29,7 @@ class ContactsPage extends StatelessWidget {
       isShowVideoCall: true,
     ),
     this.messageListConfig = const ChatMessageListConfig(),
+    this.chatSettingExtraActions,
   });
 
   ChatPage _chatPage(ConversationInfo conversation) {
@@ -36,6 +37,7 @@ class ContactsPage extends StatelessWidget {
       conversation: conversation,
       messageInputConfig: messageInputConfig,
       messageListConfig: messageListConfig,
+      chatSettingExtraActions: chatSettingExtraActions,
     );
   }
 
@@ -88,16 +90,7 @@ class ContactsPage extends StatelessWidget {
   }
 
   void _onContactClick(BuildContext context, ContactInfo contactInfo) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => C2CChatSetting(
-          userID: contactInfo.userID,
-          onSendMessageClick: ({String? userID, String? groupID}) {
-            _onSendMessageClick(context, userID: userID);
-          },
-        ),
-      ),
-    );
+    _onSendMessageClick(context, userID: contactInfo.userID);
   }
 
   @override
@@ -105,74 +98,37 @@ class ContactsPage extends StatelessWidget {
     ChatLocalizations chatLocale = ChatLocalizations.of(context);
     SemanticColorScheme colorsScheme = BaseThemeProvider.colorsOf(context);
     return Scaffold(
-      backgroundColor: colorsScheme.bgColorInput,
+      backgroundColor: colorsScheme.bgColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsScheme.bgColorOperate,
+        backgroundColor: colorsScheme.bgColorDefault,
+        surfaceTintColor: colorsScheme.clearColor,
+        toolbarHeight: MetricsScheme.navBarH,
         automaticallyImplyLeading: false,
         leading: onBackPressed != null
             ? IconButton.buttonContent(
-                content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsScheme.textColorPrimary)),
+                content: IconOnlyContent(ChatNavBackIcon(color: colorsScheme.textColorPrimary)),
                 type: ButtonType.noBorder,
                 size: ButtonSize.l,
                 onClick: onBackPressed,
               )
             : null,
         title: Text(chatLocale.contact,
-            style: FontScheme.body4Bold.copyWith(color: colorsScheme.textColorPrimary)),
+            style: FontScheme.fontNavTitle.copyWith(color: colorsScheme.textColorPrimary)),
         centerTitle: true,
         scrolledUnderElevation: 0,
         actions: [
-          PopupMenuButton<String>(
-            icon: SvgPicture.asset(
-              'chat_assets/icon/create_chat.svg',
-              width: 20,
-              height: 20,
-              colorFilter: ColorFilter.mode(colorsScheme.textColorPrimary, BlendMode.srcIn),
-              package: 'tencent_chat_uikit',
-            ),
-            offset: const Offset(0, 40),
-            color: colorsScheme.bgColorDialog,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            itemBuilder: (BuildContext context) => [
-              PopupMenuItem<String>(
+          ChatFloatingMenuButton<String>(
+            iconAsset: 'chat_assets/icon/nav_add_friend.svg',
+            items: [
+              ChatFloatingMenuItem(
                 value: addFriendMenuString,
-                padding: EdgeInsets.zero,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SvgPicture.asset(
-                      'chat_assets/icon/create_c2c_chat.svg',
-                      width: 20,
-                      height: 20,
-                      colorFilter: ColorFilter.mode(colorsScheme.textColorPrimary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 8),
-                    Text(chatLocale.addFriend,
-                        style: FontScheme.caption1Regular.copyWith(color: colorsScheme.textColorPrimary)),
-                  ],
-                ),
+                iconAsset: 'chat_assets/icon/menu_add_friend.svg',
+                text: chatLocale.addFriend,
               ),
-              PopupMenuItem<String>(
-                padding: EdgeInsets.zero,
+              ChatFloatingMenuItem(
                 value: addGroupMenuString,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SvgPicture.asset(
-                      'chat_assets/icon/create_group_chat.svg',
-                      width: 20,
-                      height: 20,
-                      colorFilter: ColorFilter.mode(colorsScheme.textColorPrimary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 8),
-                    Text(chatLocale.addGroup,
-                        style: FontScheme.caption1Regular.copyWith(color: colorsScheme.textColorPrimary)),
-                  ],
-                ),
+                iconAsset: 'chat_assets/icon/menu_create_group.svg',
+                text: chatLocale.addGroup,
               ),
             ],
             onSelected: (String value) {

@@ -1,49 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/common/language/gen/chat_localizations.dart';
 import 'package:tencent_chat_uikit/src/emoji_picker/emoji_picker_model.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/recent_emoji_manager.dart';
 
-const int _columnCount = 6;
-const int _rowCount = 2;
-const double _cellSize = 32;
-const double _emojiSize = 26;
+const int _quickEmojiCount = 6;
+const double _rowHeight = 52;
+const double _rowInset = 8;
+const double _cellSize = 30;
+const double _emojiSize = 30;
 
-/// Paddings mirror the action menu in MessageTooltip: both panels share one
-/// tooltip that must not resize when they are swapped.
-const double _panelVerticalPadding = 10;
-const double _rowInset = 10;
-const double _dividerInset = 12;
-const double _dividerSpacing = 4;
-const double _headerSpacing = 6;
+/// Emoji slots in the quick row; the trailing cell belongs to the expand button.
+const int quickReactionEmojiCount = _quickEmojiCount;
 
-/// Emojis sit centred in their cell, so the header needs that slack for the
-/// title to line up with the first emoji and the collapse button with the last.
-/// A round emoji also reads as starting further in than its box does, since it
-/// only reaches that box at its own mid-height, hence the optical nudge on top.
-const double _headerOpticalNudge = 2;
-const double _headerInset = _rowInset + (_cellSize - _emojiSize) / 2 + _headerOpticalNudge;
-
-/// Emoji slots in the quick panel; the trailing cell belongs to the expand button.
-const int quickReactionEmojiCount = _columnCount * _rowCount - 1;
-
-/// Quick reaction panel shown inside the message tooltip: a title row with a
-/// collapse button, then two rows of emojis ending with the expand button.
 class ReactionEmojiPicker extends StatefulWidget {
   final void Function(EmojiPickerModelItem emoji) onEmojiClick;
 
-  /// Opens the full emoji list in a bottom sheet.
   final VoidCallback onExpandClick;
 
-  /// Returns to the message action menu.
-  final VoidCallback onCollapseClick;
+  /// Kept for source compatibility; the quick row is always visible, so
+  /// there is nothing to collapse back to.
+  final VoidCallback? onCollapseClick;
+
+  final List<String> reactedEmojiIds;
 
   const ReactionEmojiPicker({
     super.key,
     required this.onEmojiClick,
     required this.onExpandClick,
-    required this.onCollapseClick,
+    this.onCollapseClick,
+    this.reactedEmojiIds = const [],
   });
 
   @override
@@ -63,10 +50,27 @@ class _ReactionEmojiPickerState extends State<ReactionEmojiPicker> {
     }
   }
 
+  @override
+  void didUpdateWidget(ReactionEmojiPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reactedEmojiIds.length != widget.reactedEmojiIds.length ||
+        !_listEquals(oldWidget.reactedEmojiIds, widget.reactedEmojiIds)) {
+      _loadQuickEmojis();
+    }
+  }
+
+  bool _listEquals(List<String> a, List<String> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   Future<void> _loadQuickEmojis() async {
     final emojis = await RecentEmojiManager.getQuickEmojis(
       context,
       count: quickReactionEmojiCount,
+      prioritizedIds: widget.reactedEmojiIds,
     );
     if (mounted) {
       setState(() {
@@ -79,54 +83,7 @@ class _ReactionEmojiPickerState extends State<ReactionEmojiPicker> {
   Widget build(BuildContext context) {
     final colors = BaseThemeProvider.colorsOf(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: _panelVerticalPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(colors),
-          const SizedBox(height: _headerSpacing),
-          ..._buildEmojiRows(colors),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(SemanticColorScheme colors) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _headerInset),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            ChatLocalizations.of(context).postEmojis,
-            style: FontScheme.caption4Regular.copyWith(
-              decoration: TextDecoration.none,
-              color: colors.textColorPrimary,
-            ),
-          ),
-          GestureDetector(
-            onTap: widget.onCollapseClick,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 2),
-              child: SvgPicture.asset(
-                'chat_assets/icon/post_emojis_back.svg',
-                package: 'tencent_chat_uikit',
-                width: 12,
-                height: 12,
-                colorFilter: ColorFilter.mode(colors.textColorPrimary, BlendMode.srcIn),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Keeps the panel a fixed [_rowCount] x [_columnCount] grid so its height
-  /// doesn't jump once the recent emojis finish loading.
-  List<Widget> _buildEmojiRows(SemanticColorScheme colors) {
+    // Fixed slot count keeps the row from jumping once recent emojis load.
     final cells = <Widget>[
       for (final emoji in _quickEmojis.take(quickReactionEmojiCount))
         _ReactionEmojiItem(
@@ -139,34 +96,14 @@ class _ReactionEmojiPickerState extends State<ReactionEmojiPicker> {
     }
     cells.add(_buildExpandButton(colors));
 
-    final rows = <Widget>[];
-    for (var start = 0; start < cells.length; start += _columnCount) {
-      final rowCells = cells.sublist(start, start + _columnCount);
-      if (rows.isNotEmpty) {
-        rows.add(_buildRowDivider(colors));
-      }
-      rows.add(Padding(
+    return SizedBox(
+      height: _rowHeight,
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: _rowInset),
-        // Spreading fixed-width cells keeps the outer columns flush with the
-        // panel's content inset, so they line up with the header above.
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: rowCells,
+          children: cells,
         ),
-      ));
-    }
-    return rows;
-  }
-
-  Widget _buildRowDivider(SemanticColorScheme colors) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: _dividerInset,
-        vertical: _dividerSpacing,
-      ),
-      child: Container(
-        height: 0.5,
-        color: colors.strokeColorSecondary,
       ),
     );
   }
@@ -174,14 +111,12 @@ class _ReactionEmojiPickerState extends State<ReactionEmojiPicker> {
   Widget _buildExpandButton(SemanticColorScheme colors) {
     return GestureDetector(
       onTap: widget.onExpandClick,
-      child: SizedBox(
+      child: SvgPicture.asset(
+        'chat_assets/icon/menu_reaction_expand.svg',
+        package: 'tencent_chat_uikit',
         width: _cellSize,
         height: _cellSize,
-        child: Icon(
-          Icons.more_horiz,
-          size: 20,
-          color: colors.textColorSecondary,
-        ),
+        colorFilter: ColorFilter.mode(colors.textColorFloating, BlendMode.srcIn),
       ),
     );
   }
@@ -225,21 +160,24 @@ class _ReactionEmojiItem extends StatelessWidget {
   }
 }
 
-/// Full emoji picker sheet for reactions
+const double _sheetEmojiSize = 32;
+const double _sheetCellHeight = 48;
+
 class ReactionEmojiPickerSheet extends StatefulWidget {
   final void Function(EmojiPickerModelItem emoji) onEmojiClick;
   final ScrollController? scrollController;
+  final VoidCallback? onDismiss;
 
   const ReactionEmojiPickerSheet({
     super.key,
     required this.onEmojiClick,
     this.scrollController,
+    this.onDismiss,
   });
 
   @override
   State<ReactionEmojiPickerSheet> createState() => _ReactionEmojiPickerSheetState();
 
-  /// Show the full emoji picker as a bottom sheet
   static Future<EmojiPickerModelItem?> show(BuildContext context) {
     // Unfocus and clear primary focus to prevent keyboard from popping up when sheet closes
     final currentFocus = FocusScope.of(context);
@@ -253,9 +191,9 @@ class ReactionEmojiPickerSheet extends StatefulWidget {
       isDismissible: true,
       enableDrag: true,
       backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(),
       builder: (sheetContext) => GestureDetector(
         onTap: () {
-          // Ensure focus is cleared before closing
           FocusManager.instance.primaryFocus?.unfocus();
           Navigator.of(sheetContext).pop();
         },
@@ -263,11 +201,15 @@ class ReactionEmojiPickerSheet extends StatefulWidget {
         child: GestureDetector(
           onTap: () {},
           child: DraggableScrollableSheet(
-            initialChildSize: 0.4,
-            minChildSize: 0.3,
-            maxChildSize: 0.6,
+            initialChildSize: 0.6,
+            minChildSize: 0.35,
+            maxChildSize: 0.85,
             builder: (context, scrollController) => ReactionEmojiPickerSheet(
               scrollController: scrollController,
+              onDismiss: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                Navigator.of(sheetContext).pop();
+              },
               onEmojiClick: (emoji) {
                 FocusManager.instance.primaryFocus?.unfocus();
                 Navigator.of(sheetContext).pop(emoji);
@@ -313,44 +255,46 @@ class _ReactionEmojiPickerSheetState extends State<ReactionEmojiPickerSheet> {
     final colors = BaseThemeProvider.colorsOf(context);
     final chatLocal = ChatLocalizations.of(context);
     final allEmojis = RecentEmojiManager.getAllEmojis(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.bgColorOperate,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        color: colors.bgColorDialog,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(MetricsScheme.sheetRadius)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.only(top: 8),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colors.strokeColorPrimary,
-              borderRadius: BorderRadius.circular(2),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onDismiss,
+            child: SizedBox(
+              width: double.infinity,
+              height: 28,
+              child: Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.switchColorOff,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
             ),
           ),
           Expanded(
             child: CustomScrollView(
               controller: widget.scrollController,
               slivers: [
-                // Section titles only earn their place once there are two
-                // sections to tell apart.
                 if (_recentEmojis.isNotEmpty) ...[
-                  _buildSectionTitle(chatLocal.recentlyUsed, colors),
+                  _buildSectionTitle(chatLocal.recentlyUsed, colors, topPadding: 4),
                   _buildEmojiGrid(_recentEmojis, colors),
-                  _buildSectionTitle(chatLocal.allEmojis, colors),
-                ],
-                _buildEmojiGrid(
-                  allEmojis,
-                  colors,
-                  // Without a section title above, the grid needs its own
-                  // breathing room below the drag handle.
-                  topPadding: _recentEmojis.isEmpty ? 16 : 0,
-                ),
-                const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
+                  _buildSectionTitle(chatLocal.allEmojis, colors, topPadding: 16),
+                ] else
+                  _buildSectionTitle(chatLocal.allEmojis, colors, topPadding: 4),
+                _buildEmojiGrid(allEmojis, colors),
+                SliverPadding(padding: EdgeInsets.only(bottom: bottomInset + 16)),
               ],
             ),
           ),
@@ -359,13 +303,17 @@ class _ReactionEmojiPickerSheetState extends State<ReactionEmojiPickerSheet> {
     );
   }
 
-  Widget _buildSectionTitle(String title, SemanticColorScheme colors) {
+  Widget _buildSectionTitle(
+    String title,
+    SemanticColorScheme colors, {
+    double topPadding = 12,
+  }) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: EdgeInsets.fromLTRB(20, topPadding, 20, 8),
       sliver: SliverToBoxAdapter(
         child: Text(
           title,
-          style: FontScheme.caption2Regular.copyWith(
+          style: FontScheme.fontSummary.copyWith(
             color: colors.textColorSecondary,
           ),
         ),
@@ -375,32 +323,38 @@ class _ReactionEmojiPickerSheetState extends State<ReactionEmojiPickerSheet> {
 
   Widget _buildEmojiGrid(
     List<EmojiPickerModelItem> emojis,
-    SemanticColorScheme colors, {
-    double topPadding = 0,
-  }) {
+    SemanticColorScheme colors,
+  ) {
     return SliverPadding(
-      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 8,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
+          crossAxisCount: 7,
+          mainAxisExtent: _sheetCellHeight,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
         ),
         delegate: SliverChildBuilderDelegate(
           childCount: emojis.length,
           (context, index) {
             final emoji = emojis[index];
             return GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => widget.onEmojiClick(emoji),
-              child: Image.asset(
-                emoji.path,
-                package: 'tencent_chat_uikit',
-                errorBuilder: (context, error, stackTrace) {
-                  return Icon(
-                    Icons.sentiment_satisfied_alt,
-                    color: colors.textColorSecondary,
-                  );
-                },
+              child: Center(
+                child: Image.asset(
+                  emoji.path,
+                  package: 'tencent_chat_uikit',
+                  width: _sheetEmojiSize,
+                  height: _sheetEmojiSize,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Icon(
+                      Icons.sentiment_satisfied_alt,
+                      size: _sheetEmojiSize,
+                      color: colors.textColorSecondary,
+                    );
+                  },
+                ),
               ),
             );
           },
@@ -408,5 +362,4 @@ class _ReactionEmojiPickerSheetState extends State<ReactionEmojiPickerSheet> {
       ),
     );
   }
-
 }

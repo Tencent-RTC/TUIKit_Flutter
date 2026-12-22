@@ -1,5 +1,6 @@
 {
   // Flutter demo(uikit_next)启动配置
+  // 注:该文件被 demo/.gitignore 忽略,不入 git
   //
   // 使用:
   //   1. 打开 uikit_next.code-workspace

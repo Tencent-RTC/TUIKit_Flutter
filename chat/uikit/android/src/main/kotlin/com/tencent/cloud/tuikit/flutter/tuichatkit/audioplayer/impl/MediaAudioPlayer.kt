@@ -9,7 +9,7 @@ import android.util.Log
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audioplayer.AudioOutputDevice
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audioplayer.AudioPlayer
 import com.tencent.cloud.tuikit.flutter.tuichatkit.audioplayer.AudioPlayerListener
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider
 import java.io.File
 
 

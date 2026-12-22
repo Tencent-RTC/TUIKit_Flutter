@@ -156,6 +156,9 @@ class CustomLinkMessageManager {
         customData: message.toJsonString(),
         description: message.text,
       ),
+      option: SendMessageOption(
+        needReadReceipt: AppBuilder.getInstance().messageListConfig.enableReadReceipt,
+      ),
     );
     if (!result.isSuccess) {
       debugPrint('send custom link message failed: ${result.errorCode}, ${result.errorMessage}');

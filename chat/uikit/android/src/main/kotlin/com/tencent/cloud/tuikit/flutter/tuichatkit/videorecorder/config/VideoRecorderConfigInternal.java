@@ -9,7 +9,7 @@ import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.VideoRecorderCo
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.VideoQuality;
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.utils.VideoRecorderFileUtil;
 import com.tencent.cloud.tuikit.flutter.tuichatkit.videorecorder.utils.VideoRecorderResourceUtils;
-import io.trtc.tuikit.atomicx.basecomponent.theme.ThemeState;
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.theme.ThemeState;
 
 public class VideoRecorderConfigInternal {
 

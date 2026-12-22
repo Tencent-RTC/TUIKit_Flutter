@@ -1,12 +1,10 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/search/utils/text_highlighter.dart';
 
 import 'search_bar.dart';
-import '../common/language/gen/chat_localizations.dart';
 
 class SearchMessageInConversationPage extends StatefulWidget {
   final String conversationID;
@@ -36,7 +34,6 @@ class _SearchMessageInConversationPageState extends State<SearchMessageInConvers
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   late SemanticColorScheme _colorScheme;
-  late ChatLocalizations _chatLocale;
   bool _isSearching = false;
   bool _isLoadingMore = false;
 
@@ -53,7 +50,6 @@ class _SearchMessageInConversationPageState extends State<SearchMessageInConvers
   void didChangeDependencies() {
     super.didChangeDependencies();
     _colorScheme = BaseThemeProvider.colorsOf(context);
-    _chatLocale = ChatLocalizations.of(context);
   }
 
   @override
@@ -150,76 +146,20 @@ class _SearchMessageInConversationPageState extends State<SearchMessageInConvers
     }
 
     return Scaffold(
-      backgroundColor: _colorScheme.bgColorOperate,
-      appBar: AppBar(
-        backgroundColor: _colorScheme.bgColorOperate,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 36,
-                decoration: BoxDecoration(
-                  color: _colorScheme.bgColorInput,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    SvgPicture.asset(
-                      'chat_assets/icon/search.svg',
-                      width: 20,
-                      height: 20,
-                      colorFilter: ColorFilter.mode(_colorScheme.textColorSecondary, BlendMode.srcIn),
-                      package: 'tencent_chat_uikit',
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: TextField(
-                        controller: _textEditingController,
-                        focusNode: _focusNode,
-                        onChanged: _onSearch,
-                        textAlignVertical: TextAlignVertical.center,
-                        style: FontScheme.caption2Regular.copyWith(
-                          color: _colorScheme.textColorPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: _chatLocale.search,
-                          hintStyle: FontScheme.caption2Regular.copyWith(
-                            color: _colorScheme.textColorSecondary,
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: GestureDetector(
-                onTap: () {
-                  _textEditingController.clear();
-                  _focusNode.unfocus();
-                  _onSearch('');
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  _chatLocale.cancel,
-                  style: TextStyle(
-                    color: _colorScheme.textColorSecondary,
-                    fontSize: 17,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: _colorScheme.listColorDefault,
+      appBar: buildSearchPageAppBar(
+        context: context,
+        controller: _textEditingController,
+        focusNode: _focusNode,
+        onChanged: _onSearch,
+        iconColor: _colorScheme.textColorSecondary,
+        cancelLeftPadding: 4,
+        onCancel: () {
+          _textEditingController.clear();
+          _focusNode.unfocus();
+          _onSearch('');
+          Navigator.of(context).pop();
+        },
       ),
       body: body,
     );
@@ -270,9 +210,9 @@ class _SearchMessageInConversationPageState extends State<SearchMessageInConvers
         url: senderAvatar,
         size: AvatarSize.m,
       ),
-      title: TextHighlighter.buildHighlightedText(senderName, keyword, titleStyle, _colorScheme.textColorLink),
+      title: TextHighlighter.buildHighlightedText(senderName, keyword, titleStyle, _colorScheme.buttonColorPrimaryDefault),
       subtitle: TextHighlighter.buildHighlightedText(
-          MessageUtil.getMessageAbstract(message, context), keyword, subtitleStyle, _colorScheme.textColorLink),
+          MessageUtil.getMessageAbstract(message, context), keyword, subtitleStyle, _colorScheme.buttonColorPrimaryDefault),
       onTap: () {
         if (widget.onMessageSelect != null) {
           widget.onMessageSelect!(message);

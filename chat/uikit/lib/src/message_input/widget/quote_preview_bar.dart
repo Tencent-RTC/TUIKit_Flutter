@@ -1,98 +1,120 @@
 import 'package:atomic_x_core/atomicxcore.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_input/src/chat_special_text_span_builder.dart';
 import 'package:tencent_chat_uikit/src/third_party/extended_text/extended_text.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../../message_list/utils/message_summary_registry.dart';
+import '../../message_list/utils/message_utils.dart';
 
-/// A preview bar displayed below the message input when quoting a message.
-/// Shows sender name + content preview (text / thumbnail / icon) + close button.
+const double _cardPaddingH = 8;
+const double _cardPaddingV = 6;
+const double _cardMinHeight = 32;
+const double _closeSize = 16;
+const double _closeTouchSize = 32;
+
 class QuotePreviewBar extends StatelessWidget {
   final MessageInfo quotedMessage;
   final VoidCallback onClose;
+  final double? startPadding;
+  final double? endPadding;
 
   const QuotePreviewBar({
     super.key,
     required this.quotedMessage,
     required this.onClose,
+    this.startPadding,
+    this.endPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = BaseThemeProvider.colorsOf(context);
     final locale = ChatLocalizations.of(context);
-    final senderName = ChatUtil.getMessageSenderName(quotedMessage);
+    final senderName = _getSenderName();
+    final resolvedStartPadding = startPadding ?? (8 + MetricsScheme.inputIconSize + 8);
+    final resolvedEndPadding = endPadding ?? 8;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.bgColorDefault,
-        border: Border(
-          top: BorderSide(color: colors.strokeColorPrimary.withValues(alpha: 0.2), width: 0.5),
-        ),
+      color: colors.bgColorBottomBar,
+      padding: EdgeInsetsDirectional.only(
+        start: resolvedStartPadding,
+        end: resolvedEndPadding,
+        bottom: 8,
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 4),
-          // Content area - single line: "sender: content"
-          Expanded(
-            child: _buildSingleLineContent(colors, locale, senderName),
-          ),
-          // Thumbnail (for image/video)
-          _buildThumbnail(colors),
-          const SizedBox(width: 8),
-          // Close button
-          GestureDetector(
-            onTap: onClose,
-            child: Icon(
-              Icons.close,
-              size: 18,
-              color: colors.textColorSecondary,
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: _cardMinHeight),
+        padding: const EdgeInsetsDirectional.only(start: _cardPaddingH),
+        decoration: BoxDecoration(
+          color: colors.bgColorTagMask,
+          borderRadius: BorderRadius.circular(MetricsScheme.inputFieldRadius),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: _cardPaddingV),
+                child: _buildContent(context, colors, locale, senderName),
+              ),
             ),
-          ),
-        ],
+            _buildCloseButton(colors),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildSingleLineContent(SemanticColorScheme colors, ChatLocalizations locale, String senderName) {
-    final payload = quotedMessage.messagePayload;
-    final textStyle = FontScheme.caption2Regular.copyWith(
-      color: colors.textColorSecondary,
+  Widget _buildCloseButton(SemanticColorScheme colors) {
+    return GestureDetector(
+      onTap: onClose,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: _closeTouchSize,
+        height: _closeTouchSize,
+        child: Center(
+          child: Container(
+            width: _closeSize,
+            height: _closeSize,
+            decoration: BoxDecoration(
+              color: colors.textColorTertiary,
+              shape: BoxShape.circle,
+            ),
+            child: SvgPicture.asset(
+              'chat_assets/icon/quote_close_x.svg',
+              package: 'tencent_chat_uikit',
+              width: _closeSize,
+              height: _closeSize,
+              colorFilter: ColorFilter.mode(colors.textColorButton, BlendMode.srcIn),
+            ),
+          ),
+        ),
+      ),
     );
-    final prefix = senderName.isNotEmpty ? '$senderName：' : '';
+  }
 
-    // Audio and file use Icon prefix
-    if (payload is AudioMessagePayload) {
-      final duration = payload.audioDuration;
-      final minutes = duration ~/ 60;
-      final seconds = duration % 60;
-      final timeText = '${minutes > 0 ? "$minutes:" : ""}${seconds.toString().padLeft(2, '0')}"';
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (prefix.isNotEmpty) Text(prefix, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Icon(Icons.volume_up, size: 14, color: colors.textColorSecondary),
-          const SizedBox(width: 2),
-          Flexible(child: Text(timeText, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ],
-      );
-    }
-    if (payload is FileMessagePayload) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (prefix.isNotEmpty) Text(prefix, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Icon(Icons.insert_drive_file, size: 14, color: colors.textColorSecondary),
-          const SizedBox(width: 2),
-          Flexible(child: Text(payload.fileName ?? locale.messageTypeFile, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ],
-      );
+  Widget _buildContent(
+    BuildContext context,
+    SemanticColorScheme colors,
+    ChatLocalizations locale,
+    String senderName,
+  ) {
+    final textStyle = FontScheme.fontTip.copyWith(
+      color: colors.textColorSecondary,
+      height: 18 / 13,
+    );
+    final summary = _getContentSummary(context, locale);
+    final String displayText;
+    if (senderName.isEmpty) {
+      displayText = summary;
+    } else if (summary.isEmpty) {
+      displayText = senderName;
+    } else {
+      displayText = '$senderName：$summary';
     }
 
-    final contentText = _getContentSummary(locale);
-    final displayText = '$prefix$contentText';
     // Use ExtendedText so [TUIEmoji_*] tokens in the quoted text render as
     // inline emoji images instead of literal text, matching the message
     // bubble's quote preview.
@@ -103,87 +125,65 @@ class QuotePreviewBar extends StatelessWidget {
         onTapUrl: (_) {},
       ),
       style: textStyle,
-      maxLines: 1,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
   }
 
-  String _getContentSummary(ChatLocalizations locale) {
+  String _getSenderName() {
+    final fromRaw = ChatUtil.getMessageSenderName(quotedMessage);
+    if (fromRaw.isNotEmpty) return fromRaw;
+    final sender = quotedMessage.from;
+    for (final candidate in [sender.nameCard, sender.friendRemark, sender.nickname]) {
+      final name = candidate?.trim();
+      if (name != null && name.isNotEmpty) return name;
+    }
+    return sender.userID;
+  }
+
+  String _getContentSummary(BuildContext context, ChatLocalizations locale) {
     final payload = quotedMessage.messagePayload;
 
     switch (payload) {
       case TextMessagePayload p:
         return p.text;
+      case StreamMessagePayload p:
+        return p.markdown.replaceAll(RegExp(r'\s+'), ' ').trim();
       case ImageMessagePayload _:
         return locale.messageTypeImage;
       case VideoMessagePayload _:
         return locale.messageTypeVideo;
-      case AudioMessagePayload _:
-        return '';
-      case FileMessagePayload _:
-        return '';
+      case AudioMessagePayload p:
+        return MessageUtil.quoteAudioText(p, locale);
+      case FileMessagePayload p:
+        final fileName = p.fileName ?? '';
+        return fileName.isNotEmpty ? '${locale.messageTypeFile} $fileName' : locale.messageTypeFile;
       case FaceMessagePayload _:
         return locale.messageTypeSticker;
       case CustomMessagePayload p:
-        return p.description ?? locale.messageTypeCustom;
-      case MergedMessagePayload p:
-        return p.title.isNotEmpty ? p.title : locale.messageTypeMerged;
+        final businessID = customMessageBusinessID(quotedMessage);
+        if (businessID != null) {
+          final summary = MessageSummaryRegistry.summaryFor(businessID, context, quotedMessage);
+          if (summary != null && summary.isNotEmpty) {
+            return summary;
+          }
+        }
+        final desc = p.description?.trim();
+        if (desc != null && desc.isNotEmpty) {
+          return desc;
+        }
+        if (p.customData.isNotEmpty) {
+          final customInfo = ChatUtil.jsonData2Dictionary(p.customData);
+          final text = customInfo?['text']?.toString().trim();
+          if (text != null && text.isNotEmpty) {
+            return text;
+          }
+        }
+        return locale.messageTypeCustom;
+      case MergedMessagePayload _:
+        return '[${locale.chatHistory}]';
       default:
         return locale.messageTypeUnknown;
     }
-  }
-
-  Widget _buildThumbnail(SemanticColorScheme colors) {
-    final payload = quotedMessage.messagePayload;
-
-    String? imageUrl;
-    bool isVideo = false;
-
-    if (payload is ImageMessagePayload) {
-      imageUrl = payload.thumbImageURL ?? payload.originalImageURL;
-    } else if (payload is VideoMessagePayload) {
-      imageUrl = payload.videoSnapshotURL;
-      isVideo = true;
-    }
-
-    if (imageUrl == null || imageUrl.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: Stack(
-          children: [
-            CachedNetworkImage(
-              imageUrl: imageUrl,
-              width: 32,
-              height: 32,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => Container(
-                color: colors.bgColorBubbleReciprocal,
-                child: Icon(
-                  isVideo ? Icons.videocam : Icons.image,
-                  size: 16,
-                  color: colors.textColorSecondary,
-                ),
-              ),
-            ),
-            if (isVideo)
-              Positioned.fill(
-                child: Center(
-                  child: Icon(
-                    Icons.play_circle_fill,
-                    size: 16,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }

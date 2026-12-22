@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:tencent_chat_uikit/src/common/utils/uikit_util.dart';
 import 'package:flutter/material.dart' hide IconButton;
@@ -12,12 +12,14 @@ class GroupMemberPicker extends StatefulWidget {
   /// App bar title. Callers pass what the selection is *for* (removing members,
   /// picking call participants, ...), since this page serves several flows.
   final String? title;
+  final int? maxCount;
 
   const GroupMemberPicker({
     super.key,
     required this.groupID,
     this.onConfirm,
     this.title,
+    this.maxCount,
   });
 
   @override
@@ -96,6 +98,7 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
     return UserPicker(
       dataSource: _dataSource,
       title: widget.title,
+      maxCount: widget.maxCount,
       isLoading: _isLoading,
       onConfirm: _onConfirm,
     );

@@ -1,6 +1,8 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide IconButton;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../common/language/gen/chat_localizations.dart';
 
@@ -38,6 +40,7 @@ class _GroupTypeSelectorState extends State<GroupTypeSelector> {
   late GroupType _selectedGroupType;
   late SemanticColorScheme colorsTheme;
   late ChatLocalizations chatLocale;
+  late final TapGestureRecognizer _docLinkRecognizer = TapGestureRecognizer()..onTap = _launchProductDocUrl;
 
   final List<GroupType> _groupTypes = [
     GroupType.work,
@@ -50,6 +53,12 @@ class _GroupTypeSelectorState extends State<GroupTypeSelector> {
   void initState() {
     super.initState();
     _selectedGroupType = widget.selectedGroupType;
+  }
+
+  @override
+  void dispose() {
+    _docLinkRecognizer.dispose();
+    super.dispose();
   }
 
   @override
@@ -101,122 +110,116 @@ class _GroupTypeSelectorState extends State<GroupTypeSelector> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: colorsTheme.listColorDefault,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsTheme.bgColorTopBar,
+        backgroundColor: colorsTheme.bgColorDefault,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: MetricsScheme.navBarH,
         leading: IconButton.buttonContent(
-          content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: ButtonType.noBorder,
           size: ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          chatLocale.groupType,
-          style: FontScheme.caption1Medium.copyWith(
+          chatLocale.selectGroupType,
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(_selectedGroupType),
-            child: Text(
-              chatLocale.confirm,
-              style: FontScheme.caption1Medium.copyWith(
-                color: colorsTheme.buttonColorPrimaryDefault,
-              ),
-            ),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
       ),
-      body: Column(
+      body: ListView(
         children: [
-          Expanded(
-            child: ListView.builder(
-              itemCount: _groupTypes.length,
-              itemBuilder: (context, index) {
-                final type = _groupTypes[index];
-                final isSelected = _selectedGroupType == type;
-
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedGroupType = type;
-                    });
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
-                    padding: const EdgeInsets.all(16.0),
-                    decoration: BoxDecoration(
-                      color: colorsTheme.listColorDefault,
-                      borderRadius: BorderRadius.circular(16.0),
-                      border: Border.all(
-                        color: isSelected ? colorsTheme.textColorLink : colorsTheme.strokeColorPrimary,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  if (isSelected)
-                                    Icon(
-                                      Icons.check_circle,
-                                      color: colorsTheme.textColorLink,
-                                      size: 20,
-                                    ),
-                                  if (isSelected) const SizedBox(width: 8.0),
-                                  Text(
-                                    _getGroupTypeFullName(type),
-                                    style: FontScheme.caption1Medium.copyWith(
-                                      color: colorsTheme.textColorPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4.0),
-                              Text(
-                                _getGroupTypeDescription(type),
-                                style: FontScheme.caption3Regular.copyWith(
-                                  color: colorsTheme.textColorTertiary,
-                                ),
-                                softWrap: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+          Container(
+            color: colorsTheme.listColorDefault,
+            child: Column(
+              children: [
+                for (int i = 0; i < _groupTypes.length; i++) _buildTypeRow(_groupTypes[i], showDivider: i > 0),
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: GestureDetector(
-              onTap: _launchProductDocUrl,
-              child: Text(
-                chatLocale.productDocumentation,
-                style: FontScheme.caption2Regular.copyWith(
-                  color: colorsTheme.textColorLink,
-                ),
+            padding: EdgeInsetsDirectional.symmetric(horizontal: MetricsScheme.screenPaddingH, vertical: 12),
+            child: Text.rich(
+              TextSpan(
+                style: FontScheme.fontSummary.copyWith(color: colorsTheme.textColorSecondary),
+                children: [
+                  TextSpan(text: chatLocale.groupTypeDocPrefix),
+                  TextSpan(
+                    text: chatLocale.groupTypeDocLink,
+                    style: FontScheme.fontSummary.copyWith(color: colorsTheme.textColorLink),
+                    recognizer: _docLinkRecognizer,
+                  ),
+                ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTypeRow(GroupType type, {required bool showDivider}) {
+    final isSelected = _selectedGroupType == type;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() {
+          _selectedGroupType = type;
+        });
+        Navigator.of(context).pop(type);
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          border: showDivider
+              ? Border(
+                  top: BorderSide(color: colorsTheme.strokeColorSecondary, width: MetricsScheme.dividerThickness),
+                )
+              : null,
+        ),
+        padding: EdgeInsets.all(MetricsScheme.screenPaddingH),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _getGroupTypeFullName(type),
+                    style: FontScheme.fontBody.copyWith(color: colorsTheme.textColorPrimary),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _getGroupTypeDescription(type),
+                    style: FontScheme.fontSummary.copyWith(
+                      color: colorsTheme.textColorSecondary,
+                      height: 20 / 14,
+                    ),
+                    softWrap: true,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: isSelected
+                  ? SvgPicture.asset(
+                      'chat_assets/icon/group_type_check.svg',
+                      package: 'tencent_chat_uikit',
+                      width: 22,
+                      height: 22,
+                      colorFilter: ColorFilter.mode(colorsTheme.buttonColorPrimaryDefault, BlendMode.srcIn),
+                    )
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }

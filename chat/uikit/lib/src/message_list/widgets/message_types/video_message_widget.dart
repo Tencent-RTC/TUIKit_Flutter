@@ -3,8 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
-import 'package:tencent_chat_uikit/src/image_viewer/image_viewer.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/image_viewer_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_status_mixin.dart';
@@ -22,10 +21,34 @@ class VideoMessageWidget extends StatefulWidget {
   final GlobalKey? bubbleKey;
   final MessageListConfigProtocol config;
   final bool isInMergedDetailView;
-  /// See [ImageMessageWidget.mergedMediaMessages].
   final List<MessageInfo>? mergedMediaMessages;
 
   static const double kVideoFixedHeight = 160.0;
+
+  static String? resolveSnapshotPath(VideoMessagePayload? payload) {
+    final local = payload?.videoSnapshotPath;
+    if (local != null && local.isNotEmpty) return local;
+    final remote = payload?.videoSnapshotURL;
+    if (remote != null && remote.isNotEmpty) return remote;
+    return null;
+  }
+
+  static Widget buildPlayIcon(SemanticColorScheme colors, {double size = 40}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: const Color(0xB3000000),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white70),
+      ),
+      child: Icon(
+        Icons.play_arrow,
+        color: Colors.white,
+        size: size * 0.6,
+      ),
+    );
+  }
 
   const VideoMessageWidget({
     super.key,
@@ -161,49 +184,17 @@ class _VideoMessageWidgetState extends State<VideoMessageWidget> with MessageSta
 
   @override
   Widget build(BuildContext context) {
-    final colorsTheme = BaseThemeProvider.colorsOf(context);
-
-    final statusAndTimeWidgets = buildStatusAndTimeWidgets(
+    return buildMediaMessageFrame(
+      context: context,
       message: widget.message,
       isSelf: widget.isSelf,
-      colors: colorsTheme,
-      isOverlay: true,
-      isShowTimeInBubble: widget.config.isShowTimeInBubble,
-      enableReadReceipt: widget.config.enableReadReceipt,
+      config: widget.config,
       isInMergedDetailView: widget.isInMergedDetailView,
-    );
-
-    return GestureDetector(
+      maxWidth: widget.maxWidth,
+      bubbleKey: widget.bubbleKey,
       onTap: _handleTap,
       onLongPress: widget.onLongPress,
-      child: Container(
-        key: widget.bubbleKey,
-        constraints: BoxConstraints(
-          maxWidth: widget.maxWidth,
-        ),
-        margin: EdgeInsets.zero,
-        child: Stack(
-          children: [
-            _buildVideoContent(colorsTheme),
-            if (statusAndTimeWidgets.isNotEmpty)
-              Positioned(
-                bottom: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorsTheme.bgColorDefault,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: statusAndTimeWidgets,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      contentBuilder: _buildVideoContent,
     );
   }
 
@@ -263,7 +254,7 @@ class _VideoMessageWidgetState extends State<VideoMessageWidget> with MessageSta
       alignment: Alignment.center,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
           child: SizedBox(
             width: displayWidth,
             height: displayHeight,
@@ -276,36 +267,13 @@ class _VideoMessageWidgetState extends State<VideoMessageWidget> with MessageSta
             ),
           ),
         ),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colorsTheme.bgColorDefault,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.play_arrow,
-            color: colorsTheme.textColorAntiPrimary,
-            size: 24,
-          ),
-        ),
+        VideoMessageWidget.buildPlayIcon(colorsTheme),
       ],
     );
   }
 
   Future<void> _showImageViewer() async {
-    if (_imageViewerManager == null) return;
-
-    await _imageViewerManager!.showImageViewerIfAvailable();
-
-    if (_imageViewerManager!.initialImageElements.isNotEmpty && mounted) {
-      ImageViewer.view(
-        context,
-        imageElements: _imageViewerManager!.initialImageElements,
-        initialIndex: _imageViewerManager!.initialImageIndex,
-        onEventTriggered: _imageViewerManager!.handleImageViewerEvent,
-      );
-    }
+    await _imageViewerManager?.open(context);
   }
 
   Widget _buildImageWithFallback(

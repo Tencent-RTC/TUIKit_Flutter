@@ -1,4 +1,6 @@
 {
+  "report": "舉報",
+  "openBrowserFailed": "找不到可開啟連結的應用程式",
   "@@locale": "zh_Hant",
   "customMessageMenuTitle": "自訂訊息",
   "customMessageContent": "歡迎加入雲通訊 IM 大家庭！",
@@ -27,5 +29,10 @@
   "aiAgentCustomDesc": "填入工作台的助手 ID",
   "aiAgentCustomEdit": "修改",
   "aiAgentCustomGo": "去體驗",
-  "aiAgentNewBadge": "NEW"
+  "aiAgentNewBadge": "NEW",
+  "profileAvatar": "頭像",
+  "profileNickname": "暱稱",
+  "personalInfo": "個人資訊",
+  "logoutConfirmDesc": "退出後不會刪除任何歷史資料，下次登入依然可以使用本帳號。",
+  "clearAllUnreadDone": "已清空全部未讀訊息"
 }

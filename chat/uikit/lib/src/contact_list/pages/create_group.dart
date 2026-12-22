@@ -1,12 +1,16 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'dart:math';
+
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:atomic_x_core/api/group/group_store.dart' as group_api;
 import 'package:flutter/material.dart' hide IconButton;
 import 'package:flutter_svg/svg.dart';
 
-import '../../chat_setting/widgets/avatar_selector.dart';
+import '../../chat_setting/pages/choose_group_avatar.dart';
+import '../../chat_setting/widgets/setting_widgets.dart';
 import '../widgets/group_type_selector.dart';
 import '../../common/language/gen/chat_localizations.dart';
+import '../../common/utils/uikit_util.dart';
 
 class CreateGroup extends StatefulWidget {
   final List<ContactInfo> selectedMembers;
@@ -63,8 +67,12 @@ class _CreateGroupState extends State<CreateGroup> {
     for (int i = 0; i < _groupFaceCount; i++) {
       _groupAvatars.add(_groupFaceURL.replaceAll('%s', (i + 1).toString()));
     }
-    _selectedAvatarURL = _groupAvatars.first;
+    // 默认群头像：从预设头像列表随机取一个
+    _selectedAvatarURL = _groupAvatars[Random().nextInt(_groupAvatars.length)];
   }
+
+  static const double _avatarThumbSize = 36;
+  static const double _memberAvatarSize = 56;
 
   /// Cap default group name length so it doesn't overflow the input field.
   static const int _defaultGroupNameMaxLength = 30;
@@ -89,46 +97,53 @@ class _CreateGroupState extends State<CreateGroup> {
   }
 
   String _getContactDisplayName(ContactInfo contact) {
-    return (contact.nickname?.isNotEmpty == true ? contact.nickname! : contact.userID);
+    return UIKitUtil.contactDisplayName(contact);
   }
 
   Widget _buildTextField({
     required TextEditingController controller,
     required String hintText,
+    String? label,
     bool readOnly = false,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: TextField(
-        controller: controller,
-        readOnly: readOnly,
-        style: FontScheme.caption1Regular.copyWith(
-          color: colorsTheme.textColorPrimary,
-        ),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: FontScheme.caption1Regular.copyWith(
-            color: colorsTheme.textColorSecondary,
-          ),
-          enabledBorder: UnderlineInputBorder(
-            borderSide: BorderSide(
-              color: colorsTheme.strokeColorPrimary,
-              width: 1,
+      constraints: BoxConstraints(minHeight: MetricsScheme.settingCellH),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          if (label != null) ...[
+            Text(label, style: FontScheme.fontBody.copyWith(color: colorsTheme.textColorPrimary)),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: TextField(
+              controller: controller,
+              readOnly: readOnly,
+              textAlign: label != null ? TextAlign.end : TextAlign.start,
+              style: FontScheme.fontSubBody.copyWith(
+                color: colorsTheme.textColorPrimary,
+              ),
+              cursorColor: colorsTheme.buttonColorPrimaryDefault,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: hintText,
+                hintStyle: FontScheme.fontSubBody.copyWith(
+                  color: colorsTheme.textColorTertiary,
+                ),
+                border: InputBorder.none,
+              ),
             ),
           ),
-          focusedBorder: UnderlineInputBorder(
-            borderSide: BorderSide(
-              color: colorsTheme.buttonColorPrimaryDefault,
-              width: 1,
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildGroupTypeSelector() {
-    return GestureDetector(
+    return SettingWidgets.buildNavigationRow(
+      context: context,
+      title: chatLocale.groupType,
+      value: getGroupTypeName(context, _selectedGroupType),
       onTap: () async {
         final result = await Navigator.push<GroupType>(
           context,
@@ -145,71 +160,76 @@ class _CreateGroupState extends State<CreateGroup> {
           });
         }
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              chatLocale.groupType,
-              style: FontScheme.caption1Regular.copyWith(
-                color: colorsTheme.textColorPrimary,
-              ),
-            ),
-            Row(
-              children: [
-                Text(
-                  getGroupTypeName(context, _selectedGroupType),
-                  style: FontScheme.caption1Regular.copyWith(
-                    color: colorsTheme.textColorPrimary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: colorsTheme.textColorSecondary,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildAvatarSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            chatLocale.groupFaceUrl,
-            style: FontScheme.caption1Medium.copyWith(
-              color: colorsTheme.textColorPrimary,
+  Widget _buildAvatarRow() {
+    return SettingWidgets.buildNavigationRow(
+      context: context,
+      title: chatLocale.groupFaceUrl,
+      valueWidget: ClipRRect(
+        borderRadius: BorderRadius.circular(MetricsScheme.avatarRadius),
+        child: Container(
+          width: _avatarThumbSize,
+          height: _avatarThumbSize,
+          color: colorsTheme.bgColorAvatar,
+          child: _selectedAvatarURL.isEmpty
+              ? null
+              : Image.network(
+                  _selectedAvatarURL,
+                  width: _avatarThumbSize,
+                  height: _avatarThumbSize,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+        ),
+      ),
+      onTap: () async {
+        final result = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ChooseGroupAvatar(
+              groupID: _groupIdController.text.trim(),
+              groupType: _selectedGroupType.toString(),
+              selectedAvatarURL: _selectedAvatarURL,
             ),
           ),
-          const SizedBox(height: 12),
-          AvatarSelector(
-            avatarURLs: _groupAvatars,
-            selectedAvatarURL: _selectedAvatarURL,
-            onAvatarSelected: (url) {
-              setState(() {
-                _selectedAvatarURL = url;
-              });
-            },
-            config: const AvatarSelectorConfig(
-              scrollDirection: Axis.horizontal,
-              crossAxisCount: 2,
-              childAspectRatio: 1.0,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              height: 120,
-            ),
+        );
+        if (result != null && result.isNotEmpty && mounted) {
+          setState(() {
+            _selectedAvatarURL = result;
+          });
+        }
+      },
+    );
+  }
+
+  Widget _buildCreateButton() {
+    return Center(
+      child: GestureDetector(
+        onTap: _isCreating ? null : _createGroup,
+        child: Container(
+          width: MetricsScheme.buttonW,
+          height: MetricsScheme.buttonH,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _isCreating ? colorsTheme.buttonColorPrimaryDisabled : colorsTheme.buttonColorPrimaryDefault,
+            borderRadius: BorderRadius.circular(MetricsScheme.buttonRadius),
           ),
-        ],
+          child: _isCreating
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(colorsTheme.textColorButton),
+                  ),
+                )
+              : Text(
+                  chatLocale.create,
+                  style: FontScheme.fontBodySemibold.copyWith(color: colorsTheme.textColorButton),
+                ),
+        ),
       ),
     );
   }
@@ -219,20 +239,23 @@ class _CreateGroupState extends State<CreateGroup> {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
+          child: Text(
             '${chatLocale.groupMemberSelected} (${widget.selectedMembers.length})',
-            style: FontScheme.caption1Medium.copyWith(
-              color: colorsTheme.textColorPrimary,
+            style: FontScheme.fontSummary.copyWith(
+              color: colorsTheme.textColorSecondary,
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 80,
+        ),
+        Container(
+          color: colorsTheme.listColorDefault,
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            height: _memberAvatarSize + 6 + 17,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: widget.selectedMembers.length,
@@ -240,19 +263,27 @@ class _CreateGroupState extends State<CreateGroup> {
                 final member = widget.selectedMembers[index];
                 final displayName = _getContactDisplayName(member);
                 return Padding(
-                  padding: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsetsDirectional.only(end: 20),
                   child: Column(
                     children: [
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Avatar.image(
-                            name: displayName,
-                            url: member.avatarURL,
+                          // 56pt rounded avatar (no 56 AvatarSize; scale xl).
+                          SizedBox(
+                            width: _memberAvatarSize,
+                            height: _memberAvatarSize,
+                            child: FittedBox(
+                              child: Avatar.image(
+                                name: displayName,
+                                url: member.avatarURL,
+                                size: AvatarSize.xl,
+                              ),
+                            ),
                           ),
-                          Positioned(
+                          PositionedDirectional(
                             top: -4,
-                            right: -4,
+                            end: -4,
                             child: GestureDetector(
                               onTap: () {
                                 setState(() {
@@ -269,12 +300,13 @@ class _CreateGroupState extends State<CreateGroup> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       SizedBox(
-                        width: 50,
+                        width: _memberAvatarSize,
                         child: Text(
                           displayName,
-                          style: FontScheme.caption3Regular.copyWith(
+                          maxLines: 1,
+                          style: FontScheme.fontCaption.copyWith(
                             color: colorsTheme.textColorSecondary,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -287,8 +319,8 @@ class _CreateGroupState extends State<CreateGroup> {
               },
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -358,80 +390,65 @@ class _CreateGroupState extends State<CreateGroup> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: colorsTheme.bgColorOperate,
+      backgroundColor: colorsTheme.bgColorDefault,
       appBar: AppBar(
-        backgroundColor: colorsTheme.bgColorOperate,
+        backgroundColor: colorsTheme.bgColorDefault,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        toolbarHeight: MetricsScheme.navBarH,
         scrolledUnderElevation: 0,
         leading: IconButton.buttonContent(
-          content: IconOnlyContent(Icon(Icons.arrow_back_ios, color: colorsTheme.textColorSecondary)),
+          content: IconOnlyContent(ChatNavBackIcon(color: colorsTheme.textColorPrimary)),
           type: ButtonType.noBorder,
           size: ButtonSize.l,
           onClick: () => Navigator.of(context).pop(),
         ),
         title: Text(
           chatLocale.createGroupChat,
-          style: FontScheme.caption1Medium.copyWith(
+          style: FontScheme.fontNavTitle.copyWith(
             color: colorsTheme.textColorPrimary,
           ),
         ),
         centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: _isCreating ? null : _createGroup,
-            child: _isCreating
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        colorsTheme.buttonColorPrimaryDefault,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: MetricsScheme.groupGap),
+                  SettingWidgets.buildSettingGroup(
+                    context: context,
+                    children: [
+                      _buildTextField(
+                        controller: _groupNameController,
+                        label: chatLocale.groupName,
+                        hintText: chatLocale.inputGroupName,
                       ),
-                    ),
-                  )
-                : Text(
-                    chatLocale.create,
-                    style: FontScheme.caption1Medium.copyWith(
-                      color: colorsTheme.buttonColorPrimaryDefault,
-                    ),
+                      _buildTextField(
+                        controller: _groupIdController,
+                        label: chatLocale.groupIDLabel,
+                        hintText: chatLocale.groupIDOption,
+                      ),
+                      _buildAvatarRow(),
+                      _buildGroupTypeSelector(),
+                    ],
                   ),
+                  _buildSelectedMemberList(),
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 30),
+              child: _buildCreateButton(),
+            ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: colorsTheme.strokeColorPrimary,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildTextField(
-              controller: _groupNameController,
-              hintText: chatLocale.groupName,
-            ),
-            _buildTextField(
-              controller: _groupIdController,
-              hintText: chatLocale.groupIDOption,
-            ),
-            _buildGroupTypeSelector(),
-            Container(
-              height: 1,
-              color: colorsTheme.strokeColorPrimary,
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-            ),
-            _buildAvatarSection(),
-            Container(
-              height: 1,
-              color: colorsTheme.strokeColorPrimary,
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-            ),
-            _buildSelectedMemberList(),
-          ],
-        ),
       ),
     );
   }

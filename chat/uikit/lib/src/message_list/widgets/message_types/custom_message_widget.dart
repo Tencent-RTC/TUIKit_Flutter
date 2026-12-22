@@ -1,4 +1,4 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
 import '../../../common/language/gen/chat_localizations.dart';
@@ -87,7 +87,7 @@ class CustomMessageWidget extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: BoxDecoration(
         color: isSelf ? colorsTheme.bgColorBubbleOwn : colorsTheme.bgColorBubbleReciprocal,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(MetricsScheme.chatBubbleRadius),
       ),
       child: Text(
         chatLocale.messageTypeCustom,

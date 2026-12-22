@@ -1,10 +1,11 @@
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart' hide AlertDialog;
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/common/utils/time_util.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/asr_display_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/calling_message_data_provider.dart';
+import 'package:tencent_chat_uikit/src/message_list/utils/message_reaction_manager.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_resender.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/translation_display_manager.dart';
@@ -24,36 +25,26 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
   final bool isHighlighted;
   final VoidCallback? onHighlightComplete;
   final OnUserClick? onUserClick;
-  /// Callback when user long presses on avatar (for @ mention feature)
   final OnUserLongPress? onUserLongPress;
-  /// Callback when call message is clicked in C2C conversation
   final OnCallMessageClick? onCallMessageClick;
   final List<MessageCustomAction> customActions;
   final MessageListConfigProtocol config;
 
-  // Multi-select mode related
   final bool isMultiSelectMode;
   final bool isSelected;
   final VoidCallback? onToggleSelection;
   final VoidCallback? onEnterMultiSelectMode;
 
-  // Merged detail view mode - disables long press menu and read receipt
   final bool isInMergedDetailView;
 
-  // ASR display manager for voice-to-text feature
   final AsrDisplayManager? asrDisplayManager;
-  // Callback when ASR text bubble is long pressed, provides message and GlobalKey for positioning popup menu
   final void Function(MessageInfo message, GlobalKey asrBubbleKey)? onAsrBubbleLongPress;
 
-  // Translation display manager for text translation feature
   final TranslationDisplayManager? translationDisplayManager;
-  // Callback when translation bubble is long pressed, provides message and GlobalKey for positioning popup menu
   final void Function(MessageInfo message, GlobalKey translationBubbleKey)? onTranslationBubbleLongPress;
 
-  // Callback when quote preview is tapped (for navigation to quoted message)
   final void Function(MessageInfo message)? onQuotePreviewTap;
 
-  // Callback when "Quote" is selected from long-press menu
   final void Function(MessageInfo message)? onQuoteMessage;
 
   /// In merged detail view: the bundle's full message list, used as the
@@ -132,16 +123,14 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     if (message.messageType == MessageType.tips ||
         message.status == MessageStatus.revoked ||
         MessageUtil.isSystemStyleCustomMessagePayload(message, context)) {
-      // Check if system messages should be shown
       if (!config.isShowSystemMessage) {
         return const SizedBox.shrink();
       }
       return messageBubble;
     }
 
-    // In merged detail view, always use left-aligned layout
     if (isInMergedDetailView) {
-      return _buildLeftAlignedLayout(context, messageBubble, isSelf, avatarURL, senderName);
+      return _buildMergedDetailRow(context, messageBubble, isSelf, avatarURL, senderName);
     }
 
     Widget messageRow;
@@ -159,7 +148,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
         messageRow = _buildTwoSidedLayout(context, messageBubble, isSelf, avatarURL, senderName);
     }
 
-    // Add checkbox in multi-select mode
     if (isMultiSelectMode) {
       return _buildMultiSelectRow(messageRow, isSelf);
     }
@@ -167,7 +155,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     return messageRow;
   }
 
-  /// Build row layout in multi-select mode
   Widget _buildMultiSelectRow(Widget messageRow, bool isSelf) {
     return GestureDetector(
       onTap: onToggleSelection,
@@ -175,23 +162,19 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Checkbox always on the left
           MessageCheckbox(
             isSelected: isSelected,
             isEnabled: true,
           ),
-          const SizedBox(width: 8),
-          // Message content
+          const SizedBox(width: 14),
           Expanded(child: messageRow),
         ],
       ),
     );
   }
 
-  /// Build menu callbacks
   MessageMenuCallbacks? _buildMenuCallbacks(BuildContext context) {
     if (isMultiSelectMode) {
-      // Disable menu in multi-select mode
       return null;
     }
     return DefaultMessageMenuCallbacks(
@@ -205,13 +188,12 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     );
   }
 
-  /// Show resend confirmation dialog
   void _showResendConfirmDialog(BuildContext context) {
     final locale = ChatLocalizations.of(context);
     AtomicAlertDialog.showWithConfig(
       context,
       config: AlertDialogConfig(
-        title: locale.resendTips,
+        content: locale.resendTips,
         cancelConfig: ButtonConfig(text: locale.cancel),
         confirmConfig: ButtonConfig(
           text: locale.confirm,
@@ -233,7 +215,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     MessageResender.resend(message: message, conversationID: conversationID);
   }
 
-  /// Show read receipt detail page (group messages only)
   void _showReadReceiptDetail(BuildContext context) {
     final messageActionStore = MessageActionStore.create(message);
 
@@ -304,7 +285,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     if (message.messageType == MessageType.tips ||
         message.status == MessageStatus.revoked ||
         MessageUtil.isSystemStyleCustomMessagePayload(message, context)) {
-      // Check if system messages should be shown
       if (!config.isShowSystemMessage) {
         return const SizedBox.shrink();
       }
@@ -344,7 +324,7 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
   Widget _buildTwoSidedLayout(BuildContext context, Widget messageBubble, bool isSelf,
       [String? avatarUrl, String? senderName]) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: EdgeInsets.symmetric(vertical: MetricsScheme.chatCellSpacing / 2), // 8pt above + 8pt below: adjacent messages 16pt apart
       child: Row(
         mainAxisAlignment: isSelf ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,15 +338,13 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
   Widget _buildLeftAlignedLayout(BuildContext context, Widget messageBubble, bool isSelf,
       [String? avatarUrl, String? senderName]) {
     final displayAvatarUrl = avatarUrl ?? message.from.avatarURL;
-    final displaySenderName = senderName ?? ChatUtil.getMessageSenderName(message);
+    final displaySenderName = _resolveSenderName(senderName);
     final colors = BaseThemeProvider.colorsOf(context);
     final locale = ChatLocalizations.of(context);
 
-    // In merged detail view: always show avatar, disable click, hide nickname
     final shouldShowAvatar = isInMergedDetailView || config.isShowLeftAvatar;
-    final shouldShowNickname = !isInMergedDetailView && config.isShowLeftNickname;
+    final shouldShowNickname = _shouldShowNickname(isSelf: isSelf, isRightAligned: false);
 
-    // Build status indicator if needed (only for self messages)
     final statusIndicator = isSelf
         ? buildOutsideBubbleStatusIndicator(
             message: message,
@@ -375,7 +353,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           )
         : null;
 
-    // Build read receipt label (only for self messages)
     final readReceiptLabel = isSelf
         ? buildOutsideReadReceiptLabel(
             message: message,
@@ -387,6 +364,7 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           )
         : null;
 
+    final reactionBar = _buildReactionBar(context, isRightAligned: false);
     final attachment = _buildAttachmentIfAny(isSelf);
     final quotePreview = _buildQuotePreview();
     final inlineTime = isInMergedDetailView ? _buildInlineTime(context, colors) : null;
@@ -395,41 +373,34 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (shouldShowNickname && displaySenderName.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 2, top: 8, bottom: 4),
-            child: Text(
-              '$displaySenderName:',
-              style: FontScheme.caption3Regular.copyWith(color: colors.textColorSecondary),
-            ),
-          ),
-        // Bubble row with status icon and read receipt label
+          _buildNickname(colors, displaySenderName),
         Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Flexible(child: messageBubble),
             if (statusIndicator != null) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               statusIndicator,
             ],
             if (readReceiptLabel != null) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
               readReceiptLabel,
             ],
           ],
         ),
+        if (reactionBar != null) reactionBar,
         if (quotePreview != null) quotePreview,
         // ASR / translation bubble (when present) hangs *below*
         // the row so it doesn't shift the receipt down — see
         // Bug-956459.
         if (attachment != null) attachment,
-        // Violation hint text below the bubble
         _buildViolationHintText(context),
       ],
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: EdgeInsets.symmetric(vertical: MetricsScheme.chatCellSpacing / 2), // 8pt above + 8pt below: adjacent messages 16pt apart
       child: Row(
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,7 +410,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
               onTap: isInMergedDetailView
                   ? null
                   : () {
-                      // Disable avatar click in multi-select mode
                       if (isMultiSelectMode) {
                         onToggleSelection?.call();
                         return;
@@ -451,9 +421,7 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
               onLongPress: isInMergedDetailView || isSelf
                   ? null
                   : () {
-                      // Disable avatar long press in multi-select mode
                       if (isMultiSelectMode) return;
-                      // Trigger @ mention callback
                       if (onUserLongPress != null) {
                         onUserLongPress!(message.from.userID, displaySenderName);
                       }
@@ -471,6 +439,82 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           else
             Flexible(child: messageColumn),
           if (inlineTime != null) inlineTime,
+        ],
+      ),
+    );
+  }
+
+  /// One row of the merged-forward transcript: avatar, then a "name … time"
+  /// header over the content, with a hairline under the text column. Rows
+  /// carry their own time because the transcript has no dividers.
+  Widget _buildMergedDetailRow(BuildContext context, Widget messageBubble, bool isSelf,
+      [String? avatarUrl, String? senderName]) {
+    final colors = BaseThemeProvider.colorsOf(context);
+    final displayAvatarUrl = avatarUrl ?? message.from.avatarURL;
+    final displaySenderName = _resolveSenderName(senderName);
+    final timeText = TimeUtil.convertToFormatTime(
+      message.timestamp ?? 0,
+      context,
+      style: TimeFormatStyle.messageList,
+    );
+    final reactionBar = _buildReactionBar(context, isRightAligned: false);
+    final quotePreview = _buildQuotePreview();
+    final attachment = _buildAttachmentIfAny(isSelf);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Avatar(
+            content: AvatarImageContent(url: displayAvatarUrl, name: displaySenderName),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: colors.strokeColorSecondary,
+                    width: MetricsScheme.dividerThickness,
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          displaySenderName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FontScheme.fontTip.copyWith(color: colors.textColorSecondary),
+                        ),
+                      ),
+                      if (timeText.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 8),
+                          child: Text(
+                            timeText,
+                            maxLines: 1,
+                            style: FontScheme.fontCaption.copyWith(color: colors.textColorSummary),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  messageBubble,
+                  if (reactionBar != null) reactionBar,
+                  if (quotePreview != null) quotePreview,
+                  if (attachment != null) attachment,
+                  _buildViolationHintText(context),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -503,11 +547,11 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
   Widget _buildRightAlignedLayout(BuildContext context, Widget messageBubble, bool isSelf,
       [String? avatarUrl, String? senderName]) {
     final displayAvatarUrl = avatarUrl ?? message.from.avatarURL;
-    final displaySenderName = senderName ?? ChatUtil.getMessageSenderName(message);
+    final displaySenderName = _resolveSenderName(senderName);
     final colors = BaseThemeProvider.colorsOf(context);
     final locale = ChatLocalizations.of(context);
+    final shouldShowNickname = _shouldShowNickname(isSelf: isSelf, isRightAligned: true);
 
-    // Build status indicator if needed (only for self messages)
     final statusIndicator = isSelf
         ? buildOutsideBubbleStatusIndicator(
             message: message,
@@ -516,7 +560,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           )
         : null;
 
-    // Build read receipt label (only for self messages)
     final readReceiptLabel = isSelf
         ? buildOutsideReadReceiptLabel(
             message: message,
@@ -528,11 +571,12 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           )
         : null;
 
+    final reactionBar = _buildReactionBar(context, isRightAligned: true);
     final attachment = _buildAttachmentIfAny(isSelf);
     final quotePreview = _buildQuotePreview();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: EdgeInsets.symmetric(vertical: MetricsScheme.chatCellSpacing / 2), // 8pt above + 8pt below: adjacent messages 16pt apart
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,34 +585,27 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (config.isShowRightNickname && displaySenderName.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2, top: 8, bottom: 4),
-                    child: Text(
-                      '$displaySenderName:',
-                      style: FontScheme.caption3Regular.copyWith(color: colors.textColorSecondary),
-                    ),
-                  ),
-                // Bubble row with read receipt label on the left, status icon, then bubble
+                if (shouldShowNickname && displaySenderName.isNotEmpty)
+                  _buildNickname(colors, displaySenderName),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (readReceiptLabel != null) ...[
                       readReceiptLabel,
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                     ],
                     if (statusIndicator != null) ...[
                       statusIndicator,
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                     ],
                     Flexible(child: messageBubble),
                   ],
                 ),
+                if (reactionBar != null) reactionBar,
                 if (quotePreview != null) quotePreview,
                 if (attachment != null) attachment,
-                // Violation hint text below the bubble
                 _buildViolationHintText(context),
               ],
             ),
@@ -577,7 +614,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
           if (config.isShowLeftAvatar)
             GestureDetector(
               onTap: () {
-                // Disable avatar click in multi-select mode
                 if (isMultiSelectMode) {
                   onToggleSelection?.call();
                   return;
@@ -597,18 +633,17 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
 
   List<Widget> _buildSelfMessage(BuildContext context, Widget messageBubble, [String? avatarUrl, String? senderName]) {
     final displayAvatarUrl = avatarUrl ?? message.from.avatarURL;
-    final displaySenderName = senderName ?? ChatUtil.getMessageSenderName(message);
+    final displaySenderName = _resolveSenderName(senderName);
     final colors = BaseThemeProvider.colorsOf(context);
     final locale = ChatLocalizations.of(context);
+    final shouldShowNickname = _shouldShowNickname(isSelf: true, isRightAligned: true);
 
-    // Build status indicator if needed
     final statusIndicator = buildOutsideBubbleStatusIndicator(
       message: message,
       colorsTheme: colors,
       onResendTap: message.status == MessageStatus.sendFail ? () => _showResendConfirmDialog(context) : null,
     );
 
-    // Build read receipt label (shown outside bubble on the left)
     final readReceiptLabel = buildOutsideReadReceiptLabel(
       message: message,
       colorsTheme: colors,
@@ -618,6 +653,7 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
       onTap: () => _showReadReceiptDetail(context),
     );
 
+    final reactionBar = _buildReactionBar(context, isRightAligned: true);
     final attachment = _buildAttachmentIfAny(true);
     final quotePreview = _buildQuotePreview();
 
@@ -626,34 +662,27 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (config.isShowRightNickname && displaySenderName.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 2, top: 8, bottom: 4),
-                child: Text(
-                  '$displaySenderName:',
-                  style: FontScheme.caption3Regular.copyWith(color: colors.textColorSecondary),
-                ),
-              ),
-            // Bubble row with read receipt label on the left, status icon, then bubble
+            if (shouldShowNickname && displaySenderName.isNotEmpty)
+              _buildNickname(colors, displaySenderName),
             Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 if (readReceiptLabel != null) ...[
                   readReceiptLabel,
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 8),
                 ],
                 if (statusIndicator != null) ...[
                   statusIndicator,
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                 ],
                 Flexible(child: messageBubble),
               ],
             ),
+            if (reactionBar != null) reactionBar,
             if (quotePreview != null) quotePreview,
             if (attachment != null) attachment,
-            // Violation hint text below the bubble
             _buildViolationHintText(context),
           ],
         ),
@@ -669,7 +698,9 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
   List<Widget> _buildOtherMessage(BuildContext context, Widget messageBubble, [String? avatarUrl, String? senderName]) {
     final colors = BaseThemeProvider.colorsOf(context);
     final displayAvatarUrl = avatarUrl ?? message.from.avatarURL;
-    final displaySenderName = senderName ?? ChatUtil.getMessageSenderName(message);
+    final displaySenderName = _resolveSenderName(senderName);
+    final shouldShowNickname = _shouldShowNickname(isSelf: false, isRightAligned: false);
+    final reactionBar = _buildReactionBar(context, isRightAligned: false);
     final attachment = _buildAttachmentIfAny(false);
     final quotePreview = _buildQuotePreview();
 
@@ -677,7 +708,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
       if (config.isShowLeftAvatar)
         GestureDetector(
           onTap: () {
-            // Disable avatar click in multi-select mode
             if (isMultiSelectMode) {
               onToggleSelection?.call();
               return;
@@ -687,9 +717,7 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
             }
           },
           onLongPress: () {
-            // Disable avatar long press in multi-select mode
             if (isMultiSelectMode) return;
-            // Trigger @ mention callback
             if (onUserLongPress != null) {
               onUserLongPress!(message.from.userID, displaySenderName);
             }
@@ -703,23 +731,104 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (config.isShowLeftNickname && displaySenderName.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 2, top: 8, bottom: 4),
-                child: Text(
-                  '$displaySenderName:',
-                  style: FontScheme.caption3Regular.copyWith(color: colors.textColorSecondary),
-                ),
-              ),
+            if (shouldShowNickname && displaySenderName.isNotEmpty)
+              _buildNickname(colors, displaySenderName),
             messageBubble,
+            if (reactionBar != null) reactionBar,
             if (quotePreview != null) quotePreview,
             if (attachment != null) attachment,
-            // Violation hint text below the bubble
             _buildViolationHintText(context),
           ],
         ),
       ),
     ];
+  }
+
+  bool _shouldShowNickname({
+    required bool isSelf,
+    required bool isRightAligned,
+  }) {
+    if (isInMergedDetailView) {
+      return false;
+    }
+    final isGroupChat = isGroup || message.conversationType == ConversationType.group;
+    final policyShowNickname = isSelf
+        ? config.alignment != AppBuilder.MESSAGE_ALIGNMENT_TWO_SIDED
+        : isGroupChat;
+    final configShowNickname = isRightAligned
+        ? config.isShowRightNickname
+        : config.isShowLeftNickname;
+    return policyShowNickname && configShowNickname;
+  }
+
+  String _resolveSenderName([String? senderName]) {
+    if (senderName != null && senderName.isNotEmpty) {
+      return senderName;
+    }
+    final rawName = ChatUtil.getMessageSenderName(message);
+    if (rawName.isNotEmpty) {
+      return rawName;
+    }
+    final from = message.from;
+    if (from.nameCard != null && from.nameCard!.isNotEmpty) {
+      return from.nameCard!;
+    }
+    if (from.friendRemark != null && from.friendRemark!.isNotEmpty) {
+      return from.friendRemark!;
+    }
+    if (from.nickname != null && from.nickname!.isNotEmpty) {
+      return from.nickname!;
+    }
+    return from.userID;
+  }
+
+  Widget _buildNickname(SemanticColorScheme colors, String displaySenderName) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, right: 2, bottom: 4),
+      child: Text(
+        displaySenderName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: FontScheme.fontCaption.copyWith(color: colors.textColorSecondary),
+      ),
+    );
+  }
+
+  Widget? _buildReactionBar(BuildContext context, {required bool isRightAligned}) {
+    if (!config.isSupportReaction || message.status != MessageStatus.sendSuccess) {
+      return null;
+    }
+    final displayable =
+        MessageReactionActionPolicy.displayableReactions(message.reactionList);
+    if (displayable.isEmpty) {
+      return null;
+    }
+
+    final canClick = !isInMergedDetailView && !isMultiSelectMode;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: MessageReactionBar(
+          reactionList: displayable,
+          isSelf: isRightAligned,
+          message: message,
+          maxWidth: maxWidth,
+          onEmojiClick: canClick
+              ? (reaction) {
+                  MessageReactionExecutor.toggleReaction(
+                    context: context,
+                    message: message,
+                    reactionID: reaction.reactionID,
+                    isReactedOverride: reaction.reactedByMyself,
+                    recordRecentOnAdd: false,
+                    messageListStore: messageListStore,
+                  );
+                }
+              : null,
+        ),
+      ),
+    );
   }
 
   /// Preview of the message this one replies to, hung under the bubble on the
@@ -739,7 +848,6 @@ class MessageItem extends StatelessWidget with MessageStatusMixin {
     );
   }
 
-  /// Build violation hint text widget
   Widget _buildViolationHintText(BuildContext context) {
     if (message.status != MessageStatus.violation) {
       return const SizedBox.shrink();

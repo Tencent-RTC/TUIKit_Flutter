@@ -50,16 +50,17 @@ dependencies:
     path: ../uikit/
 
   tencent_calls_uikit: ^5.4.2
-  tencent_cloud_chat_push: ^9.0.7652+1
-  tencent_cloud_chat_sdk: ^9.1.7822
+  tencent_cloud_chat_push: ^9.1.7824+1
+  tencent_cloud_chat_sdk: ^9.2.7954+2
   http: ^1.2.0
 
 dependency_overrides:
-  tencent_cloud_chat_sdk: ^9.1.7822
-  rtc_room_engine: 4.2.0
-  rtc_room_engine_impl: 4.2.0
-  tuikit_atomic_x: 
+  # Use the same in-repo TUIEventBus as the local Chat UIKit package.
+  tuikit_atomic_x:
     path: ../../atomic-x
+  # 5.4.1 publishes ios/atomic_x_core/Package.swift and pulls AtomicXCore_SwiftPM.
+  atomic_x_core: ^5.4.0+2
+
   # ============================================================================
   # HarmonyOS(纯血鸿蒙)构建专用 dependency_overrides
   # ============================================================================
@@ -120,6 +121,12 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Plugins that ship ios/<name>/Package.swift (atomic_x_core,
+  # tencent_cloud_chat_sdk, tencent_cloud_chat_push, tencent_chat_uikit)
+  # resolve through FlutterGeneratedPluginSwiftPackage. Flutter skips
+  # pod install for those. Plugins that only have a podspec stay on CocoaPods.
+  config:
+    enable-swift-package-manager: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -133,6 +140,7 @@ flutter:
   assets:
     - assets/
     - assets/tab/
+    - assets/settings/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -1,6 +1,6 @@
 package com.tencent.cloud.tuikit.flutter.tuichatkit.filepicker.impl
 import android.content.Intent
-import io.trtc.tuikit.atomicx.basecomponent.utils.ContextProvider
+import com.tencent.cloud.tuikit.flutter.tuichatkit.basecomponent.utils.ContextProvider
 import com.tencent.cloud.tuikit.flutter.tuichatkit.filepicker.FilePickerConfig
 import com.tencent.cloud.tuikit.flutter.tuichatkit.filepicker.FilePickerListener
 

@@ -1,8 +1,9 @@
-import 'package:tuikit_atomic_x/base_component/base_component.dart';
+import 'package:tencent_chat_uikit/src/base_component/base_component.dart';
 import 'package:tencent_chat_uikit/src/message_list/message_list_config.dart';
 import 'package:tencent_chat_uikit/src/message_list/utils/message_utils.dart';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:tencent_chat_uikit/src/message_list/utils/calling_message_data_provider.dart';
 import 'package:tencent_chat_uikit/src/message_list/widgets/message_status_mixin.dart';
@@ -66,16 +67,16 @@ class _CallMessageWidgetState extends State<CallMessageWidget> with MessageStatu
       constraints: BoxConstraints(
         maxWidth: widget.maxWidth,
       ),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: MetricsScheme.chatBubblePaddingH,
+        vertical: MetricsScheme.chatBubblePaddingV,
+      ),
       child: _buildCallContentWithStatusAndTime(colors, provider),
     );
 
     final bubble = widget.backgroundBuilder?.call(content) ??
         Container(
-          decoration: BoxDecoration(
-            color: _getBubbleColor(colors),
-            borderRadius: _getBubbleBorderRadius(),
-          ),
+          decoration: _getBubbleDecoration(colors),
           child: content,
         );
 
@@ -83,7 +84,6 @@ class _CallMessageWidgetState extends State<CallMessageWidget> with MessageStatu
       onTap: () {
         final isVideoCall = provider.streamMediaType == CallStreamMediaType.video;
         
-        // Get the userID of the other party from the message
         final userID = widget.message.isSentBySelf
             ? widget.message.rawMessage?.userID ?? ''
             : widget.message.rawMessage?.sender ?? '';
@@ -132,9 +132,9 @@ class _CallMessageWidgetState extends State<CallMessageWidget> with MessageStatu
     final text = Flexible(
       child: Text(
         provider.content,
-        style: FontScheme.caption2Medium.copyWith(
-          color: widget.isSelf ? colors.textColorAntiPrimary : colors.textColorPrimary,
-          height: 1.4,
+        style: FontScheme.fontBody.copyWith(
+          color: _contentColor(colors),
+          height: 24 / 17,
         ),
       ),
     );
@@ -151,16 +151,23 @@ class _CallMessageWidgetState extends State<CallMessageWidget> with MessageStatu
 
   Widget _buildCallIcon(SemanticColorScheme colors, CallingMessageDataProvider provider) {
     final bool isAudio = provider.streamMediaType == CallStreamMediaType.audio;
-    final String asset = isAudio
-        ? 'chat_assets/icon/voice_call.png'
-        : (widget.isSelf ? 'chat_assets/icon/video_call_self.png' : 'chat_assets/icon/video_call.png');
+    final String asset = isAudio ? 'chat_assets/icon/message_call_voice.svg' : 'chat_assets/icon/message_call_video.svg';
 
-    return Image.asset(
-      asset,
-      package: 'tencent_chat_uikit',
-      height: 18,
+    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
+    return Transform.flip(
+      flipX: isAudio ? !widget.isSelf != isRtl : widget.isSelf != isRtl,
+      child: SvgPicture.asset(
+        asset,
+        package: 'tencent_chat_uikit',
+        width: 22,
+        height: isAudio ? 8 : 15,
+        colorFilter: ColorFilter.mode(_contentColor(colors), BlendMode.srcIn),
+      ),
     );
   }
+
+  Color _contentColor(SemanticColorScheme colors) =>
+      widget.isSelf ? colors.textColorAntiPrimary : colors.textColorPrimary;
 
   Color _getBubbleColor(SemanticColorScheme colors) {
     if (widget.isSelf) {
@@ -170,9 +177,11 @@ class _CallMessageWidgetState extends State<CallMessageWidget> with MessageStatu
     }
   }
 
-  BorderRadius _getBubbleBorderRadius() => MessageUtil.bubbleBorderRadius(
+  ShapeDecoration _getBubbleDecoration(SemanticColorScheme colors) => MessageUtil.bubbleDecoration(
+        color: _getBubbleColor(colors),
         alignment: widget.alignment,
         isSelf: widget.isSelf,
         radius: widget.config.textBubbleCornerRadius,
+        showTail: !widget.isInMergedDetailView,
       );
 }

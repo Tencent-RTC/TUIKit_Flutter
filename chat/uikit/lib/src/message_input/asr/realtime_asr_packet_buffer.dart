@@ -22,7 +22,6 @@ class RealtimeAsrPacketBuffer {
 
   void clear() => _packets.clear();
 
-  /// 取走全部内容并清空，保持先进先出的时间顺序。
   List<Uint8List> drain() {
     if (_packets.isEmpty) {
       return const [];
