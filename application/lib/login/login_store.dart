@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../debug/generate_test_user_sig.dart';
 
@@ -139,6 +140,7 @@ class AppLoginStore extends ChangeNotifier {
     await prefs.setBool('app.autoLogin', false);
     await prefs.remove('app.userId');
     try {
+      await RoomKitManager.destroyInstance();
       await _sdk.logout();
     } catch (failure) {
       if (!_disposed) {

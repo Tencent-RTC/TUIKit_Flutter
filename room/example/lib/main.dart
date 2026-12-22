@@ -1,66 +1,110 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'dart:math';
 
-import 'package:tencent_conference_uikit/base/widget/global.dart';
+import 'package:atomic_x_core/atomicxcore.dart';
+import 'package:flutter/material.dart';
 import 'package:tencent_conference_uikit/tencent_conference_uikit.dart';
-import 'package:tuikit_atomic_x/atomicx.dart';
-import 'common/index.dart';
-import 'l10n/app_localizations.dart';
-import 'pages/index.dart';
+
+import 'login/login_view.dart';
+import 'password_dialog/password_dialog.dart';
+import 'theme/example_theme.dart';
+import 'ui/example_home.dart';
+
+/// Replace with your Tencent RTC SDKAppID and SDKSecretKey.
+/// NOTE: Do NOT embed your secretKey in a production app; generate UserSig on your backend server.
+const int _sdkAppId = 0;
+const String _secretKey = '';
 
 void main() {
-  runApp(const MyApp());
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const TUIRoomKitExample());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class TUIRoomKitExample extends StatelessWidget {
+  const TUIRoomKitExample({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final themeState = ThemeState();
-    themeState.setThemeMode(ThemeType.dark);
-    return ComponentTheme(
-      themeState: themeState,
-      child: MaterialApp(
-        navigatorObservers: [RoomNavigatorObserver.instance],
-        theme: AppTheme.lightTheme,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-          ...RoomLocalizations.localizationsDelegates,
-          ...BarrageLocalizations.localizationsDelegates,
-        ],
-        supportedLocales: const [Locale('en'), Locale('zh')],
-        builder: (context, child) => Scaffold(
-          resizeToAvoidBottomInset: false,
-          body: GestureDetector(
-            onTap: () {
-              _hideKeyboard(context);
-            },
-            child: child,
+    return MaterialApp(
+      title: 'TUIRoomKit Example',
+      theme: exampleTheme,
+      debugShowCheckedModeBanner: false,
+      home: const _ExampleRoot(),
+    );
+  }
+}
+
+class _ExampleRoot extends StatefulWidget {
+  const _ExampleRoot();
+
+  @override
+  State<_ExampleRoot> createState() => _ExampleRootState();
+}
+
+class _ExampleRootState extends State<_ExampleRoot> {
+  RoomKitManager? _roomKitManager;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: LoginStore.shared,
+      builder: (context, _) {
+        final roomKitManager = _roomKitManager;
+        final isLoggedIn =
+            LoginStore.shared.loginState.loginStatus == LoginStatus.logined;
+        if (roomKitManager == null || !isLoggedIn) {
+          return LoginView(
+            sdkAppID: _sdkAppId,
+            secretKey: _secretKey,
+            onLoggedIn: _onLoggedIn,
+          );
+        }
+        final user = LoginStore.shared.loginState.loginUserInfo;
+        final nickname = user?.nickname?.trim() ?? '';
+        return ExampleHome(
+          userName: nickname.isEmpty ? user?.userID ?? '' : nickname,
+          avatarURL: user?.avatarURL,
+          onQuickMeeting: (mic, camera) => roomKitManager.createAndJoin(
+            _roomID(),
+            RoomKitCreateOptions(
+              container: RoomKitContainer.page(context),
+              roomName: 'Quick meeting',
+              autoOpenMicrophone: mic,
+              autoOpenCamera: camera,
+            ),
           ),
-        ),
-        home: Navigator(
-          key: Global.secondaryNavigatorKey,
-          onGenerateRoute: (settings) => MaterialPageRoute(
-            builder: (BuildContext context) {
-              return const LoginPage();
-            },
+          onJoin: (roomID, mic, camera) => joinWithPassword(
+            context,
+            (password) => roomKitManager.join(
+              roomID,
+              RoomKitJoinOptions(
+                container: RoomKitContainer.page(context),
+                password: password,
+                autoOpenMicrophone: mic,
+                autoOpenCamera: camera,
+              ),
+            ),
           ),
-        ),
-      ),
+          onSchedule: () => roomKitManager.schedule(
+            _roomID(),
+            RoomKitScheduleOptions(container: RoomKitContainer.page(context)),
+          ),
+          onLogout: _logout,
+        );
+      },
     );
   }
 
-  void _hideKeyboard(BuildContext context) {
-    FocusScopeNode currentFocus = FocusScope.of(context);
-    if (!currentFocus.hasPrimaryFocus && currentFocus.focusedChild != null) {
-      FocusManager.instance.primaryFocus?.unfocus();
+  void _onLoggedIn(RoomKitManager roomKitManager) {
+    setState(() => _roomKitManager = roomKitManager);
+  }
+
+  Future<void> _logout() async {
+    await RoomKitManager.destroyInstance();
+    await LoginStore.shared.logout();
+    if (mounted) {
+      setState(() => _roomKitManager = null);
     }
   }
 }
+
+String _roomID() => (100000 + Random().nextInt(900000)).toString();

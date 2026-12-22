@@ -7,21 +7,23 @@ class HomeTabBar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.unread,
+    this.dark = false,
     this.enabled = true,
   });
   final int selected;
   final ValueChanged<int> onSelect;
   final int unread;
+  final bool dark;
   final bool enabled;
   @override
   Widget build(BuildContext context) {
-    final dark = selected == 1;
+    final isDark = dark || selected == 1;
     return SizedBox(
       height: 56,
       child: Row(
         children: List.generate(5, (index) {
           final active = selected == index;
-          final color = dark
+          final color = isDark
               ? (active ? Colors.white : const Color(0xff8c93a1))
               : (active ? const Color(0xff171822) : const Color(0xff67686f));
           return Expanded(

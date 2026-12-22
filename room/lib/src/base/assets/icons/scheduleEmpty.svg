@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="0 0 120 96" fill="none">
+  <ellipse id="scheduleEmpty-shadow" cx="62" cy="86" rx="38" ry="5" fill="#000000" opacity="0.05"/>
+  <rect id="scheduleEmpty-back" x="22" y="22" width="58" height="54" rx="10" transform="rotate(-10 51 49)" fill="#000000" stroke="#000000"/>
+  <rect id="scheduleEmpty-card" x="34" y="16" width="60" height="60" rx="10" fill="#000000" stroke="#000000"/>
+  <path id="scheduleEmpty-head" d="M44 16h40a10 10 0 0 1 10 10v6H34v-6a10 10 0 0 1 10-10z" fill="#000000"/>
+  <rect x="47" y="10" width="4" height="11" rx="2" fill="currentColor"/>
+  <rect x="77" y="10" width="4" height="11" rx="2" fill="currentColor"/>
+  <g id="scheduleEmpty-lines" fill="#000000" opacity="0.08">
+    <rect x="43" y="41" width="11" height="9" rx="2.5"/>
+    <rect x="58.5" y="41" width="11" height="9" rx="2.5"/>
+    <rect x="74" y="41" width="11" height="9" rx="2.5"/>
+    <rect x="43" y="55" width="11" height="9" rx="2.5"/>
+    <rect x="74" y="55" width="11" height="9" rx="2.5"/>
+  </g>
+  <rect x="58.5" y="55" width="11" height="9" rx="2.5" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+</svg>
