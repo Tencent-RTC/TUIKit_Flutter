@@ -47,3 +47,5 @@ app.*.map.json
 # Local SDK credentials
 /config.local.json
 /config.*.local.json
+
+pubspec.lock

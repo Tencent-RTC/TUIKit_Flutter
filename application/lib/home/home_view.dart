@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' as chat;
 import '../common/app_strings.dart';
+import '../call/entry/call_entry_view_controller.dart';
 import '../login/login_store.dart';
 import '../live/home/live_home_view.dart';
 import 'home_tab_bar.dart';
@@ -33,7 +34,9 @@ class _HomeViewState extends State<HomeView> {
   }
 
   Future<void> _back() async {
-    if (_selected == 1 && !_liveEnabled) return;
+    if (_selected == 1 && !_liveEnabled) {
+      return;
+    }
     final handled = await _keys[_selected].currentState?.maybePop() ?? false;
     if (!handled && mounted && !_liveRoom && Theme.of(context).platform == TargetPlatform.android) {
       await SystemNavigator.pop();
@@ -46,6 +49,7 @@ class _HomeViewState extends State<HomeView> {
   int _selected = 1;
   bool _liveRoom = false;
   bool _liveEnabled = true;
+  bool _callPending = false;
   @override
   void initState() {
     super.initState();
@@ -59,7 +63,9 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _select(int value) {
-    if (_selected == value || _liveRoom || _selected == 1 && !_liveEnabled) return;
+    if (_selected == value || _liveRoom || _callPending || _selected == 1 && !_liveEnabled) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     _liveActive.value = value == 1;
     setState(() {
@@ -70,6 +76,15 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _root(int index) {
     switch (index) {
+      case 0:
+        return Scaffold(
+          backgroundColor: const Color(0xffebedf5),
+          body: SafeArea(
+            child: Center(
+              child: Text('${AppStrings.of(context, 'meeting')} · ${AppStrings.of(context, 'unavailable')}'),
+            ),
+          ),
+        );
       case 1:
         return ValueListenableBuilder<bool>(
           valueListenable: _liveActive,
@@ -89,16 +104,7 @@ class _HomeViewState extends State<HomeView> {
       case 4:
         return MineView(auth: widget.auth, locale: widget.locale);
       default:
-        return Scaffold(
-          backgroundColor: const Color(0xffebedf5),
-          body: SafeArea(
-            child: Center(
-              child: Text(
-                '${AppStrings.of(context, index == 0 ? 'meeting' : 'call')} · ${AppStrings.of(context, 'unavailable')}',
-              ),
-            ),
-          ),
-        );
+        return CallEntryViewController(onCallPendingChanged: (pending) => setState(() => _callPending = pending));
     }
   }
 
@@ -157,7 +163,7 @@ class _HomeViewState extends State<HomeView> {
                           selected: _selected,
                           onSelect: _select,
                           unread: count,
-                          enabled: !dark || _liveEnabled,
+                          enabled: (!dark || _liveEnabled) && !_callPending,
                         ),
                       ),
                     ),
