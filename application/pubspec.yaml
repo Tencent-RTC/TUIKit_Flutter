@@ -14,6 +14,7 @@ dependencies:
   crypto: ^3.0.3
   shared_preferences: ^2.5.0
   intl: any
+  tencent_calls_uikit: ^5.4.2
   tencent_live_uikit:
     path: ../live/tui_live_kit
   tencent_chat_uikit:
@@ -23,6 +24,8 @@ dependency_overrides:
   # SVGA uses the compatible Client/get API; Chat requires the http 1.x line.
   http: ^1.2.0
   atomic_x_core: ^5.4.0
+  tuikit_atomic_x: 
+    path: ../atomic-x
   tencent_cloud_chat_sdk: ^9.1.7834+1
 dev_dependencies:
   flutter_test:
@@ -34,5 +37,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/call/
 EffectPlayer:
   sub_spec: NoXMagic

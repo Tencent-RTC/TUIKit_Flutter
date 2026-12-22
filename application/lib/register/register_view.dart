@@ -46,48 +46,48 @@ class _RegisterViewState extends State<RegisterView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    appBar: AppBar(title: Text(AppStrings.of(context, 'register'))),
-    body: SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 60),
-            Center(
-              child: ClipOval(
-                child: Image.network(
-                  'https://im.sdk.qcloud.com/download/tuikit-resource/avatar/avatar_1.png',
-                  width: 100,
-                  height: 100,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(width: 100, height: 100),
+        backgroundColor: Colors.white,
+        appBar: AppBar(title: Text(AppStrings.of(context, 'register'))),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 60),
+                Center(
+                  child: ClipOval(
+                    child: Image.network(
+                      'https://im.sdk.qcloud.com/download/tuikit-resource/avatar/avatar_1.png',
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(width: 100, height: 100),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 40),
+                TextField(
+                  controller: _name,
+                  maxLength: 20,
+                  enabled: !_saving,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\u4e00-\u9fa5a-zA-Z0-9_]'))],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(labelText: AppStrings.of(context, 'nickname')),
+                ),
+                Text(AppStrings.of(context, 'nicknameRule')),
+                const SizedBox(height: 32),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _saving || _name.text.trim().isEmpty ? null : _save,
+                    child: Text(AppStrings.of(context, 'register')),
+                  ),
+                ),
+                if (_error != null) Text(_error!),
+              ],
             ),
-            const SizedBox(height: 40),
-            TextField(
-              controller: _name,
-              maxLength: 20,
-              enabled: !_saving,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\u4e00-\u9fa5a-zA-Z0-9_]'))],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: AppStrings.of(context, 'nickname')),
-            ),
-            Text(AppStrings.of(context, 'nicknameRule')),
-            const SizedBox(height: 32),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: _saving || _name.text.trim().isEmpty ? null : _save,
-                child: Text(AppStrings.of(context, 'register')),
-              ),
-            ),
-            if (_error != null) Text(_error!),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }

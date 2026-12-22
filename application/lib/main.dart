@@ -2,19 +2,30 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:atomic_x_core/atomicxcore.dart';
 import 'common/platform/effect_license.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' as chat;
+import 'package:tencent_calls_uikit/tencent_calls_uikit.dart' show TUICallKit;
+import 'call/settings/call_settings_view.dart';
 import 'login/login_store.dart';
 import 'login/login_view.dart';
 import 'register/register_view.dart';
 import 'home/home_view.dart';
 
+bool get isDesktopPlatform =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.windows);
+
+const _hostOrientations = [DeviceOrientation.portraitUp];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  if (!isDesktopPlatform) {
+    await SystemChrome.setPreferredOrientations(_hostOrientations);
+  }
   final preferences = await SharedPreferences.getInstance();
   Map<String, dynamic> savedTheme = {};
   try {
@@ -25,7 +36,10 @@ Future<void> main() async {
   }
   savedTheme['mode'] = 1;
   await preferences.setString('BaseComponentThemeKey', jsonEncode(savedTheme));
-  unawaited(AppEffectLicense.initialize());
+  if (!isDesktopPlatform) {
+    unawaited(AppEffectLicense.initialize());
+  }
+  await CallSettingsView.restoreSettings();
   runApp(const AppUIKit());
 }
 
@@ -48,7 +62,7 @@ class _AppUIKitState extends State<AppUIKit> {
   }
 
   void _authChanged() {
-    if (auth.sessionReady && !_lastReady) unawaited(AppEffectLicense.initialize());
+    if (!isDesktopPlatform && auth.sessionReady && !_lastReady) unawaited(AppEffectLicense.initialize());
     _lastReady = auth.sessionReady;
     if (!auth.sessionReady && !auth.pusherVisible) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -75,9 +89,16 @@ class _AppUIKitState extends State<AppUIKit> {
       themeState: theme,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
+        title: 'App-UIKit',
         navigatorKey: navigator,
+        navigatorObservers: [TUICallKit.navigatorObserver],
         locale: locale.locale,
-        theme: ThemeData(colorSchemeSeed: const Color(0xff006EFF), brightness: Brightness.light, useMaterial3: true),
+        theme: ThemeData(
+          colorSchemeSeed: const Color(0xff006EFF),
+          brightness: Brightness.light,
+          useMaterial3: true,
+          fontFamilyFallback: defaultTargetPlatform == TargetPlatform.windows ? const ['Microsoft YaHei'] : null,
+        ),
         localizationsDelegates: const [
           chat.ChatLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,

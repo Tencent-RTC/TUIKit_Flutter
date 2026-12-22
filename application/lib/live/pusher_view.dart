@@ -36,8 +36,7 @@ class _AppPusherViewState extends State<AppPusherView> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-            '${AppStrings.of(context, type.name)} · ${AppStrings.of(context, 'unavailable')}'),
+        content: Text('${AppStrings.of(context, type.name)} · ${AppStrings.of(context, 'unavailable')}'),
       ),
     );
   }
@@ -46,16 +45,14 @@ class _AppPusherViewState extends State<AppPusherView> {
         key: const ValueKey('video'),
         liveID: widget.liveID,
         onExit: () => Navigator.of(context).pop(),
-        prepareAccessory: BroadcastTypeBarView(
-            selected: BroadcastType.video, onSelect: _select),
+        prepareAccessory: BroadcastTypeBarView(selected: BroadcastType.video, onSelect: _select),
       );
 
   Widget _buildVoice() => VoiceLoungeView(
         key: ValueKey('voice_$_voiceLiveID'),
         liveID: _voiceLiveID,
         role: _voiceCreate ? VoiceLoungeRole.host : VoiceLoungeRole.audience,
-        prepareAccessoryView: BroadcastTypeBarView(
-            selected: BroadcastType.voice, onSelect: _select),
+        prepareAccessoryView: BroadcastTypeBarView(selected: BroadcastType.voice, onSelect: _select),
         onClose: () => Navigator.of(context).pop(),
         onSwitchLive: (String nextLiveID) {
           setState(() {
@@ -65,8 +62,7 @@ class _AppPusherViewState extends State<AppPusherView> {
         },
         onError: (String message) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(
-                content: Text(message), duration: const Duration(seconds: 2)),
+            SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
           );
         },
       );
@@ -74,8 +70,7 @@ class _AppPusherViewState extends State<AppPusherView> {
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _type == BroadcastType.voice
-            ? SystemUiOverlayStyle.light
-                .copyWith(statusBarColor: Colors.transparent)
+            ? SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent)
             : SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: Colors.black,
