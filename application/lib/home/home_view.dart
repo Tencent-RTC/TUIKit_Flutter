@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:tencent_chat_uikit/tencent_chat_uikit.dart' as chat;
-import '../common/app_strings.dart';
 import '../call/entry/call_entry_view_controller.dart';
 import '../login/login_store.dart';
 import '../live/home/live_home_view.dart';
 import 'home_tab_bar.dart';
 import '../mine/mine_view.dart';
 import '../chat/home_messages_view.dart';
+import '../room/room_home_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, required this.auth, required this.locale});
@@ -38,7 +38,12 @@ class _HomeViewState extends State<HomeView> {
       return;
     }
     final handled = await _keys[_selected].currentState?.maybePop() ?? false;
-    if (!handled && mounted && !_liveRoom && Theme.of(context).platform == TargetPlatform.android) {
+    if (!handled &&
+        mounted &&
+        !_liveRoom &&
+        !_inMeeting &&
+        !_enteringMeeting &&
+        Theme.of(context).platform == TargetPlatform.android) {
       await SystemNavigator.pop();
     }
   }
@@ -48,6 +53,9 @@ class _HomeViewState extends State<HomeView> {
   final _liveActive = ValueNotifier(true);
   int _selected = 1;
   bool _liveRoom = false;
+  bool _inMeeting = false;
+  bool _enteringMeeting = false;
+  bool _meetingDark = false;
   bool _liveEnabled = true;
   bool _callPending = false;
   @override
@@ -63,7 +71,12 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _select(int value) {
-    if (_selected == value || _liveRoom || _callPending || _selected == 1 && !_liveEnabled) {
+    if (_selected == value ||
+        _liveRoom ||
+        _inMeeting ||
+        _enteringMeeting ||
+        _callPending ||
+        _selected == 1 && !_liveEnabled) {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -77,13 +90,17 @@ class _HomeViewState extends State<HomeView> {
   Widget _root(int index) {
     switch (index) {
       case 0:
-        return Scaffold(
-          backgroundColor: const Color(0xffebedf5),
-          body: SafeArea(
-            child: Center(
-              child: Text('${AppStrings.of(context, 'meeting')} · ${AppStrings.of(context, 'unavailable')}'),
-            ),
-          ),
+        return RoomHomeView(
+          locale: widget.locale,
+          onRoomChanged: (value) {
+            if (mounted && _inMeeting != value) setState(() => _inMeeting = value);
+          },
+          onEnteringChanged: (value) {
+            if (mounted && _enteringMeeting != value) setState(() => _enteringMeeting = value);
+          },
+          onThemeChanged: (isDark) {
+            if (mounted && _meetingDark != isDark) setState(() => _meetingDark = isDark);
+          },
         );
       case 1:
         return ValueListenableBuilder<bool>(
@@ -110,10 +127,15 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _selected == 1;
-    final hideBar = dark && _liveRoom || _selected == 3 && _depth[3] > 1;
-    final background = dark
+    final live = _selected == 1;
+    final meeting = _selected == 0;
+    final dark = live || meeting && _meetingDark;
+    final hideBar =
+        live && _liveRoom || meeting && (_inMeeting || _depth[0] > 1) || _selected == 3 && _depth[3] > 1;
+    final background = live
         ? const Color(0xff101116)
+        : meeting
+        ? (_meetingDark ? const Color(0xff0a0a0a) : const Color(0xfff5f4f5))
         : _selected == 3
         ? chat.BaseThemeProvider.colorsOf(context).bgColorOperate
         : _selected == 4 && _depth[4] > 1
@@ -135,7 +157,9 @@ class _HomeViewState extends State<HomeView> {
               for (final index in _visited)
                 Positioned.fill(
                   key: ValueKey(index),
-                  bottom: index == 1 || index == 3 && _depth[3] > 1 ? 0 : barHeight,
+                  bottom: index == 1 || index == 0 && (_inMeeting || _depth[0] > 1) || index == 3 && _depth[3] > 1
+                      ? 0
+                      : barHeight,
                   child: Offstage(
                     offstage: index != _selected,
                     child: TickerMode(
@@ -163,7 +187,8 @@ class _HomeViewState extends State<HomeView> {
                           selected: _selected,
                           onSelect: _select,
                           unread: count,
-                          enabled: (!dark || _liveEnabled) && !_callPending,
+                          dark: dark,
+                          enabled: (!live || _liveEnabled) && !_inMeeting && !_enteringMeeting && !_callPending,
                         ),
                       ),
                     ),

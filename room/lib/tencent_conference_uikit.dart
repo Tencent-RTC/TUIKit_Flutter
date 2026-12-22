@@ -1,9 +1,9 @@
-export 'widget/room_home_widget.dart';
-export 'widget/room_create_widget.dart';
-export 'widget/room_join_widget.dart';
-export 'widget/room_main_widget.dart';
-export 'base/navigator/room_navigator_observer.dart';
-export 'base/language/index.dart';
-export 'base/typedef/room_type_def.dart';
+/// A video conference UI component library built on `atomic_x_core`.
+///
+/// Provides the `RoomKitManager` API and reusable pre-room views
+/// (`LocalPreView`, `ScheduleView`).
+library;
 
-export 'package:live_uikit_barrage/live_uikit_barrage.dart';
+export 'src/api/room_kit.dart';
+export 'src/pre_room/views/preparation/local_preview.dart' show LocalPreView;
+export 'src/pre_room/views/schedule_view/schedule_view.dart' show ScheduleView;

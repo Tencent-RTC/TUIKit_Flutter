@@ -46,11 +46,14 @@ class _RegisterViewState extends State<RegisterView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(title: Text(AppStrings.of(context, 'register'))),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+    backgroundColor: Colors.white,
+    appBar: AppBar(title: Text(AppStrings.of(context, 'register'))),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -89,5 +92,7 @@ class _RegisterViewState extends State<RegisterView> {
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

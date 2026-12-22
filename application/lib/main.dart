@@ -14,6 +14,7 @@ import 'login/login_store.dart';
 import 'login/login_view.dart';
 import 'register/register_view.dart';
 import 'home/home_view.dart';
+import 'room/room_home_view.dart';
 
 bool get isDesktopPlatform =>
     !kIsWeb &&
@@ -38,8 +39,8 @@ Future<void> main() async {
   await preferences.setString('BaseComponentThemeKey', jsonEncode(savedTheme));
   if (!isDesktopPlatform) {
     unawaited(AppEffectLicense.initialize());
+    await CallSettingsView.restoreSettings();
   }
-  await CallSettingsView.restoreSettings();
   runApp(const AppUIKit());
 }
 
@@ -111,13 +112,21 @@ class _AppUIKitState extends State<AppUIKit> {
           builder: (context, _) {
             final state = LoginStore.shared.loginState;
             if (auth.pusherVisible) {
-              return HomeView(key: ValueKey(locale.locale?.languageCode), auth: auth, locale: locale);
+              return HomeView(auth: auth, locale: locale);
             }
             if (!auth.sessionReady || state.loginStatus != LoginStatus.logined || state.loginUserInfo == null) {
               return LoginView(store: auth);
             }
             if (state.loginUserInfo!.nickname?.isNotEmpty != true) return const RegisterView();
-            return HomeView(key: ValueKey(locale.locale?.languageCode), auth: auth, locale: locale);
+            if (isDesktopPlatform) {
+              return RoomHomeView(
+                onRoomChanged: (_) {},
+                onEnteringChanged: (_) {},
+                locale: locale,
+                onLogout: auth.logout,
+              );
+            }
+            return HomeView(auth: auth, locale: locale);
           },
         ),
       ),

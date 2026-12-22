@@ -1,3 +1,16 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="com.example.tencent_conference_uikit">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <application>
+        <activity
+            android:name="com.tencent.rtmp.video.TXScreenCapture$TXScreenCaptureAssistantActivity"
+            android:excludeFromRecents="true" />
+
+        <service
+            android:name="com.tencent.trtc.roomkit.RoomForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+    </application>
 </manifest>

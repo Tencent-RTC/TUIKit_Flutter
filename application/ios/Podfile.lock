@@ -16,14 +16,22 @@ PODS:
     - TCMediaX
   - TCMediaX (3.3.256)
   - tencent_chat_uikit (1.0.0):
-    - AlbumPicker (~> 1.0)
     - AlbumPickerCore (~> 1.0)
     - Flutter
     - Masonry
+    - tuikit_atomic_x
+  - tencent_cloud_uikit_core (0.0.1):
+    - Flutter
+  - tencent_conference_uikit (5.4.0):
+    - Flutter
   - TencentEffect_S1-07 (4.3.0.25):
     - TencentEffect_S1-07/Default (= 4.3.0.25)
   - TencentEffect_S1-07/Default (4.3.0.25)
+  - tuikit_atomic_x (0.0.1):
+    - AlbumPicker (~> 1.0)
+    - Flutter
   - TXIMSDK_Plus_iOS_XCFramework (9.1.7824)
+  - TXLiteAVSDK_Professional/ReplayKitExt (13.6.21648)
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
@@ -31,7 +39,11 @@ DEPENDENCIES:
   - TCEffectPlayer (from `https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCEffectPlayer.podspec`)
   - TCMediaX (from `https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCMediaX.podspec`)
   - tencent_chat_uikit (from `.symlinks/plugins/tencent_chat_uikit/ios`)
+  - tencent_cloud_uikit_core (from `.symlinks/plugins/tencent_cloud_uikit_core/ios`)
+  - tencent_conference_uikit (from `.symlinks/plugins/tencent_conference_uikit/ios`)
   - TencentEffect_S1-07 (from `https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/podspec/4.3.0.25/TencentEffect_S1-07.podspec`)
+  - tuikit_atomic_x (from `.symlinks/plugins/tuikit_atomic_x/ios`)
+  - TXLiteAVSDK_Professional/ReplayKitExt
 
 SPEC REPOS:
   trunk:
@@ -39,6 +51,7 @@ SPEC REPOS:
     - AlbumPickerCore
     - Masonry
     - TXIMSDK_Plus_iOS_XCFramework
+    - TXLiteAVSDK_Professional
 
 EXTERNAL SOURCES:
   Flutter:
@@ -51,8 +64,14 @@ EXTERNAL SOURCES:
     :podspec: https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCMediaX.podspec
   tencent_chat_uikit:
     :path: ".symlinks/plugins/tencent_chat_uikit/ios"
+  tencent_cloud_uikit_core:
+    :path: ".symlinks/plugins/tencent_cloud_uikit_core/ios"
+  tencent_conference_uikit:
+    :path: ".symlinks/plugins/tencent_conference_uikit/ios"
   TencentEffect_S1-07:
     :podspec: https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/podspec/4.3.0.25/TencentEffect_S1-07.podspec
+  tuikit_atomic_x:
+    :path: ".symlinks/plugins/tuikit_atomic_x/ios"
 
 SPEC CHECKSUMS:
   AlbumPicker: 812fc5e6aeba0c0877bbc125e030ca1efbfdf109
@@ -62,10 +81,14 @@ SPEC CHECKSUMS:
   Masonry: 678fab65091a9290e40e2832a55e7ab731aad201
   TCEffectPlayer: 11706e549e47382114ff038506b9d56f5254fbd9
   TCMediaX: c47980265070cee414668267918ca8e1894813c8
-  tencent_chat_uikit: 16da479a4470a91ea0f6a4c6824a609e0e70ce1c
+  tencent_chat_uikit: 8ac5bc267f158d76af7a8d36dad6a270d2c2ca48
+  tencent_cloud_uikit_core: 137e8ae40882b1929508e688182b2818708cc078
+  tencent_conference_uikit: 03bdb9c47fc87cf6f56c6c2f7378918894386978
   TencentEffect_S1-07: 5f5d7679d46551f9240766492f76ee2b21cb1124
+  tuikit_atomic_x: 795c34b2e2bfe50dd3cb62ecde63c0d44e6aa999
   TXIMSDK_Plus_iOS_XCFramework: 4f615c07f10b76d7ff236bc4c241685f7a0cb16c
+  TXLiteAVSDK_Professional: 86ee81dfad0bd9c72079e8ad0e33f18b54721ec0
 
-PODFILE CHECKSUM: 45b7f08850fa07e3b094f3bd185e0151367a6c70
+PODFILE CHECKSUM: 17565f327195451302a031fa0f32349657851251
 
 COCOAPODS: 1.17.0
